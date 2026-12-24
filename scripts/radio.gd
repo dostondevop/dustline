@@ -25,20 +25,27 @@ var voice := AudioStreamPlayer.new()
 var last := {}
 var free_at := 0.0
 var past := -1
+var waiting := ""                 # one piece of news that came while somebody was speaking
 
 func _ready() -> void:
 	process_mode = PROCESS_MODE_ALWAYS; voice.volume_db = -5.0
 	if AudioServer.get_bus_index("Radio") < 0:                # a small loudspeaker: no lows, no highs, a little rough
 		var b := AudioServer.bus_count; AudioServer.add_bus(); AudioServer.set_bus_name(b, "Radio"); var h := AudioEffectHighPassFilter.new(); h.cutoff_hz = 420.0; h.db = AudioEffectFilter.FILTER_12DB; var l := AudioEffectLowPassFilter.new(); l.cutoff_hz = 2900.0; l.db = AudioEffectFilter.FILTER_18DB; var d := AudioEffectDistortion.new(); d.mode = AudioEffectDistortion.MODE_OVERDRIVE; d.drive = 0.22; d.post_gain = -3.0
-		var c := AudioEffectCompressor.new(); c.threshold = -20.0; c.ratio = 5.0; c.gain = 5.0
+		var c := AudioEffectCompressor.new(); c.threshold = -20.0; c.ratio = 5.0; c.gain = 13.0
 		for e in [h, l, d, c]: AudioServer.add_bus_effect(b, e)
 	voice.bus = "Radio"; add_child(voice)
 
 static func file(n: String, i: int, lang: String) -> String: return "res://audio/voice/%s/%s%d.wav" % [lang, n, i + 1]
 
+func _process(_d: float) -> void:
+	if waiting != "" and not voice.playing and Time.get_ticks_msec() / 1000.0 >= free_at: var n := waiting; waiting = ""; say(n, true)
+
 ## Orders are answered at once; news waits until the radio is free.
 func say(n: String, news := false) -> void:
 	var now := Time.get_ticks_msec() / 1000.0
+	if news and voice.playing:
+		if n in ["win", "lose"]: voice.stop()
+		else: waiting = n; return
 	if now < free_at or now - last.get(n, -99.0) < GAP.get(n, 2.5): return
 	last[n] = now; free_at = now + (1.6 if news else 0.7); var l: Array = SAY[n]; var i := randi() % l.size()
 	if i == past and l.size() > 1: i = (i + 1) % l.size()

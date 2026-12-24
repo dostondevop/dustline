@@ -26,6 +26,7 @@ func _ready() -> void:
 		var re := RegEx.create_from_string("%[+]?[sd%]"); var f := p.duplicate(); for i in 3: f[i] = "".join(re.search_all(p[i]).map(func(m): return m.get_string()))
 		if f[0] != f[1] or f[0] != f[2]: no("places for numbers", l)
 	for k in Radio.SAY: for s in Radio.SAY[k]: if s.split("|").size() != 3: no("radio", s)
+	for k in Radio.SAY: for i in Radio.SAY[k].size(): for c in Lang.CODES: if not ResourceLoader.exists(Radio.file(k, i, c)): no("voice file missing", Radio.file(k, i, c))
 	Cfg.v.lang = lang; Cfg.v.quality = 0; Cfg.v.name = "Dusty"; DisplayServer.window_set_size(Vector2i(1920, 1080)); 
 	if part != 2: await menus()
 	if part != 1: await battle()

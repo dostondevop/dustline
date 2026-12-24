@@ -29,4 +29,4 @@ here is the game and mods app i want the mods be available in the game as option
 - Map generator: times of day, zones, rivers, mountains, woods, city, industry. Done.
 - Computer strength levels. Done, four levels.
 - More numbers for the player. Done: unit facts, towns, table after the battle.
-- English (default), Russian, Uzbek, with radio voices. Texts done, voices open.
+- English (default), Russian, Uzbek, with radio voices. Texts done; voices are robotic test voices, real recordings open.

@@ -8,6 +8,9 @@ The code, 3D models and maps in this game were made for it. No files from any ot
 - Bangs: 25 CC0 bang / firework sfx, https://opengameart.org/content/25-cc0-bang-firework-sfx
 The game sounds are mixed from these recordings; engines, rotors, drones and interface sounds are synthesised.
 
+## Voices
+- The radio voices are test voices made with the free speech program eSpeak NG, https://github.com/espeak-ng/espeak-ng (GPL-3.0). The program itself is not part of the game.
+
 ## Software
 - Godot Engine 4.8, MIT licence, (c) Godot Engine contributors. https://godotengine.org/license
 - Jolt Physics (built into Godot), MIT licence, (c) Jorrit Rouwe.

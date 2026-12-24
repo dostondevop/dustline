@@ -20,7 +20,8 @@ Maps
  The number names the map: type the same number to get the same map again.
 
 Languages
- Settings > Language: English, Russian, Uzbek. Soldiers answer in that language as text.
+ Settings > Language: English, Russian, Uzbek. Soldiers answer in that language, as text and by radio.
+ Settings > Voices turns the speech off. The voices are robotic test voices for now.
 
 Play together (up to 8 people on the same network)
  1. Everyone needs the same Dustline.exe.
