@@ -10,7 +10,14 @@ func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("test=") and ResourceLoader.exists("res://tests/%s.gd" % a.trim_prefix("test=")):
 			var n: Node = load("res://tests/%s.gd" % a.trim_prefix("test=")).new(); UI.setup(); n.set("main", self); add_child(n); return
-	UI.setup(); Cfg.apply_window(); open_menu()
+	UI.setup(); Cfg.apply_window()
+	if "selfcheck" in OS.get_cmdline_user_args(): _selfcheck()
+	else: open_menu()
+
+## Checks a packaged copy: menu, then a battle, one picture of each in the user data folder, then quits.
+func _selfcheck() -> void:
+	await open_menu(); await get_tree().create_timer(4.0).timeout; await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png("user://check_menu.png")
+	await start(false, 1); await get_tree().create_timer(12.0).timeout; await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png("user://check_battle.png"); print("SELFCHECK ok, fps ", Engine.get_frames_per_second(), ", ", play.w.ents.size(), " things, sounds ", play.w.audio.lib.size()); get_tree().quit()
 
 func cover(t: String) -> CanvasLayer:
 	var c := CanvasLayer.new(); c.layer = 50; var r := ColorRect.new(); r.color = Color(0.05, 0.05, 0.045); r.set_anchors_preset(Control.PRESET_FULL_RECT); r.theme = UI.theme; c.add_child(r); var l := UI.label(t, 34, UI.DIM); l.set_anchors_preset(Control.PRESET_FULL_RECT); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; r.add_child(l); add_child(c); return c
