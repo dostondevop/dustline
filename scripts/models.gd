@@ -16,9 +16,10 @@ static func cam_kit(l: int) -> MeshKit: var m := MeshKit.new(l); m.camo = true; 
 const OWN := []
 static func look_of(k: String, country: String) -> String:
 	var n := k + "_" + country; return n if OWN.has(n) else k
-const LIKE := {"us_dozer": "digger", "us_truck": "truck", "us_ltv": "gun", "us_stryker": "aa", "us_abrams": "tank", "us_himars": "arty", "us_shorad": "aa", "us_medevac": "heli", "us_apache": "heli", "us_f35": "jet", "us_reaper": "jet", "cn_dozer": "digger", "cn_truck": "truck", "cn_light": "tank", "cn_type99": "tank", "cn_ifv": "aa", "cn_spg": "arty", "cn_mlrs": "arty", "cn_flak": "aa", "cn_hpm": "aa", "cn_mother": "truck", "cn_z10": "heli", "cn_j20": "jet", "nu_dozer": "digger", "nu_truck": "truck", "nu_patrol": "gun", "nu_cv90": "tank", "nu_leopard": "tank", "nu_archer": "arty", "nu_lynx": "aa", "nu_layer": "truck", "nu_rescue": "heli", "nu_tiger": "heli", "nu_gripen": "jet", "uz_qoplon": "aa", "uz_otov": "truck", "uz_alp": "tank", "uz_semurgh": "jet", "us_ops": "hq", "us_hub": "depot", "us_shield": "sam", "us_hyper": "factory", "cn_robotics": "hq", "cn_port": "depot", "cn_dome": "tower", "cn_hive": "factory", "nu_station": "hq", "nu_geo": "generator", "nu_rock": "tower", "nu_thunder": "factory", "uz_bozor": "depot", "uz_observatory": "hq", "uz_burj": "tower", "uz_sun": "factory", "medtent": "barracks", "sap": "trench", "pit": "trench", "net": "trench", "wire": "trench", "mines": "trench", "traps": "trench", "nest": "trench"}                 # models still borrowed from another unit
+const LIKE := {"us_ops": "hq", "us_hub": "depot", "us_shield": "sam", "us_hyper": "factory", "cn_robotics": "hq", "cn_port": "depot", "cn_dome": "tower", "cn_hive": "factory", "nu_station": "hq", "nu_geo": "generator", "nu_rock": "tower", "nu_thunder": "factory", "uz_bozor": "depot", "uz_observatory": "hq", "uz_burj": "tower", "uz_sun": "factory", "medtent": "barracks", "sap": "trench", "pit": "trench", "net": "trench", "wire": "trench", "mines": "trench", "traps": "trench", "nest": "trench"}                 # models still borrowed from another unit
 
 static func build(n: String, lod: int) -> Dictionary:
+	if Armory.has(n): return Armory.build(n, lod)
 	if LIKE.has(n): n = LIKE[n]
 	if n in Machines.PARTS: return Machines.build(n, lod)
 	if Plants.has(n): return {"hull": Plants.build(n, lod)}

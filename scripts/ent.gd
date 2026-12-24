@@ -236,6 +236,7 @@ func aim_gun(dt: float) -> bool:
 		barrel.rotation.x = rotate_toward(barrel.rotation.x, clampf(el, -0.4, 1.3), dt * 1.6)
 		ok = absf(angle_difference(turret.rotation.y, yaw)) < 0.07
 	else:
+		if data.has("plane"): return true
 		var yaw := atan2(-to.x, -to.z); rotation.y = rotate_toward(rotation.y, yaw, dt * 9.0); ok = absf(angle_difference(rotation.y, yaw)) < 0.2
 	return ok
 

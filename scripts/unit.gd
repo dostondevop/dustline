@@ -49,8 +49,15 @@ var todo: Array = []             # buildings to put up after this one
 var air_y := 0.0                 # height above ground under a parachute
 var silk: MeshInstance3D
 var spot_n := 0
+const BLADES := ["us_dozer", "nu_dozer"]      # push with the whole vehicle, no turning arm
 var guards: Array[Vector2] = []  # directions with solid cover right beside us
 var guard_t := 0.0
+var aer := Vector2.ZERO          # how far the aerials lean, a loose spring of its own
+var aer_v := Vector2.ZERO
+var was_v := 0.0
+var was_yaw := 0.0
+var gas := 0.0                   # how hard the engine works, 0 to 1: smoke and pitch of the sound
+var fume_t := 0.0
 
 func setup(world: World, k: String, t: int, p: Vector2, yaw := 0.0) -> void:
 	data = world.players[t].eff(k) if t < 8 else Data.UNITS[k]; if data.is_empty(): data = Data.UNITS[k]
@@ -94,7 +101,7 @@ func halt() -> void:
 func give(o: String, p := Vector2.INF, j: Variant = null) -> void:
 	if down > 0.0: return
 	if inside and o != "idle" and o != "attack": Shelter.leave(w, self, p)
-	order = o; job = j; forced = false; phase = ""; act_t = 0.0
+	order = o; job = j if j != null or o != "amove" else p; forced = false; phase = ""; act_t = 0.0
 	if o == "attack": target = j; forced = true
 	elif o != "idle": target = null if o == "move" else target
 	if o == "idle": halt()
@@ -149,7 +156,7 @@ func tick(dt: float) -> void:
 		if data.has("hive"): _hive()
 		if not weap.is_empty() and not forced and (target == null or not in_range(target) or (target.armor != "drone" and randf() < 0.3)):
 			var t := find_target(reach())
-			if t: target = t
+			if t and not (order == "capture" and t == job): target = t
 		if data.has("haul") and order == "idle" and (not data.has("builder") or still_t > 4.0): w.send_truck(self)
 	if kind == "droneop": _operator(dt)
 	var moving := _move(dt)
@@ -259,10 +266,11 @@ func _help(dt: float) -> void:
 
 func _capture(dt: float) -> void:
 	if not is_instance_valid(job) or job.dead or not w.foe(team, job.team): give("idle"); return
-	if (gap_box(job) if job is Building else p2.distance_to(job.p2) - job.r - r) > 3.2:
+	if (gap_box(job) if job is Building else p2.distance_to(job.p2) - job.r - r) > 4.4:
 		if arrived: act_t += dt; if act_t > 0.6: act_t = 0.0; go(job.edge(p2) if job is Building else job.p2)
 		return
 	if not arrived: halt()
+	if target == job: target = null
 	rotation.y = rotate_toward(rotation.y, atan2(p2.x - job.p2.x, p2.y - job.p2.y), dt * 6.0); job.cap = minf(1.0, job.cap + dt / 14.0); job.cap_t = w.time; job.cap_by = team
 	if job.cap >= 1.0: w.convert(job, team); give("idle")
 
@@ -292,7 +300,8 @@ func _work(dt: float) -> void:
 		return
 	if not arrived: halt()
 	var to := b.p2 - p2; var face := atan2(-to.x, -to.y)
-	if turret: turret.rotation.y = rotate_toward(turret.rotation.y, wrapf(face - rotation.y, -PI, PI), dt * 1.5); barrel.rotation.x = sin(w.time * 1.7) * 0.25 - 0.05
+	if turret and not kind in BLADES: turret.rotation.y = rotate_toward(turret.rotation.y, wrapf(face - rotation.y, -PI, PI), dt * 1.5); barrel.rotation.x = sin(w.time * 1.7) * 0.25 - 0.05
+	elif turret: rotation.y = rotate_toward(rotation.y, face, dt * 1.5); barrel.rotation.x = sin(w.time * 1.3) * 0.13 + 0.05; roll_n += dt * 1.4 * signf(sin(w.time * 0.65)); gas = maxf(gas, 0.5)
 	else: rotation.y = rotate_toward(rotation.y, face, dt * 2.0)
 	if not b.done: b.build(dt)
 	elif w.players[team].pay(b.data.cost * 0.25 * dt / 20.0): b.hp = minf(b.maxhp, b.hp + b.maxhp * dt / 20.0)
@@ -430,7 +439,7 @@ func _pose(dt: float, moving: bool, fighting: bool) -> void:
 		else:
 			guard_t -= dt
 			if guard_t <= 0.0: guard_t = 2.5; Shelter.look_round(w, self)
-		roll_n += speed * dt * 2.1; run_n = move_toward(run_n, clampf(speed / 3.0, 0, 1), dt * 5.0); crouch = move_toward(crouch, 1.0 if (fighting and not moving) or (kind == "droneop" and drone) or (not moving and not guards.is_empty()) else 0.0, dt * 3.5)
+		roll_n += speed * dt * (4.4 if data.has("robot") else 2.1); run_n = move_toward(run_n, clampf(speed / 3.0, 0, 1), dt * 5.0); crouch = move_toward(crouch, 1.0 if (fighting and not moving) or (kind == "droneop" and drone) or (not moving and not guards.is_empty()) else 0.0, dt * 3.5)
 		if not w.headless: _act(dt, moving, fighting)
 		if track_d > 3.0: track_d = 0.0; if w.eye(p2) and randf() < 0.3: w.fx.puff(position, Vector3(0, 0.4, 0), 0.2, 0.9, 0.8, Color(w.fx.dust, 0.25))
 		return
@@ -439,7 +448,9 @@ func _pose(dt: float, moving: bool, fighting: bool) -> void:
 	dt = minf(dt, 0.04); pitch_v += (-pitch * 70.0 - pitch_v * 6.0) * dt; pitch += pitch_v * dt; bank_v += (-bank * 60.0 - bank_v * 5.0) * dt; bank += bank_v * dt
 	var l := up * Basis(Vector3.UP, rotation.y)
 	body.rotation = Vector3(atan2(l.z, l.y) + clampf(pitch, -0.2, 0.2), 0, -atan2(l.x, l.y) + clampf(bank, -0.2, 0.2))
-	roll_n += speed * dt / 0.42
+	var tr := angle_difference(was_yaw, rotation.y) / dt; was_yaw = rotation.y; var ac := (speed - was_v) / dt; was_v = speed
+	bank_v += clampf(tr * speed, -14.0, 14.0) * dt * 0.42; aer_v += Vector2(-tr * speed * 0.55, ac * 0.5) * dt; if speed > 1.0: aer_v += Vector2(randf_range(-1, 1), randf_range(-1, 1)) * speed * (0.030 if on_road else 0.055)
+	roll_n += (speed + absf(tr) * r * 0.45) * dt / 0.42; gas = lerpf(gas, clampf(absf(ac) * 0.13 * float(ac > 0.0) + speed / data.speed * 0.42 + absf(tr) * 0.25, 0.0, 1.0), 1.0 - exp(-dt * 4.0)); _fumes(dt)
 	if track_d > 1.5:
 		track_d = 0.0
 		if w.eye(p2):
@@ -453,14 +464,28 @@ func _pose(dt: float, moving: bool, fighting: bool) -> void:
 			for t in w.land.trees_near(p2 + fwd() * r * 0.6, r * 0.75): if not w.puppet: w.fell(t, Vector3(fwd().x, 0, fwd().y), true)
 	if hp < maxhp * 0.4 and randf() < dt * 7.0 and w.eye(p2): w.fx.puff(position + Vector3(0, 1.6, 0) + w.fx.rnd(0.4), Vector3(0.4, 1.8, 0), 0.4, 2.4, 2.2, Color(0.13, 0.12, 0.12, 0.6), 0, 0.2)
 
-func _process(_dt: float) -> void:
+func _process(dt: float) -> void:
 	if dead or not visible or lod > 0 and not inf: return
+	if inf and data.has("robot"): hull.set_instance_shader_parameter("roll", roll_n); hull.set_instance_shader_parameter("pose", Vector4(run_n, 0, 0, 0)); return
 	if inf: if not act.is_empty(): hull.set_instance_shader_parameter("pose", Vector4(Men.row(act, at), Men.row(was, was_at), smoothstep(0.0, 1.0, melt), kick)); return
 	hull.set_instance_shader_parameter("roll", roll_n)
-	if lit != was_lit: was_lit = lit; for x in parts(): x.set_instance_shader_parameter("pose", Vector4(0, 0, 0, 1.0 if lit else 0.0))
+	dt = minf(dt, 0.04); aer_v += (-aer * 95.0 - aer_v * 2.6) * dt; aer = (aer + aer_v * dt).limit_length(0.55)
+	if lit != was_lit or aer_v.length_squared() + aer.length_squared() > 0.0004:
+		was_lit = lit; var q := 1.0 if lit else 0.0; hull.set_instance_shader_parameter("pose", Vector4(aer.x, aer.y, 0, q))
+		if turret: var a := aer.rotated(turret.rotation.y); turret.set_instance_shader_parameter("pose", Vector4(a.x, a.y, 0, q)); barrel.set_instance_shader_parameter("pose", Vector4(0, 0, 0, q))
+
+## Exhaust: a thin haze while it idles, dark clouds when the engine has to pull.
+func _fumes(dt: float) -> void:
+	if lod > 0 or not visible or not model.has("ex"): return
+	fume_t -= dt; if fume_t > 0.0: return
+	fume_t = lerpf(0.42, 0.07, gas); var b := body.global_transform
+	for p: Vector3 in model.ex:
+		var side := p.y < 1.5; var v := b.basis * Vector3(signf(p.x) * 0.8 if absf(p.x) > 1.3 else 0.0, 0.5, 1.6 if absf(p.x) <= 1.3 else 0.4) if side else Vector3(0.15, 1.5 + gas * 2.2, 0.1)
+		w.fx.puff(b * p, v + w.fx.rnd(0.12), 0.16 + gas * 0.10, 0.9 + gas * 1.0, 0.9 + gas * 0.9, Color(0.055, 0.052, 0.05, 0.10 + gas * 0.42), 0, 0.35, 1.3)
 
 ## Chooses the movement of a soldier: what a person would do here. Only for the eye, the rules do not use it.
 func _act(dt: float, moving: bool, fighting: bool) -> void:
+	if data.has("robot"): return
 	alert = 9.0 if fighting or (target and not moving) or w.time - last_hit < 0.5 else maxf(0.0, alert - dt); calm -= dt; kick = move_toward(kick, 0.0, dt * 9.0); melt = maxf(0.0, melt - dt / (0.20 if moving else 0.32)); var n := act_n; var k := id % 5
 	if down > 0.0: n = "die1" if id % 2 else "die2"; alert = 0.0
 	elif order == "help" and arrived: n = "kneel"

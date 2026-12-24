@@ -9,6 +9,11 @@ var loiter := 0.0
 var rotor := 0.0
 var y := 0.0
 var tilt := Vector2.ZERO
+var gear := 0.0                  # 0 wheels down, 1 folded away
+var nose := 0.0
+var was_y := 0.0
+var burn := 0.0                  # jet: thrust, lights the nozzle
+var flaps := Vector2.ZERO        # elevator, aileron
 
 func setup(world: World, k: String, t: int, p: Vector2, yw := 0.0) -> void:
 	super(world, k, t, p, yw); y = world.land.height(p.x, p.y) + 0.4; position.y = y; parked = jet()
@@ -52,15 +57,16 @@ func tick(dt: float) -> void:
 				if p2.distance_to(goal) < 0.4 and y < pad.position.y + 0.8: parked = true; speed = 0.0; order = "idle"; rearm = (4.5 if data.has("quick") else 9.0) if not ammo else 0.0
 				_place(dt, 0.0); return
 	var to := goal - p2; var err := angle_difference(rotation.y, atan2(-to.x, -to.y)); var turn := clampf(err, -data.turn * dt, data.turn * dt); rotation.y += turn
+	if speed < 26.0: rotation.y -= turn; turn = 0.0                       # still rolling on the runway
 	speed = move_toward(speed, data.speed * (0.75 if absf(err) > 1.0 else 1.0), dt * 30.0); p2 = w.land.clamp_in(p2 + fwd() * speed * dt, -20.0)
-	y = move_toward(y, maxf(w.land.ground(p2.x, p2.y), w.land.ground(p2.x + fwd().x * 40.0, p2.y + fwd().y * 40.0)) + data.alt, dt * 22.0); _place(dt, clampf(turn / dt * 0.75, -1.1, 1.1))
+	y = move_toward(y, maxf(w.land.ground(p2.x, p2.y), w.land.ground(p2.x + fwd().x * 40.0, p2.y + fwd().y * 40.0)) + data.alt, dt * 22.0 * clampf((speed - 24.0) / 16.0, 0.0, 1.0)); _place(dt, clampf(turn / dt * 0.75, -1.1, 1.1))
 
 func _parked(dt: float) -> void:
 	if pad == null: pad = _find_pad()
 	if pad: hp = minf(maxhp, hp + maxhp * dt / 30.0); rearm -= dt; if rearm <= 0.0: ammo = true
 	if pad and speed == 0.0: p2 = p2.move_toward(_slot(), dt * 5.0); y = pad.position.y + 0.6
 	elif pad == null: ammo = true
-	if order in ["attack", "move", "amove"] and ammo: parked = false; speed = 22.0; w.snd("jet", p2, -4.0)
+	if order in ["attack", "move", "amove"] and ammo: parked = false; speed = 3.0; w.snd("jet", p2, -4.0)
 	elif order == "back": order = "idle"
 	_place(dt, 0.0)
 
@@ -74,7 +80,12 @@ func _slot() -> Vector2:
 	return pad.p2 + Vector2(-8.5 + (i % 3) * 8.0, 3.0 - float((i / 3) % 2) * 8.0).rotated(-pad.rotation.y)
 
 func _place(dt: float, bank_to: float) -> void:
-	bank = lerpf(bank, bank_to, 1.0 - exp(-dt * 4.0)); position = Vector3(p2.x, y, p2.y); body.rotation = Vector3(0, 0, bank); track_d += speed * dt
+	var vy := (y - was_y) / dt; was_y = y; var gap := y - w.land.height(p2.x, p2.y); var home := order == "back" and is_instance_valid(pad) and p2.distance_to(pad.p2) < 75.0
+	flaps = flaps.lerp(Vector2(clampf(vy * 0.03 + absf(bank) * 0.3, -0.45, 0.45) + (0.35 if home else 0.0), clampf((bank_to - bank) * 0.9, -0.5, 0.5)), 1.0 - exp(-dt * 7.0))
+	gear = move_toward(gear, 0.0 if parked or home or gap < 5.0 else 1.0, dt * 0.8); burn = move_toward(burn, 0.0 if parked else (0.25 if home else clampf(0.45 + (0.5 if speed > was_v + 0.05 else 0.0) + vy * 0.03, 0.4, 1.0)), dt * 2.0); was_v = speed
+	nose = lerpf(nose, clampf(vy / maxf(speed, 12.0), -0.3, 0.5) * 0.75 + (0.10 if home and gap > 1.5 else 0.0), 1.0 - exp(-dt * 4.0))
+	bank = lerpf(bank, bank_to, 1.0 - exp(-dt * 4.0)); position = Vector3(p2.x, y, p2.y); body.rotation = Vector3(nose, 0, bank); track_d += speed * dt
+	if burn > 0.7 and gap < 12.0 and w.eye(p2) and randf() < dt * 40.0: w.fx.puff(position - Vector3(fwd().x, 0, fwd().y) * 6.0, Vector3(-fwd().x, 0.3, -fwd().y) * 9.0, 0.5, 3.0, 1.2, Color(w.fx.dust, 0.3), 0, 0, 1.8)
 	if not parked and speed > 30.0 and track_d > 5.0 and w.eye(p2): track_d = 0.0; w.fx.puff(position - Vector3(fwd().x, 0, fwd().y) * 5.0, Vector3.ZERO, 0.35, 1.2, 0.9, Color(0.8, 0.8, 0.82, 0.16))
 
 ## Down on the ground: somebody wants to get in, or wounded men lie below a rescue helicopter.
@@ -92,6 +103,7 @@ func _rescue() -> void:
 
 func _move(dt: float) -> bool:
 	if want_path: want_path = false; arrived = false
+	if data.has("plane"): return _circle(dt)
 	var to := dest - p2; var d := to.length(); var tgt := 0.0; var moving := not arrived
 	if moving:
 		if d < 1.2: arrived = true; moving = false
@@ -101,9 +113,21 @@ func _move(dt: float) -> bool:
 	for e in w.near(p2, r + 6.0): if e != self and e is Air and not e.parked: var v: Vector2 = p2 - e.p2; if v.length() < r + e.r: push += v.normalized() * (r + e.r - v.length())
 	p2 += (to.normalized() if d > 0.1 else fwd()) * speed * dt + push.limit_length(dt * 6.0); return moving
 
+## A drone with wings cannot stop: it circles over the place it was sent to and shoots while it turns.
+func _circle(dt: float) -> bool:
+	var v := p2 - dest; var d := v.length(); var goal := dest if d > 30.0 else dest + v.normalized().rotated(0.75) * 19.0
+	if d < 26.0: arrived = true
+	var err := angle_difference(rotation.y, atan2(p2.x - goal.x, p2.y - goal.y)); var turn := clampf(err, -data.turn * dt, data.turn * dt); rotation.y += turn
+	speed = move_toward(speed, data.speed * (1.0 if d > 40.0 else 0.72), 9.0 * dt); p2 = w.land.clamp_in(p2 + fwd() * speed * dt, -10.0); tilt.y = lerpf(tilt.y, clampf(turn / dt * 0.55, -0.6, 0.6), 1.0 - exp(-dt * 3.0)); flaps = flaps.lerp(Vector2(0.05, clampf(turn / dt * 0.55 - tilt.y, -0.4, 0.4)), 1.0 - exp(-dt * 5.0)); return false
+
 func _pose(dt: float, _m: bool, _f: bool) -> void:
-	y = move_toward(y, w.land.height(p2.x, p2.y) + (0.5 if landing() else data.alt + sin(w.time * 0.8 + id) * 0.5), dt * 7.0); position = Vector3(p2.x, y, p2.y); body.rotation = Vector3(tilt.x, 0, sin(w.time * 0.6 + id) * 0.02); roll_n += dt * 30.0; track_d += dt
-	if track_d > 0.12 and y - w.land.height(p2.x, p2.y) < 20.0 and w.eye(p2):   # the rotor beats dust off the ground
+	var gap := y - w.land.height(p2.x, p2.y); var down2 := landing() and gap < 1.2
+	rotor = move_toward(rotor, 0.45 if down2 else 1.0, dt * 0.55); gear = move_toward(gear, 0.0 if gap < 6.0 else 1.0, dt * 0.6)
+	if not data.has("plane"): var yr := angle_difference(was_yaw, rotation.y) / dt; tilt.y = lerpf(tilt.y, clampf(yr * speed * 0.03, -0.35, 0.35), 1.0 - exp(-dt * 3.0))
+	was_yaw = rotation.y; if data.has("plane") and landing(): y = maxf(y, w.land.height(p2.x, p2.y) + 9.0)
+	y = move_toward(y, w.land.height(p2.x, p2.y) + (0.5 if landing() else data.alt + sin(w.time * 0.8 + id) * 0.5), dt * 7.0 * clampf(rotor * 1.8 - 0.8, 0.0 if gap < 1.0 else 0.6, 1.0)); position = Vector3(p2.x, y, p2.y); body.rotation = Vector3(tilt.x, 0, tilt.y + sin(w.time * 0.6 + id) * 0.02); roll_n += dt * 30.0 * rotor; track_d += dt
+	if lod == 0 and not data.has("plane") and randf() < dt * 5.0 and w.eye(p2): for s in [-1.0, 1.0]: w.fx.puff(body.global_transform * Vector3(s * 0.95, 0.95, 2.2), Vector3(0, 0.4, 0) - Vector3(fwd().x, 0, fwd().y) * -2.0, 0.2, 1.3, 1.1, Color(0.07, 0.065, 0.06, 0.20), 0, 0.2, 1.2)      # sooty exhaust
+	if track_d > 0.12 and not data.has("plane") and gap < 20.0 and w.eye(p2):   # the rotor beats dust off the ground
 		track_d = 0.0; var a := randf() * TAU; var g2 := w.land.height(p2.x, p2.y); w.fx.puff(Vector3(p2.x + cos(a) * 3.0, g2 + 0.3, p2.y + sin(a) * 3.0), Vector3(cos(a) * 7.0, 0.4, sin(a) * 7.0), 0.8, 3.4, 1.4, Color(w.fx.dust if not w.wet(p2) else Color(0.85, 0.9, 0.92), 0.22), 0, 0, 1.8)
 
 func puppet_tick(dt: float) -> void:
@@ -112,5 +136,5 @@ func puppet_tick(dt: float) -> void:
 	else: tilt.x = lerpf(tilt.x, -speed * 0.011, 0.1); _pose(dt, false, false); position.y = y
 
 func _process(_dt: float) -> void:
-	if visible and not dead and not jet(): hull.set_instance_shader_parameter("roll", roll_n)
-	if lit != was_lit: was_lit = lit; hull.set_instance_shader_parameter("pose", Vector4(0, 0, 0, 1.0 if lit else 0.0))
+	if dead or not visible: return
+	hull.set_instance_shader_parameter("roll", burn if jet() else roll_n); hull.set_instance_shader_parameter("pose", Vector4(flaps.x, flaps.y, gear, 1.0 if lit else 0.0))

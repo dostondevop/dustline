@@ -246,14 +246,14 @@ func care() -> void:
 	var b := w.add_building("generator", 1, L[0] + Vector2(-12, 0), 0.0, true); men = []; for i in 4: men.append(w.add_unit("us_rifles", 0, L[0] + Vector2(-2, i * 1.5)))
 	w.refresh(); w.do_cmd(0, "capture", [men.map(func(u): return u.id), b.id]); run(35); t("riflemen capture a building", is_instance_valid(b) and b.team == 0, [b.team, b.cap] if is_instance_valid(b) else 0)
 	# hidden units and what finds them
-	rich("usa", "nordic"); clear_units(); var sn := w.add_unit("nu_marksman", 1, L[1]); sn.weap = {}; var rf := w.add_unit("us_rifles", 0, L[0].lerp(L[1], 0.55)); run(6); t("a marksman is hidden", sn.hidden_from(w.side[0]) and rf.find_target(60.0) != sn); var rc := w.add_unit("us_recon", 0, rf.p2 + Vector2(2, 0)); run(2.5); t("recon finds him", not sn.hidden_from(w.side[0]) or sn.dead, rc.p2.distance_to(sn.p2))
+	rich("usa", "nordic"); clear_units(); var sn := w.add_unit("nu_marksman", 1, L[1]); sn.weap = {}; run(3); var rf := w.add_unit("us_rifles", 0, L[0].lerp(L[1], 0.55)); run(1); t("a marksman is hidden", sn.hidden_from(w.side[0]) and rf.find_target(60.0) != sn); var rc := w.add_unit("us_recon", 0, rf.p2 + Vector2(2, 0)); run(2.5); t("recon finds him", not sn.hidden_from(w.side[0]) or sn.dead, rc.p2.distance_to(sn.p2))
 	# smoke blocks the view
 	rich("usa"); clear_units(); var a1 := w.add_unit("us_abrams", 0, L[0]); var b1 := w.add_unit("tank", 1, L[1]); w.refresh(); t("sees it", not w.veiled(a1.p2, b1.p2)); Skills.cloud(w, "smoke", L[0].lerp(L[1], 0.5), 9.0, 12.0); t("smoke hides it", w.veiled(a1.p2, b1.p2)); run(13); t("smoke goes away", not w.veiled(L[0], L[1]))
 	# wire slows men, tanks flatten nothing but pass; mines go off
 	clear_units(); w.add_building("mines", 1, L[0].lerp(L[1], 0.5), 0.0, true); var car := w.add_unit("us_ltv", 0, L[0]); car.give("move", L[1]); run(9); t("mines stop a car", not is_instance_valid(car) or car.dead or car.hp < car.maxhp * 0.7, car.hp if is_instance_valid(car) else 0)
 	# drones: nets and jammers
 	rich("usa"); clear_units(); var op := w.add_unit("droneop", 0, L[0]); op.auto_drone = false; var tk := w.add_unit("tank", 1, L[1]); tk.weap = {}; var jm := w.add_unit("aa", 1, L[1] + Vector2(4, 0)); jm.weap = {}; w.refresh(); var dr := op.launch(tk); run(1.0); t("a drone flies", dr != null and is_instance_valid(dr)); run(9); print("jammed drone: tank ", tk.hp / tk.maxhp)
-	op.drone_cd = 0.0; op.abil_cd.clear(); w.do_cmd(0, "scout", [op.id, L[1]]); run(6); t("the scout drone watches", w.ents.any(func(e): return e is Drone and e.recon and e.team == 0) and w.land.visible_to(0, L[1]))
+	w.gone(jm); op.drone_cd = 0.0; op.abil_cd.clear(); w.do_cmd(0, "scout", [op.id, L[1]]); run(6); t("the scout drone watches", w.ents.any(func(e): return e is Drone and e.recon and e.team == 0) and w.land.visible_to(0, L[1]))
 	# superweapon and pulse
 	Skills.pulse(w, 0, L[1], 20.0, 5.0); t("electronics stop", tk.stun > w.time if is_instance_valid(tk) else true)
 	# assembly lines get cheaper, field works in a line

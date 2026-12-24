@@ -15,7 +15,7 @@ global uniform float fog_on;
 global uniform float gfx;
 instance uniform vec4 tint = vec4(0.25, 0.5, 0.9, 0.0); // team rgb, burnt
 instance uniform float roll = 0.0;   // wheels / stride
-instance uniform vec4 pose = vec4(0.0); // soldiers: picture now, picture before, how much of before, kick. machines: w = lamps on
+instance uniform vec4 pose = vec4(0.0); // soldiers: picture now, picture before, how much of before, kick. machines: xy = aerials or flaps, z = landing gear in, w = lamps on
 uniform sampler2D moves : filter_linear, repeat_disable;
 uniform float moves_n = 1.0;
 
@@ -47,16 +47,20 @@ void vertex() {
 	} else if (k < 1.5) {
 		mat3 m = rx(-roll);
 		VERTEX = m * (VERTEX - CUSTOM0.xyz) + CUSTOM0.xyz; NORMAL = m * NORMAL;
-	} else if (k < 5.5) {
-		float right = (k == 3.0 || k == 5.0) ? 1.0 : 0.0;
-		float ph = roll + right * PI;
-		float thigh = sin(ph) * 0.75 * pose.x + pose.y * 1.25;
-		float shin = -(0.35 + 0.65 * max(0.0, cos(ph))) * 1.3 * pose.x - pose.y * 2.0;
-		vec3 hip = vec3(right > 0.5 ? 0.10 : -0.10, 0.92, 0.0);
-		if (k > 3.5) { mat3 s = rx(shin); VERTEX = s * (VERTEX - CUSTOM0.xyz) + CUSTOM0.xyz; NORMAL = s * NORMAL; }
-		mat3 t = rx(thigh);
-		VERTEX = t * (VERTEX - hip) + hip; NORMAL = t * NORMAL;
-		VERTEX.y += abs(cos(roll)) * 0.05 * pose.x - 0.42 * pose.y;
+	} else if (k < 2.5) {                      // aerial: bends more towards the tip; pose.xy = how the vehicle throws it about
+		float h = max(0.0, VERTEX.y - CUSTOM0.y); vec3 wq = MODEL_MATRIX[3].xyz; float hh = h * h;
+		vec2 d = (pose.xy + vec2(sin(TIME * 2.1 + wq.x + CUSTOM0.x * 3.0), cos(TIME * 1.7 + wq.z)) * 0.018) * hh * 0.42; VERTEX.xz += d; VERTEX.y -= dot(d, d) * 0.5 / max(h, 0.2);
+	} else if (k < 3.5) {                      // flaps, elevators: both sides together, or against each other in a turn
+		mat3 m = rx(-(pose.x + sign(CUSTOM0.x) * pose.y)); VERTEX = m * (VERTEX - CUSTOM0.xyz) + CUSTOM0.xyz; NORMAL = m * NORMAL;
+	} else if (k < 4.5) {                      // landing gear folds away backwards
+		mat3 m = rx(-pose.z * 1.65); float g = 1.0 - smoothstep(0.92, 1.0, pose.z); VERTEX = m * (VERTEX - CUSTOM0.xyz) * g + CUSTOM0.xyz; NORMAL = m * NORMAL;
+	} else if (k < 5.5) {                      // rudder
+		float a = pose.y * 0.8; mat3 m = mat3(vec3(cos(a), 0.0, -sin(a)), vec3(0.0, 1.0, 0.0), vec3(sin(a), 0.0, cos(a))); VERTEX = m * (VERTEX - CUSTOM0.xyz) + CUSTOM0.xyz; NORMAL = m * NORMAL;
+	} else if (k > 12.5) {                     // legs of a robot dog trot in pairs
+		float ph = roll + ((CUSTOM0.x * CUSTOM0.z > 0.0) ? 0.0 : PI); mat3 m = rx(sin(ph) * 0.52 * pose.x); float low = clamp((CUSTOM0.y - VERTEX.y) / 0.6, 0.0, 1.0);
+		VERTEX = m * (VERTEX - CUSTOM0.xyz) + CUSTOM0.xyz; VERTEX.y += max(0.0, cos(ph)) * 0.13 * low * pose.x; NORMAL = m * NORMAL;
+	} else if (k > 11.5) {                     // search radar turns all the time
+		float a = TIME * 2.2; mat3 m = mat3(vec3(cos(a), 0.0, -sin(a)), vec3(0.0, 1.0, 0.0), vec3(sin(a), 0.0, cos(a))); VERTEX = m * (VERTEX - CUSTOM0.xyz) + CUSTOM0.xyz; NORMAL = m * NORMAL;
 	} else if (k > 9.5) {                      // track links run along the belt
 		VERTEX.yz += CUSTOM0.xy * CUSTOM0.z * fract(roll * 0.42 / CUSTOM0.z);
 	} else if (k > 8.5) {                      // soldiers
@@ -67,11 +71,8 @@ void vertex() {
 	} else if (k > 7.5) {                      // rotor
 		float a = roll; mat3 m = mat3(vec3(cos(a), 0.0, -sin(a)), vec3(0.0, 1.0, 0.0), vec3(sin(a), 0.0, cos(a)));
 		VERTEX = m * (VERTEX - CUSTOM0.xyz) + CUSTOM0.xyz; NORMAL = m * NORMAL;
-	} else if (k < 6.5) {
-		mat3 t = rx(-0.22 * pose.x - 0.15 * pose.y);
-		vec3 hip = vec3(0.0, 0.95, 0.0);
-		VERTEX = t * (VERTEX - hip) + hip; NORMAL = t * NORMAL;
-		VERTEX.y += abs(cos(roll)) * 0.05 * pose.x - 0.42 * pose.y;
+	} else if (k < 6.5) {                      // propeller behind a drone
+		float a = roll; mat3 m = mat3(vec3(cos(a), sin(a), 0.0), vec3(-sin(a), cos(a), 0.0), vec3(0.0, 0.0, 1.0)); VERTEX = m * (VERTEX - CUSTOM0.xyz) + CUSTOM0.xyz; NORMAL = m * NORMAL;
 	} else {
 		// foliage sway
 		float s = max(0.0, VERTEX.y - 1.5) * 0.02;
@@ -123,6 +124,8 @@ void fragment() {
 		float r = op.y / 0.165; float fw = fwidth(r); float gap = smoothstep(0.42 - fw, 0.5, abs(fract(r) - 0.5)) * (1.0 - smoothstep(0.35, 1.0, fw)); float id = fract(sin(floor(r) * 12.98) * 437.5); c *= 0.90 + 0.18 * id;
 		vec2 gr = vec2((op.x + op.z) * 0.12, op.y * 1.9); float peel = smoothstep(0.56, 0.66, texture(noise_tex, gr).r * 0.6 + n.a * 0.4 + 0.10 * smoothstep(1.6, 0.2, op.y)); c = mix(c, vec3(0.185, 0.165, 0.145) * (0.7 + 0.7 * f.r), peel * 0.80 * (1.0 - b.y)); c *= 1.0 - 0.55 * gap; c *= 1.0 - 0.30 * smoothstep(0.55, 0.85, texture(noise_tex, vec2((op.x + op.z) * 0.5, op.y * 0.05)).r); ro = 0.85;
 		if (gfx > 0.5) bump = vec3(0.0, (fract(r) - 0.5) * 0.35, 0.0);
+	} else if (mat_id > 9.5) {                   // inside of a jet engine
+		glow = c * 9.0 * roll;
 	} else if (mat_id > 7.5) {                   // concrete panels of a block of flats: seams filled with tar, stains, no two panels alike
 		vec2 pq = b.x > b.z ? vec2((op.z + 5.5) / 5.5, op.y / 3.375) : vec2((op.x + 13.0) / 2.8889, op.y / 3.375); vec2 pf = abs(fract(pq) - 0.5) * (b.x > b.z ? vec2(5.5, 3.375) : vec2(2.8889, 3.375)); vec2 ed = (b.x > b.z ? vec2(2.75, 1.6875) : vec2(1.4445, 1.6875)) - pf;
 		vec4 t = texture(tex_a, vec3(q * 0.30, 16.0)); float lum = dot(t.rgb, vec3(0.33)); c *= mix(vec3(lum), t.rgb, 0.2) * 2.35; ro = t.a; float id = fract(sin(dot(floor(pq), vec2(12.98, 78.2)) + seed * 9.0) * 437.5); c *= mix(1.0, 0.84 + 0.30 * id, 1.0 - b.y);

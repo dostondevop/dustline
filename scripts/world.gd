@@ -486,6 +486,9 @@ func kill(e: Ent, team: int, by: Ent, dir := Vector2.ZERO) -> void:
 	if e is Unit and e.inside:
 		if is_instance_valid(e.inside): e.inside.holds.erase(e)
 		if e.hid: e.queue_free(); return
+	if e.data.has("robot"):
+		if show: fx.explosion(p + Vector3(0, 0.5, 0), 0.45); fx.chunk(p + Vector3(0, 0.6, 0), Vector3(dir.x, 0, dir.y).normalized() * 3.0 + Vector3(0, 5, 0), e.model.hull, Color(0.1, 0.1, 0.1, 0.8), 14.0, true)
+		e.queue_free(); return
 	if e.armor == "infantry":
 		if show: snd("hurt", e.p2, -8.0)
 		var u: Unit = e; var f: float = u.boom; var dr := Vector3(dir.x, 0, dir.y).normalized()

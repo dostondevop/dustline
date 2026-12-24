@@ -5,7 +5,11 @@ const RUBBER := Color(0.040, 0.038, 0.036)
 const GLASS := Color(0.025, 0.035, 0.042)
 const CANVAS := Color(0.27, 0.265, 0.185)
 const PARTS := ["tank", "arty", "aa", "gun", "truck", "digger", "heli", "jet"]
+const EX := {"tank": [Vector3(-1.9, 1.15, 1.7)], "arty": [Vector3(1.85, 1.15, -2.0)], "truck": [Vector3(-1.05, 2.9, -1.0)], "aa": [Vector3(1.4, 1.6, -1.2)], "digger": [Vector3(0.72, 2.72, 1.4)], "gun": [Vector3(-0.6, 0.45, 2.75)]}
 static func build(n: String, l: int) -> Dictionary:
+	var d := _build(n, l); if EX.has(n): d["ex"] = PackedVector3Array(EX[n])
+	return d
+static func _build(n: String, l: int) -> Dictionary:
 	match n:
 		"tank": return tank(l)
 		"arty": return arty(l)
@@ -93,7 +97,7 @@ static func lampset(m: MeshKit, p: Vector3, r: float, guard := true) -> void:
 	for s in [-1.0, 1.0]:
 		var q := Vector3(p.x * s, p.y, p.z); m.paint(STEEL, 0.6, 0.3).lathe(q + Vector3(0, 0, 0.10), Vector3.FORWARD, [[0, r * 0.55], [0.03, r * 0.95], [0.10, r * 1.08], [0.115, r * 1.08], [0.115, r * 0.9]], 16); m.still(3); m.paint(Color(0.62, 0.62, 0.56), 0.12, 0.0).lathe(q + Vector3(0, 0, -0.005), Vector3.FORWARD, [[0.0, r * 0.95], [0.012, r * 0.6], [0.018, 0.0]], 14); m.still()
 		if guard and m.lod == 0: m.paint(STEEL, 0.6, 0.4); m.pipe([q + Vector3(-r * 1.5, -r * 1.2, 0.05), q + Vector3(-r * 1.5, r * 1.2, -0.09), q + Vector3(r * 1.5, r * 1.2, -0.09), q + Vector3(r * 1.5, -r * 1.2, 0.05)], 0.012, 5)
-static func aerial(m: MeshKit, p: Vector3, h: float) -> void: m.paint(STEEL, 0.6, 0.3).cyl(p, p + Vector3(0, 0.14, 0), 0.035, 0.022, 8); m.cyl(p + Vector3(0, 0.14, 0), p + Vector3(0.0, h * 0.55, h * 0.03), 0.010, 0.007, 5, false); m.cyl(p + Vector3(0, h * 0.55, h * 0.03), p + Vector3(0, h, h * 0.10), 0.007, 0.004, 4)
+static func aerial(m: MeshKit, p: Vector3, h: float) -> void: Armory.whip(m, p, h)
 static func hatch(m: MeshKit, p: Vector3, r: float, c: Color) -> void:
 	m.paint(c, 0.75, 0.15).lathe(p, Vector3.UP, [[0, r * 1.12], [0.05, r * 1.10], [0.05, r * 0.98], [0.085, r * 0.95], [0.10, r * 0.80], [0.10, 0]], 22)
 	if m.lod == 0: m.paint(STEEL, 0.6, 0.5).box(p + Vector3(0, 0.11, r * 1.0), Vector3(r * 0.7, 0.05, 0.08), 0.01); m.pipe([p + Vector3(-r * 0.3, 0.10, -r * 0.3), p + Vector3(-r * 0.3, 0.15, -r * 0.3), p + Vector3(r * 0.3, 0.15, -r * 0.3), p + Vector3(r * 0.3, 0.10, -r * 0.3)], 0.012, 5)
@@ -405,9 +409,9 @@ static func jet(l: int) -> ArrayMesh:
 		m.loft([bx.call(-3.0, 0.74, 1.42, -0.60, 0.42, 0.42), bx.call(-1.2, 0.60, 1.46, -0.60, 0.46), bx.call(1.8, 0.10, 1.34, -0.52, 0.46), bx.call(3.6, 0.10, 1.18, -0.42, 0.48)], true, false)
 		m.paint(Color(0.012, 0.012, 0.012), 0.9); m.quad(Vector3(s * 0.76, -0.56, -2.50), Vector3(s * 1.40, -0.56, -2.50), Vector3(s * 1.40, 0.38, -2.90), Vector3(s * 0.76, 0.38, -2.90), Vector3.FORWARD); m.paint(c2, 0.5, 0.12)
 		m.paint(Color(0.085, 0.078, 0.07), 0.45, 0.6).lathe(Vector3(s * 0.64, 0.04, 3.3), Vector3.BACK, [[0, 0.55], [0.6, 0.56], [1.1, 0.50], [1.75, 0.38], [1.75, 0.34], [1.0, 0.36], [0.9, 0.0]], 22); if hi: m.paint(Color(0.05, 0.045, 0.04), 0.5, 0.6); for i in 14: var a := TAU * i / 14; var u := Vector3(cos(a), sin(a), 0); m.pipe([Vector3(s * 0.64, 0.04, 4.35) + u * 0.51, Vector3(s * 0.64, 0.04, 5.05) + u * 0.385], 0.012, 4)
-		m.paint(Color(0.30, 0.09, 0.02), 0.6).cyl(Vector3(s * 0.64, 0.04, 4.35), Vector3(s * 0.64, 0.04, 4.36), 0.33, 0.33, 16); m.paint(c, 0.5, 0.12)
-		foil(m, [Vector3(s * 0.62, 0.40, -4.4), Vector3(s * 1.30, 0.38, 3.2)], [Vector3(s * 1.42, 0.30, -1.9), Vector3(s * 1.42, 0.30, 3.1)], 0.10); foil(m, [Vector3(s * 1.35, 0.30, -1.75), Vector3(s * 1.35, 0.30, 3.2)], [Vector3(s * 5.3, 0.16, 1.75), Vector3(s * 5.3, 0.16, 2.75)], 0.24)
-		foil(m, [Vector3(s * 1.0, 0.10, 3.5), Vector3(s * 1.0, 0.10, 5.6)], [Vector3(s * 3.0, 0.02, 5.0), Vector3(s * 3.0, 0.02, 5.95)], 0.12); m.paint(c2, 0.5, 0.12); foil(m, [Vector3(s * 1.02, 0.42, 2.3), Vector3(s * 1.02, 0.42, 4.9)], [Vector3(s * 1.72, 2.75, 4.3), Vector3(s * 1.72, 2.75, 5.35)], 0.13)
+		m.paint(Color(1.0, 0.42, 0.13), 0.6); m.still(10); m.cyl(Vector3(s * 0.64, 0.04, 4.35), Vector3(s * 0.64, 0.04, 4.36), 0.33, 0.33, 16); m.still(); m.paint(c, 0.5, 0.12)
+		foil(m, [Vector3(s * 0.62, 0.40, -4.4), Vector3(s * 1.30, 0.38, 3.2)], [Vector3(s * 1.42, 0.30, -1.9), Vector3(s * 1.42, 0.30, 3.1)], 0.10); foil(m, [Vector3(s * 1.35, 0.30, -1.75), Vector3(s * 1.35, 0.30, 3.2)], [Vector3(s * 5.3, 0.16, 1.75), Vector3(s * 5.3, 0.16, 2.75)], 0.24); Armory.flap(m, Vector3(s * 1.5, 0.29, 3.18), Vector3(s * 3.3, 0.23, 2.98), 0.62, 0.52); Armory.flap(m, Vector3(s * 3.36, 0.23, 2.97), Vector3(s * 5.2, 0.16, 2.76), 0.52, 0.32)
+		m.turn(3, Vector3(s * 1.0, 0.08, 4.7)); foil(m, [Vector3(s * 1.0, 0.10, 3.5), Vector3(s * 1.0, 0.10, 5.6)], [Vector3(s * 3.0, 0.02, 5.0), Vector3(s * 3.0, 0.02, 5.95)], 0.12); m.still(); m.paint(c2, 0.5, 0.12); foil(m, [Vector3(s * 1.02, 0.42, 2.3), Vector3(s * 1.02, 0.42, 4.9)], [Vector3(s * 1.72, 2.75, 4.3), Vector3(s * 1.72, 2.75, 5.35)], 0.13)
 		m.team(); m.xf = Transform3D(Basis(Vector3.BACK, -s * 0.292), Vector3(s * 1.50, 2.02, 4.25)); m.box(Vector3.ZERO, Vector3(0.15, 0.36, 0.62)); m.xf = Transform3D.IDENTITY; m.box(Vector3(s * 3.7, 0.275, 2.05), Vector3(0.62, 0.02, 0.62))
 		if hi:
 			m.paint(Color(0.05, 0.05, 0.05), 0.8); m.box(Vector3(s * 3.35, 0.235, 2.35 + 0.35), Vector3(3.2, 0.012, 0.018)); m.box(Vector3(s * 0.55, 0.80, 0.6), Vector3(0.012, 0.02, 2.4))
@@ -415,6 +419,6 @@ static func jet(l: int) -> ArrayMesh:
 		for k in 2:
 			var p := Vector3(s * (2.3 + k * 1.3), -0.30, 1.0 + k * 0.6); m.paint(c2, 0.5, 0.15); foil(m, [p + Vector3(0, 0.55, -0.5), p + Vector3(0, 0.55, 0.9)], [p + Vector3(0, 0.08, -0.2), p + Vector3(0, 0.08, 0.7)], 0.10); m.paint(Color(0.42, 0.42, 0.40), 0.5, 0.05).lathe(p + Vector3(0, 0, 1.25), Vector3.FORWARD, [[0, 0], [0, 0.085], [2.5, 0.085], [2.75, 0.05], [2.85, 0]], 12)
 			for i in 4: var a := PI * 0.25 + PI * 0.5 * i; var u := Vector3(cos(a), sin(a), 0); foil(m, [p + u * 0.07 + Vector3(0, 0, 0.85), p + u * 0.07 + Vector3(0, 0, 1.22)], [p + u * 0.26 + Vector3(0, 0, 1.08), p + u * 0.26 + Vector3(0, 0, 1.22)], 0.02)
-		tyre(m, Vector3(s * 1.10, -0.95, 1.4), 0.34, 0.22, Color(0.45, 0.45, 0.44), false); m.paint(Color(0.45, 0.45, 0.44), 0.4, 0.3).cyl(Vector3(s * 0.95, -0.4, 1.4), Vector3(s * 0.98, -0.95, 1.4), 0.065, 0.055, 10)
-	tyre(m, Vector3(0.001, -1.0, -4.2), 0.27, 0.16, Color(0.45, 0.45, 0.44), false); m.paint(Color(0.45, 0.45, 0.44), 0.4, 0.3).cyl(Vector3(0, -0.4, -4.0), Vector3(0, -0.85, -4.18), 0.055, 0.05, 10); Models2.lamps(m, Vector3(0.0, -0.62, -4.25), 0.08); m.paint(c2, 0.5, 0.3).cyl(Vector3(0, 0.05, -7.7), Vector3(0, 0.05, -8.4), 0.018, 0.008, 6)
+		Armory.gear(m, Vector3(s * 0.95, -0.4, 1.4), Vector3(s * 1.10, -1.0, 1.4), 0.34)
+	Armory.gear(m, Vector3(0, -0.4, -4.0), Vector3(0, -1.05, -4.18), 0.27); Models2.lamps(m, Vector3(0.0, -0.62, -4.25), 0.08); m.paint(c2, 0.5, 0.3).cyl(Vector3(0, 0.05, -7.7), Vector3(0, 0.05, -8.4), 0.018, 0.008, 6)
 	return m.done()
