@@ -47,6 +47,10 @@ func _ready() -> void:
 		for i in 4: w.add_unit(ks[i], 0, q0 + Vector2(-3.3 + i * 2.2, 4), 0.5 + PI)
 		for i in range(4, 10): w.add_unit(ks[i], 0, q0 + Vector2(-22 + (i - 4) * 9, -9), 0.6 + PI)
 		w.refresh(); await view("men", q0 + Vector2(0, 4), 9.0, 1.5); await view("machines", q0 + Vector2(0, -8), 30.0, 1.2)
+	if "boom" in list:                                     # explosions frozen at three moments
+		var q := b + Vector2(0, 34); var tk := w.add_unit("tank", 1, q + Vector2(6, 2), 0.7); tk.weap = {}; w.refresh(); w.set_physics_process(false); w.fx.set_process(false); w.fx.explosion(w.land.pos3(q), 1.9); w.fx.explosion(w.land.pos3(q + Vector2(-13, 3)), 1.0); w.fx.explosion(w.land.pos3(q + Vector2(15, -6)), 2.6)
+		for l in w.fx.lights: l.visible = false
+		for s in [0.18, 0.55, 1.6]: w.fx.mat.set_shader_parameter("now", w.fx.now + s); await view("boom%d" % int(s * 100), q, 40.0, 0.3)
 	if "works" in list:                                    # all four industrial buildings side by side
 		for i in 4: w.add_building("works%d" % i, World.NOBODY, tn + Vector2(-13 + (i % 2) * 27, -9 + (i / 2) * 20), 0.0, true)
 		for e in w.ents: if e is Building and e.civ and not e.kind.begins_with("works") and e.p2.distance_to(tn) < 38.0: e.hide()

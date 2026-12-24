@@ -86,11 +86,13 @@ func explosion(p: Vector3, s: float, fire := true, high := false) -> void:
 	puff(p + Vector3(0, s * 0.5, 0), Vector3.ZERO, s * 3.0, s * 5.5, 0.13, Color(1.0, 0.9, 0.7), 3.0, 0, 1, 4)
 	puff(p + Vector3(0, 0.25, 0), Vector3.ZERO, s * 1.0, s * 11.0, 0.32, Color(1.0, 0.85, 0.6, 0.35), 0.5, 0, 1, 5)
 	if fire:
-		for i in int(9 * n): puff(p + rnd(s * 0.3) + Vector3(0, s * 0.4, 0), rnd(s * 2.6) + Vector3(0, s * 1.8, 0), s * 0.7, s * 2.2, randf_range(0.35, 0.75), Color(1.0, 0.42, 0.10, 0.95), 3.6, 0, 2.6)
+		for i in int(6 * n): puff(p + rnd(s * 0.5) + Vector3(0, s * 0.5, 0), rnd(s * 1.1) + Vector3(0, s * randf_range(1.8, 3.4), 0), s * 1.0, s * 2.9, randf_range(0.8, 1.5), Color(1.0, 0.42, 0.10, 0.9), 2.6, 0, 1.7)     # the ball of fire rolls upwards
+		for i in int(12 * n): puff(p + rnd(s * 0.3) + Vector3(0, s * 0.4, 0), rnd(s * 2.8) + Vector3(0, s * 1.8, 0), s * 0.7, s * 2.2, randf_range(0.35, 0.8), Color(1.0, 0.42, 0.10, 0.95), 3.6, 0, 2.6)
 		for i in int(8 * n): puff(p + rnd(s * 0.4) + Vector3(0, s * 0.8, 0), rnd(s * 0.9) + Vector3(0, s * randf_range(1.6, 3.2), 0), s * 1.2, s * 4.2, randf_range(2.2, 4.4), Color(0.20, 0.18, 0.165, 0.72), 0.0, 0.25, 1.1)
 	if high:                                                # in the air: no earth, only smoke and sparks
 		for i in int(14 * n): puff(p + Vector3(0, 0.3, 0), rnd(1.0).normalized() * randf_range(8, 20) * sqrt(s), 0.7, 0.5, randf_range(0.4, 1.0), Color(1.0, 0.7, 0.3), 3.0, -14.0, 0.8, 6)
 		return
+	if s > 1.2: for i in int(2 + 2 * n): chunk(p + Vector3(0, 0.8, 0), Vector3(randf_range(-7, 7), randf_range(6, 12), randf_range(-7, 7)) * sqrt(s) * 0.7, null, Color(0, 0, 0, 0.3), 6.0, true)      # burning pieces that draw smoke behind them
 	if s > 0.95:                                            # long spikes of dirt and a smoke column that stays
 		for i in int(11 * n):
 			var a := randf() * TAU; var o := randf_range(0.25, 1.1); var v := Vector3(cos(a) * o, randf_range(1.3, 2.3), sin(a) * o) * s * randf_range(4.5, 7.5)

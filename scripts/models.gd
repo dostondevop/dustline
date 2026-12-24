@@ -550,17 +550,57 @@ static func wall(m: MeshKit, a: Vector3, b: Vector3, h: float, th: float, plaste
 			if door and f == 0 and i == wins / 2:
 				m.paint(Color(0.13, 0.17, 0.20), 0.6, 0.1).box(Vector3(x, 1.1, -th * 0.5), Vector3(1.2, 2.2, 0.08), 0.02); m.paint(plaster.lightened(0.1), 0.9).box(Vector3(x, 2.28, -th * 0.5 - 0.08), Vector3(1.6, 0.14, 0.3), 0.02); continue
 			var y := f * fh + fh * 0.55
-			if m.lod == 0: m.paint(plaster.lightened(0.12), 0.9).box(Vector3(x, y, -th * 0.5), Vector3(1.32, 1.42, 0.10), 0.02)
+			m.paint(plaster.lightened(0.14), 0.9).box(Vector3(x, y, -th * 0.5), Vector3(1.32, 1.42, 0.10), 0.02)
 			m.still(2); m.piv.y = win_id(d, f, i); m.paint(Color(0.025, 0.03, 0.035), 0.15 if rng.randf() < 0.7 else 0.9, 0.0).box(Vector3(x, y, -th * 0.5 - 0.03), Vector3(1.05, 1.15, 0.07)); m.still(0)
 			if m.lod == 0:
 				m.paint(Color(0.20, 0.30, 0.36) if rng.randf() < 0.6 else Color(0.35, 0.27, 0.18), 0.7)
 				m.box(Vector3(x, y, -th * 0.5 - 0.07), Vector3(0.05, 1.15, 0.03)); m.box(Vector3(x, y + 0.1, -th * 0.5 - 0.07), Vector3(1.05, 0.05, 0.03))
 				m.paint(plaster.lightened(0.08), 0.9).box(Vector3(x, y - 0.68, -th * 0.5 - 0.1), Vector3(1.35, 0.09, 0.24), 0.02)
 				if rng.randf() < 0.22: m.paint(Color(0.6, 0.6, 0.57), 0.6, 0.1).box(Vector3(x + 0.95, y - 0.3, -th * 0.5 - 0.2), Vector3(0.6, 0.45, 0.35), 0.03)
+	_dress(m, ln, h, th, plaster, wins, floors, door, int(a.x * 7.0 + a.z * 13.0))
 	m.xf = Transform3D.IDENTITY
 
-static func roof_clutter(m: MeshKit, w: float, d: float, h: float, rng: RandomNumberGenerator) -> void:
-	for i in 2 if m.lod > 0 else 5:
+## Small things on a wall: shutters, awnings, pipes, a darker foot, patches of bare brick, a cap on top. The same near and far, only finer near.
+static func _dress(m: MeshKit, ln: float, h: float, th: float, plaster: Color, wins: int, floors: int, door: bool, sd: int) -> void:
+	var g := RandomNumberGenerator.new(); g.seed = 9000 + sd; var o := -th * 0.5; var fh := h / floors; var tone: Color = [Color(0.16, 0.30, 0.38), Color(0.30, 0.20, 0.12), Color(0.20, 0.32, 0.24), Color(0.42, 0.38, 0.30)][g.randi() % 4]; var near := m.lod == 0
+	m.paint(plaster.darkened(0.28), 0.95).box(Vector3(0, 0.28, o - 0.02), Vector3(ln + th + 0.06, 0.56, 0.08), 0.02)
+	m.paint(plaster.lightened(0.16), 0.9).box(Vector3(0, h + 0.05, 0), Vector3(ln + th + 0.12, 0.12, th + 0.14), 0.03)
+	for i in g.randi_range(1, 3):                             # plaster fallen off
+		var p := Vector3(g.randf_range(-ln * 0.42, ln * 0.42), g.randf_range(0.8, h - 0.5), o - 0.012); var s := Vector2(g.randf_range(0.5, 1.3), g.randf_range(0.35, 0.8)); m.paint(Color(0.40, 0.24, 0.17), 0.95).box(p, Vector3(s.x, s.y, 0.03))
+		if near:
+			m.paint(plaster.darkened(0.12), 0.95)
+			for k in 4: m.box(p + Vector3(0, (k - 1.5) * s.y * 0.25, -0.012), Vector3(s.x * 0.96, 0.018, 0.02))
+			for k in 3: m.box(p + Vector3((k - 1) * s.x * 0.33, 0, -0.012), Vector3(0.018, s.y * 0.96, 0.02))
+	for f in floors:
+		for i in wins:
+			var x := (i + 0.5) / wins * ln - ln * 0.5; var y := f * fh + fh * 0.55; var k := g.randf()
+			if door and f == 0 and i == wins / 2:
+				m.paint(Color(0.50, 0.48, 0.44), 0.95).box(Vector3(x, 0.09, o - 0.45), Vector3(1.9, 0.18, 0.9), 0.02); if near: m.paint(STEEL, 0.4, 0.6).cyl(Vector3(x + 0.42, 1.05, o - 0.05), Vector3(x + 0.42, 1.05, o - 0.13), 0.04, 0.04, 8); m.paint(Color(0.09, 0.12, 0.14), 0.6, 0.1); for q in 2: m.box(Vector3(x, 0.62 + q * 0.95, o - 0.05), Vector3(0.85, 0.72, 0.03), 0.01)
+			elif k < 0.38:                                    # shutters, open
+				for s in [-1.0, 1.0]:
+					var c := Vector3(x + s * 0.93, y, o - 0.05); m.paint(tone, 0.8).box(c, Vector3(0.52, 1.22, 0.06), 0.01)
+					if near: m.paint(tone.darkened(0.3), 0.85); for q in 7: m.box(c + Vector3(0, -0.48 + q * 0.16, -0.035), Vector3(0.42, 0.05, 0.03))
+			elif k < 0.52:                                    # cloth over the window
+				m.paint([Color(0.52, 0.16, 0.11), Color(0.58, 0.50, 0.36), Color(0.16, 0.27, 0.34)][g.randi() % 3], 0.95).prism(PackedVector2Array([Vector2(o, y + 0.95), Vector2(o - 0.95, y + 0.58), Vector2(o - 0.95, y + 0.53), Vector2(o, y + 0.88)]), x - 0.8, x + 0.8)
+	var px := ln * 0.5 - 0.22; m.paint(Color(0.42, 0.42, 0.40), 0.7, 0.3).cyl(Vector3(px, 0.2, o - 0.09), Vector3(px, h - 0.6, o - 0.09), 0.055, 0.055, 6, false)
+	if near:
+		for i in 1 + int(h / 3.0): m.box(Vector3(px, 0.7 + i * 2.6, o - 0.07), Vector3(0.18, 0.05, 0.12))
+		m.paint(Color(0.45, 0.46, 0.44), 0.6, 0.2).box(Vector3(-px + 0.35, 1.5, o - 0.08), Vector3(0.36, 0.5, 0.15), 0.02); m.paint(Color(0.05, 0.05, 0.05), 0.8).cyl(Vector3(-px + 0.35, 1.75, o - 0.08), Vector3(-px + 0.35, h - 0.3, o - 0.05), 0.014, 0.014, 4, false)
+
+## Flat roofs: washing on a line, a rug, solar panels, steel rods for a floor never built, a low vent.
+static func _roof_life(m: MeshKit, w: float, d: float, h: float, sd: int) -> void:
+	var g := RandomNumberGenerator.new(); g.seed = 500 + sd; var a := Vector3(-w * 0.40, h, -d * 0.40); var b := Vector3(w * 0.15, h, -d * 0.40)
+	m.paint(STEEL, 0.8, 0.3); for p in [a, b]: m.cyl(p, p + Vector3(0, 1.9, 0), 0.035, 0.035, 5)
+	m.paint(Color(0.1, 0.1, 0.1), 0.8).cyl(a + Vector3(0, 1.8, 0), b + Vector3(0, 1.8, 0), 0.012, 0.012, 4, false)
+	for i in 5: m.paint([Color(0.72, 0.70, 0.66), Color(0.45, 0.14, 0.12), Color(0.18, 0.28, 0.42), Color(0.60, 0.52, 0.30)][g.randi() % 4], 0.95).box(a.lerp(b, 0.12 + i * 0.19) + Vector3(0, 1.8 - 0.36, 0), Vector3(0.62, g.randf_range(0.6, 0.85), 0.025))
+	var rug := Vector3(-w * 0.18, h + 0.012, d * 0.18); m.paint(Color(0.42, 0.11, 0.09), 0.98).box(rug, Vector3(2.0, 0.025, 1.3)); m.paint(Color(0.66, 0.55, 0.36), 0.98).box(rug + Vector3(0, 0.006, 0), Vector3(1.6, 0.025, 0.9)); m.paint(Color(0.14, 0.19, 0.30), 0.98).box(rug + Vector3(0, 0.012, 0), Vector3(1.2, 0.025, 0.55))
+	m.xf = Transform3D(Basis(Vector3.RIGHT, 0.45), Vector3(w * 0.02, h + 0.55, d * 0.36)); m.paint(Color(0.02, 0.035, 0.08), 0.12, 0.3).box(Vector3.ZERO, Vector3(1.9, 0.05, 1.0), 0.01); m.paint(Color(0.6, 0.6, 0.6), 0.5, 0.5); if m.lod == 0: for i in 5: m.box(Vector3(-0.9 + i * 0.45, 0.03, 0), Vector3(0.02, 0.012, 1.0))
+	m.xf = Transform3D.IDENTITY; m.paint(Color(0.32, 0.17, 0.10), 0.8, 0.3)
+	for c in [Vector3(-w * 0.5, h + 0.8, d * 0.5), Vector3(-w * 0.5, h + 0.8, -d * 0.5)]: for i in 4: var q: Vector3 = c + Vector3((i % 2 - 0.5) * 0.2, 0, (i / 2 - 0.5) * 0.2); m.cyl(q, q + Vector3(g.randf_range(-0.08, 0.08), g.randf_range(0.5, 0.9), g.randf_range(-0.08, 0.08)), 0.018, 0.018, 4, false)
+
+static func roof_clutter(m: MeshKit, w: float, d: float, h: float, r0: RandomNumberGenerator) -> void:
+	var rng := RandomNumberGenerator.new(); rng.seed = int(w * 31.0 + d * 17.0 + h * 7.0) + int(r0.seed)
+	for i in 5:
 		var p := Vector3(rng.randf_range(-w * 0.36, w * 0.36), h, rng.randf_range(-d * 0.36, d * 0.36))
 		match rng.randi() % 4:
 			0: m.paint(Color(0.75, 0.75, 0.72), 0.6).cyl(p + Vector3(0, 0.4, 0), p + Vector3(0, 1.5, 0), 0.5, 0.5, 14); m.cyl(p + Vector3(0, 1.5, 0), p + Vector3(0, 1.65, 0), 0.5, 0.2, 14); m.paint(STEEL, 0.8, 0.3).box(p + Vector3(0, 0.2, 0), Vector3(0.9, 0.4, 0.9))
@@ -582,11 +622,17 @@ static func house(sd: int, l: int) -> ArrayMesh:
 		m.paint(Color(0.30, 0.13, 0.10) if sd % 2 else Color(0.17, 0.17, 0.19), 0.8)
 		var y := h + 0.75; m.prism(PackedVector2Array([Vector2(-z - 0.6, y), Vector2(0, y + z * 0.75), Vector2(z + 0.6, y), Vector2(z + 0.6, y + 0.15), Vector2(0, y + z * 0.75 + 0.2), Vector2(-z - 0.6, y + 0.15)]), -x - 0.4, x + 0.4)
 		m.still(1); m.paint(c, 0.95).prism(PackedVector2Array([Vector2(-z, y - 0.1), Vector2(0, y + z * 0.72), Vector2(z, y - 0.1)]), -x, x); m.still(0)
-		m.paint(Color(0.36, 0.2, 0.15), 0.95).box(Vector3(x * 0.5, y + z * 0.7, z * 0.3), Vector3(0.8, 2.0, 0.8), 0.03)
+		m.paint(Color(0.36, 0.2, 0.15), 0.95).box(Vector3(x * 0.5, y + z * 0.7, z * 0.3), Vector3(0.8, 2.0, 0.8), 0.03); m.paint(CONC, 0.9).box(Vector3(x * 0.5, y + z * 0.7 + 1.03, z * 0.3), Vector3(1.0, 0.12, 1.0), 0.02); m.paint(Color(0.45, 0.22, 0.14), 0.9); for k in 2: m.cyl(Vector3(x * 0.5 - 0.2 + k * 0.4, y + z * 0.7 + 1.05, z * 0.3), Vector3(x * 0.5 - 0.2 + k * 0.4, y + z * 0.7 + 1.45, z * 0.3), 0.13, 0.11, 8)
+		var sl := Vector2(z + 0.6, z * 0.75 + 0.05).length(); var an := atan2(z * 0.75 + 0.05, z + 0.6); var tl := Color(0.26, 0.11, 0.085) if sd % 2 else Color(0.14, 0.14, 0.16)
+		for s in [-1.0, 1.0]:                               # rows of tiles, gutters and a ridge
+			for k in (9 if l == 0 else 5): var u: float = (k + 0.5) / (9.0 if l == 0 else 5.0); m.xf = Transform3D(Basis(Vector3.RIGHT, s * an), Vector3(0, y + 0.2 + (1.0 - u) * z * 0.75, s * u * (z + 0.6))); m.paint(tl, 0.85).box(Vector3.ZERO, Vector3(x * 2 + 0.84, 0.05, 0.09))
+			m.xf = Transform3D.IDENTITY; m.paint(Color(0.38, 0.38, 0.37), 0.6, 0.4).box(Vector3(0, y + 0.06, s * (z + 0.68)), Vector3(x * 2 + 0.8, 0.12, 0.14), 0.02)
+		m.paint(tl.lightened(0.05), 0.8).box(Vector3(0, y + z * 0.75 + 0.2, 0), Vector3(x * 2 + 0.86, 0.14, 0.26), 0.03)
+		m.paint(c.lightened(0.15), 0.9).box(Vector3(x * -0.35, y + z * 0.42, -z * 0.55), Vector3(1.7, 1.5, 1.6), 0.02); m.paint(Color(0.025, 0.03, 0.035), 0.15).box(Vector3(x * -0.35, y + z * 0.44, -z * 0.55 - 0.82), Vector3(0.95, 0.85, 0.05)); m.paint(tl, 0.85).box(Vector3(x * -0.35, y + z * 0.42 + 0.82, -z * 0.55 - 0.06), Vector3(2.0, 0.12, 1.9), 0.02)
 	else:
 		m.still(1); m.paint(c.lightened(0.05), 0.95); m.box(Vector3(x - 1.6, h + 1.1, z - 1.6), Vector3(2.8, 2.2, 2.8)); m.still(0)
 		m.paint(Color(0.12, 0.16, 0.18), 0.7).box(Vector3(x - 3.02, h + 0.95, z - 1.6), Vector3(0.06, 1.8, 0.9)); m.paint(CONC, 0.9).box(Vector3(x - 1.6, h + 2.25, z - 1.6), Vector3(3.1, 0.15, 3.1), 0.02)
-		roof_clutter(m, w * 0.7, d * 0.7, h, rng)
+		roof_clutter(m, w * 0.7, d * 0.7, h, rng); _roof_life(m, w, d, h, sd)
 	return m.done()
 
 static func block(sd: int, l: int) -> ArrayMesh:
