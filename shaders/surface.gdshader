@@ -71,7 +71,7 @@ void fragment() {
 		vec3 brick = mix(vec3(0.42, 0.24, 0.16) * (0.7 + 0.6 * f.r), vec3(0.45, 0.40, 0.33), mortar);
 		c = mix(c, brick, hole * (1.0 - b.y));
 		float crack = smoothstep(0.035, 0.01, n.b) * (1.0 - b.y);
-		c *= 1.0 - 0.45 * crack;
+		c *= 1.0 - 0.40 * crack * smoothstep(0.58, 0.72, n.r);
 		c *= 1.0 - 0.35 * smoothstep(0.55, 0.9, texture(noise_tex, vec2((op.x + op.z) * 0.35, op.y * 0.03)).r); // streaks
 	} else if (me > 0.05) {                       // metal: scratches and chips
 		float chip = smoothstep(0.71, 0.76, f.a) * smoothstep(0.45, 0.7, n.r);

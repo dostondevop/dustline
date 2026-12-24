@@ -17,7 +17,7 @@ static func build(n: String, l: int) -> Dictionary:
 			m.paint(Color(0.72, 0.72, 0.68), 0.5, 0.1); m.xf = Transform3D(Basis(Vector3.RIGHT, -0.8), Vector3(4.6, 7.0, 2.4)); m.cyl(Vector3.ZERO, Vector3(0, 0.5, 0), 0.3, 1.5, 20); m.cyl(Vector3(0, 0.45, 0), Vector3(0, 1.4, 0), 0.04, 0.04, 6); m.xf = Transform3D.IDENTITY
 			m.paint(steel, 0.7, 0.4).cyl(Vector3(4.6, 6.0, 2.4), Vector3(4.6, 7.0, 2.4), 0.16, 0.12, 10)
 			bags(m, Vector3(-7.5, 0.25, -5.8), Vector3(-2.0, 0.25, -5.8), 3); bags(m, Vector3(2.5, 0.25, -5.8), Vector3(7.8, 0.25, -5.8), 3)
-			m.team().box(Vector3(5.2, 3.0, -2.03), Vector3(2.4, 1.0, 0.06)); m.box(Vector3(-2.5, 5.0, -4.02), Vector3(2.6, 0.8, 0.06))
+			m.team().box(Vector3(5.2, 3.0, -2.03), Vector3(2.4, 1.0, 0.06)); m.box(Vector3(-2.5, 3.75, -4.05), Vector3(3.0, 0.5, 0.12))
 			for i in 3: Models.crate(m, Vector3(7.2 - i * 1.1, 0.7, -3.4), 1.0)
 		"generator":
 			m.paint(c, 0.7, 0.2).box(Vector3(-1.2, 1.6, 0), Vector3(5.5, 2.7, 3.4), 0.1); m.paint(steel, 0.6, 0.5)
@@ -36,16 +36,16 @@ static func build(n: String, l: int) -> Dictionary:
 				for z in [-3.6, 4.4]: m.box(Vector3(x, 2.9, z), Vector3(0.28, 5.4, 0.28), 0.04)
 				m.box(Vector3(x, 5.6, 0.4), Vector3(0.32, 0.4, 8.6), 0.04)
 			m.box(Vector3(4.2, 5.95, 0.8), Vector3(5.0, 0.4, 0.6), 0.04); m.paint(steel, 0.5, 0.6).cyl(Vector3(4.2, 5.7, 0.8), Vector3(4.2, 3.4, 0.8), 0.03, 0.03, 6); m.box(Vector3(4.2, 3.3, 0.8), Vector3(0.3, 0.3, 0.3), 0.05)
-			m.team().box(Vector3(-2.6, 4.9, -3.32), Vector3(2.2, 0.7, 0.06))
+			m.team().box(Vector3(-2.6, 3.6, -3.35), Vector3(2.4, 0.45, 0.12))
 		"barracks":
 			for i in 2: hall(m, Vector3(-3.4 + i * 6.8, 0.25, 0.6), 5.6, 7.0, 2.9, Color(0.42, 0.42, 0.30).lerp(c, 0.4))
 			bags(m, Vector3(-6.5, 0.25, -3.7), Vector3(-1.2, 0.25, -3.7), 2); bags(m, Vector3(1.2, 0.25, -3.7), Vector3(6.5, 0.25, -3.7), 2)
-			m.team(); for i in 2: m.box(Vector3(-3.4 + i * 6.8, 3.35, -2.97), Vector3(1.4, 0.5, 0.06))
+			m.team(); for i in 2: m.box(Vector3(-3.4 + i * 6.8, 2.62, -3.0), Vector3(1.5, 0.32, 0.12))
 		"factory":
 			hall(m, Vector3(-1.8, 0.25, 0.8), 12.5, 11.0, 6.0, c.lerp(Color(0.42, 0.43, 0.44), 0.35), 6.5)
 			m.paint(c.darkened(0.1), 0.8, 0.1).box(Vector3(6.6, 1.9, 2.5), Vector3(3.6, 3.4, 6.0), 0.08); m.paint(Models.GLASS, 0.06, 0.3).box(Vector3(6.6, 2.4, -0.52), Vector3(2.4, 0.9, 0.05))
 			for z in [1.0, 4.0]: m.paint(steel, 0.7, 0.5).cyl(Vector3(6.6, 3.5, z), Vector3(6.6, 7.6, z), 0.35, 0.3, 14)
-			m.team().box(Vector3(-1.8, 6.6, -4.72), Vector3(4.0, 0.9, 0.06)); m.paint(Color(0.75, 0.6, 0.12), 0.7)
+			m.team().box(Vector3(-1.8, 5.0, -4.85), Vector3(4.0, 0.6, 0.12)); m.paint(Color(0.75, 0.6, 0.12), 0.7)
 			for s2 in [-1.0, 1.0]: m.box(Vector3(-1.8 + s2 * 3.5, 1.4, -5.0), Vector3(0.25, 2.4, 0.25), 0.03)
 			for i in 4: m.paint(Color(0.3, 0.12, 0.08), 0.6, 0.2).cyl(Vector3(5.4 + (i % 2) * 0.8, 0.25, -4.6 + (i / 2) * 0.8), Vector3(5.4 + (i % 2) * 0.8, 1.35, -4.6 + (i / 2) * 0.8), 0.36, 0.36, 14)
 		"dronepost":

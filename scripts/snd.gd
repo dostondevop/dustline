@@ -8,7 +8,7 @@ const GAP := {"rifle": 60, "mg": 60, "cannon": 70, "boom": 60, "pop": 60, "hurt"
 func _ready() -> void:
 	if Cfg.headless: return
 	for i in 26: var a := AudioStreamPlayer.new(); add_child(a); pool.append(a)
-	for n in ["rifle", "mg", "cannon", "rocket", "boom", "pop", "collapse", "drone", "jet", "ready", "alarm", "rank", "cash", "hurt", "click", "static", "wind", "order"]:
+	for n in ["rifle", "mg", "cannon", "rocket", "boom", "pop", "collapse", "drone", "jet", "ready", "alarm", "rank", "cash", "hurt", "click", "static", "wind", "order", "fly"]:
 		var f := "res://audio/%s.wav" % n
 		if ResourceLoader.exists(f): lib[n] = load(f)
 func play(n: String, p: Vector2, cam: CameraRig, vol := 0.0) -> AudioStreamPlayer:

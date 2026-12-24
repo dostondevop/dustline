@@ -1,0 +1,296 @@
+class_name Play
+extends Node
+## A battle with a person in it: selecting, orders, placing buildings, camera and flying drones.
+signal leave
+signal again
+var w: World
+var cam: CameraRig
+var hud: HUD
+var sel: Array[Ent] = []
+var hover: Ent
+var aim := ""                    # "", amove, or a power name
+var place_kind := ""
+var place_yaw := 0.0
+var ghost: Node3D
+var ghost_mat: StandardMaterial3D
+var drag := false
+var pressing := false
+var d0 := Vector2.ZERO
+var d1 := Vector2.ZERO
+var groups := {}
+var last_key := {}
+var marks := []                   # [pos, life, colour]
+var flying := false
+var ship: Drone
+var fly_snd: AudioStreamPlayer
+var dead_t := -1.0
+var pause_ui: Control
+var ended := false
+var autotest := false
+
+func setup(winter: bool, diff: int, ai_mask := 2) -> void:
+	w = World.new(); add_child(w); w.setup(winter, ai_mask, diff)
+	w.look = Look.new(); w.add_child(w.look); w.look.setup(winter)
+	cam = CameraRig.new(); cam.land = w.land; cam.at = Terrain.BASES[0] + Vector2(6, -4); w.add_child(cam); w.cam = cam
+	RenderingServer.global_shader_parameter_set("fog_on", 1.0); w._sight()
+	hud = HUD.new(); add_child(hud); hud.setup(self); w.ended.connect(_ended); process_mode = PROCESS_MODE_ALWAYS; w.process_mode = PROCESS_MODE_PAUSABLE; hud.shown_money = w.players[0].money
+	var a := AudioStreamPlayer.new(); a.stream = load("res://audio/wind.wav"); a.stream.loop_mode = AudioStreamWAV.LOOP_FORWARD; a.stream.loop_end = a.stream.data.size() / 2; a.volume_db = -20; w.add_child(a); a.play()
+
+func mouse() -> Vector2: return get_viewport().get_mouse_position()
+func mouse_ground() -> Vector2: var p := cam.on_ground(mouse()); return Vector2(p.x, p.z)
+
+func pick(m: Vector2) -> Ent:
+	var best: Ent = null; var bs := 1.0
+	for e in w.ents:
+		if not e.visible or e.is_b or e.armor == "drone": continue
+		var c := e.mid(); if cam.is_position_behind(c): continue
+		var s := maxf(11.0, (e.r + (0.35 if e.armor == "infantry" else 0.2)) * get_viewport().get_visible_rect().size.y / (2.0 * tan(deg_to_rad(cam.fov * 0.5)) * cam.position.distance_to(c)))
+		var d := cam.unproject_position(c).distance_to(m) / s
+		if d < bs: bs = d; best = e
+	if best: return best
+	var g := cam.on_ground(m); var o := cam.project_ray_origin(m); var dir := cam.project_ray_normal(m)
+	for e in w.near(Vector2(g.x, g.z), 22.0):
+		if not e.is_b or not e.visible: continue
+		var inv := e.global_transform.affine_inverse(); var h: float = e.height_top() * maxf(e.body.scale.y, 0.15)
+		if AABB(Vector3(-e.data.size.x * 0.5, 0, -e.data.size.y * 0.5), Vector3(e.data.size.x, h, e.data.size.y)).intersects_ray(inv * o, inv.basis * dir): return e
+	return null
+
+func select(list: Array, add := false) -> void:
+	if not add: for e in sel: if is_instance_valid(e): e.select(false)
+	if not add: sel.clear()
+	for e in list: if not sel.has(e) and not e.dead: sel.append(e); e.select(true)
+	if sel.size() > 1 and sel.any(func(e): return e is Unit):
+		for e in sel.duplicate(): if e is Building: e.select(false); sel.erase(e)
+	sel.sort_custom(func(a, b): return a.data.cost > b.data.cost); hud.sig = ""; insignia()
+
+func insignia() -> void:
+	for e in sel:
+		if e.ring: e.ring.material_override.albedo_color = Color(0.75, 0.95, 1.0, 0.8); _star(e, Cfg.on("mod_insignia"))
+
+func _star(e: Ent, on: bool) -> void:
+	var s: MeshInstance3D = e.ring.get_node_or_null("star")
+	if on and s == null:
+		s = MeshInstance3D.new(); s.name = "star"; var im := ImmediateMesh.new(); im.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+		for i in 10:
+			for k in [Vector3.ZERO, _sp(i, e.r), _sp(i + 1, e.r)]: im.surface_add_vertex(k)
+		im.surface_end(); s.mesh = im; var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.cull_mode = BaseMaterial3D.CULL_DISABLED; m.albedo_color = Color(0.95, 0.9, 0.6, 0.55); s.material_override = m; s.position.y = 0.05; e.ring.add_child(s)
+	if s: s.visible = on
+func _sp(i: int, r: float) -> Vector3: var q := (r * 1.5 + 0.2) * (1.0 if i % 2 == 0 else 0.42); return Vector3(sin(i * PI / 5) * q, 0, -cos(i * PI / 5) * q)
+
+func squad(e: Ent) -> Array:
+	if not (e is Unit) or e.squad == 0: return [e]
+	return w.ents.filter(func(x): return x is Unit and x.team == e.team and x.squad == e.squad)
+
+func own(e: Ent) -> bool: return e != null and e.team == 0
+func units() -> Array: return sel.filter(func(e): return e is Unit and not e.dead)
+func mark(p: Vector2, c: Color) -> void: marks.append([p, 0.5, c])
+
+func order_at(p: Vector2, e: Ent, attack := false) -> void:
+	var u := units()
+	if u.is_empty():
+		for b in sel: if b is Building and b.team == 0: b.rally = p; mark(p, UI.GREEN)
+		return
+	w.snd("order", Vector2.INF)
+	if e and e.team == 1:
+		var f := u.filter(func(x): return x.can_hit(e)); mark(e.p2, UI.RED)
+		for x in f: x.give("attack", Vector2.INF, e)
+		for x in u: if x.kind == "droneop" and x.drone == null and x.drone_cd <= 0.0 and x.p2.distance_to(e.p2) < Data.DRONE.range: x.launch(e)
+		var rest := u.filter(func(x): return not f.has(x) and x.kind != "droneop"); if not rest.is_empty(): w.order_move(rest, e.p2, false)
+		return
+	if e is Building and e.team == 0 and (not e.done or e.hp < e.maxhp):
+		var dg := u.filter(func(x): return x.kind == "digger")
+		if not dg.is_empty(): for x in dg: x.give("build" if not e.done else "repair", e.edge(x.p2), e)
+		if not dg.is_empty(): mark(e.p2, UI.GOLD); return
+	if e is Building and e.team == 0 and e.kind == "depot": for x in u: if x.kind == "truck" and x.load_n > 0: x.order = "gather"; x.phase = "home"; x.job = w.dumps[0]; x._home(); u.erase(x)
+	for d in w.dumps:
+		if d.p.distance_to(p) < 7.0 and d.left > 0:
+			for x in u.duplicate(): if x.kind == "truck": x.give("gather", d.p + (x.p2 - d.p).normalized() * 7.0, d); u.erase(x); mark(d.p, UI.GOLD)
+	for k in w.wrecks:
+		if k.p.distance_to(p) < 3.5 and k.t > 0:
+			for x in u.duplicate(): if x.kind == "digger": x.give("salvage", k.p, k); u.erase(x); mark(k.p, UI.GOLD); break
+	if not u.is_empty(): w.order_move(u, p, attack); mark(p, UI.RED if attack else UI.GREEN)
+
+func click_ground(p: Vector2) -> void:
+	if aim == "amove": order_at(p, null, true)
+	elif Data.POWERS.has(aim): if w.use_power(0, aim, p): mark(p, UI.GOLD)
+	aim = ""
+
+func power(k: String) -> void:
+	var p := w.players[0]
+	if not p.powers.has(k):
+		if p.buy(k): w.say("%s unlocked" % Data.POWERS[k].name)
+		return
+	if p.powers[k] <= 0.0: cancel(); aim = k
+
+func train(k: String) -> void: if sel.size() > 0 and sel[0] is Building: w.train(sel[0], k); hud.sig = ""
+func sell() -> void: if sel.size() == 1 and sel[0] is Building and sel[0].team == 0: var b := sel[0]; select([]); w.sell(b)
+func stop() -> void: for u in units(): u.give("idle"); u.target = null
+func ready_op() -> Unit:
+	for e in sel: if e is Unit and e.kind == "droneop" and not e.dead and e.drone_cd <= 0.0 and e.drone == null: return e
+	return null
+func toggle_auto() -> void:
+	var on := not sel.any(func(x): return x.kind == "droneop" and x.auto_drone)
+	for x in sel: if x.kind == "droneop": x.auto_drone = on
+	hud.sig = ""
+
+func start_place(k: String) -> void:
+	var d: Dictionary = Data.BUILDINGS[k]
+	if w.players[0].money < d.cost: w.say("Not enough money"); return
+	if d.has("needs") and not w.has(0, d.needs): w.say("Build a %s first" % Data.BUILDINGS[d.needs].name.to_lower()); return
+	cancel(); place_kind = k; ghost = Node3D.new(); w.add_child(ghost); ghost_mat = StandardMaterial3D.new(); ghost_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; ghost_mat.emission_enabled = true; var m := Art.get_model(k, 1)
+	var h := MeshInstance3D.new(); h.mesh = m.hull; h.material_override = ghost_mat; ghost.add_child(h); ghost.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; ghost.position.y = -90
+
+func cancel() -> bool:
+	if ghost: ghost.queue_free(); ghost = null; place_kind = ""; return true
+	if aim != "": aim = ""; return true
+	return false
+
+# --- flying ------------------------------------------------------------------------------------------
+
+func fly() -> void:
+	var op := ready_op()
+	if op == null or flying: return
+	cancel(); op.halt(); op.order = "idle"; ship = op.launch(null); ship.pilot = true; ship.throttle = 0.45; ship.yaw = cam.yaw if cam.yaw != 0.0 else op.rotation.y; var to := -op.p2; ship.yaw = atan2(-to.x, -to.y); ship.tilt = 0.12; ship.vel = Vector3(0, 7, 0); ship.body.visible = false; flying = true; dead_t = -1.0
+	cam.locked = true; cam.fov = 92.0; cam.near = 0.12; hud.root.visible = false; hud.feed.visible = true; hud.osd.visible = true
+	if not autotest: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	fly_snd = AudioStreamPlayer.new(); fly_snd.stream = load("res://audio/fly.wav"); fly_snd.stream.loop_mode = AudioStreamWAV.LOOP_FORWARD; fly_snd.stream.loop_end = fly_snd.stream.data.size() / 2; fly_snd.volume_db = -14; add_child(fly_snd); fly_snd.play()
+
+func land_view() -> void:
+	flying = false; dead_t = -1.0; cam.locked = false; cam.fov = 26.0; cam.near = 0.5; hud.root.visible = true; hud.feed.visible = false; hud.osd.visible = false; Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	if is_instance_valid(ship) and not ship.dead: ship.pilot = false; ship.body.visible = true
+	if fly_snd: fly_snd.queue_free(); fly_snd = null
+
+func _fly(dt: float) -> void:
+	var m: ShaderMaterial = hud.feed.material; w.look.follow(0, true)
+	if not is_instance_valid(ship) or ship.dead:
+		if dead_t < 0.0: dead_t = 0.0; w.snd("static", Vector2.INF); if fly_snd: fly_snd.stop()
+		dead_t += dt; m.set_shader_parameter("dead", clampf(dead_t * 5.0, 0.0, 1.0)); m.set_shader_parameter("signal", 0.1); hud.osd.text = "NO SIGNAL"
+		if dead_t > 0.9: land_view()
+		return
+	var tr := ship.get_global_transform_interpolated(); var s := ship.signal_q(); cam.position = tr.origin + Vector3(0, 0.05, 0); cam.rotation = Vector3(ship.tilt, ship.yaw, clampf(-ship.vel.rotated(Vector3.UP, -ship.yaw).x * 0.02, -0.4, 0.4)); cam.at = ship.p2; cam.dist = 60.0; cam.want = 60.0
+	if randf() < 0.3: cam.rotation += Vector3(randf_range(-1, 1), randf_range(-1, 1), 0) * 0.0025
+	m.set_shader_parameter("signal", s); m.set_shader_parameter("dead", 0.0)
+	ship.throttle = clampf(ship.throttle + (Input.get_axis("ui_down", "ui_up") + float(Input.is_physical_key_pressed(KEY_W)) - float(Input.is_physical_key_pressed(KEY_S))) * dt * 0.9, 0.0, 1.0)
+	if fly_snd: fly_snd.pitch_scale = 0.75 + ship.throttle * 0.6
+	var dist := ship.position.distance_to(ship.op.position) if is_instance_valid(ship.op) else 0.0
+	hud.osd.text = "REC   %02d:%02d\nBAT  %d%%\nSIG  %d%%\nALT  %dm\nSPD  %d\nDST  %dm\n\nMouse steers   W S speed   Click explodes   Esc lets it fly by itself" % [int(w.time) / 60, int(w.time) % 60, int(ship.life / 45.0 * 100), int(s * 100), int(ship.position.y - w.land.ground(ship.p2.x, ship.p2.y)), int(ship.vel.length() * 3.6), int(dist)]
+
+# --- input ---------------------------------------------------------------------------------------------
+
+func _unhandled_input(e: InputEvent) -> void:
+	if w == null or ended: return
+	if flying:
+		if e is InputEventMouseMotion and is_instance_valid(ship): ship.steer(e.relative)
+		elif e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and is_instance_valid(ship) and ship.age > 0.6: ship.burst_now()
+		elif e is InputEventKey and e.pressed and e.keycode == KEY_ESCAPE and dead_t < 0.0: land_view()
+		return
+	if get_tree().paused:
+		if e is InputEventKey and e.pressed and e.keycode == KEY_ESCAPE: pause(false)
+		return
+	if e is InputEventMouseButton: _button(e)
+	elif e is InputEventMouseMotion:
+		if pressing: d1 = e.position; drag = drag or d0.distance_to(d1) > 7.0
+		if e.button_mask & MOUSE_BUTTON_MASK_MIDDLE:
+			if e.alt_pressed: cam.yaw -= e.relative.x * 0.005
+			else: cam.pan(-e.relative / get_viewport().get_visible_rect().size.y * 0.75)
+	elif e is InputEventKey and e.pressed and not e.echo: _key(e)
+
+func _button(e: InputEventMouseButton) -> void:
+	match e.button_index:
+		MOUSE_BUTTON_WHEEL_UP: cam.zoom(1.0, e.position)
+		MOUSE_BUTTON_WHEEL_DOWN: cam.zoom(-1.0, e.position)
+		MOUSE_BUTTON_LEFT:
+			if e.pressed:
+				if place_kind != "": _place(e.shift_pressed); return
+				if aim != "": click_ground(mouse_ground()); return
+				pressing = true; drag = false; d0 = e.position; d1 = d0
+				if e.double_click:
+					var c := pick(e.position); pressing = false
+					if own(c): select(w.ents.filter(func(x): return x.team == 0 and x.kind == c.kind and x.visible and get_viewport().get_visible_rect().has_point(cam.unproject_position(x.position))))
+			elif pressing:
+				pressing = false
+				if drag:
+					drag = false; var r := Rect2(d0, d1 - d0).abs(); var l := w.ents.filter(func(x): return x.team == 0 and x is Unit and r.has_point(cam.unproject_position(x.mid())))
+					var more := []
+					for u in l: for q in squad(u): if not more.has(q): more.append(q)
+					var fight := more.filter(func(x): return x.kind != "truck" and x.kind != "digger"); select(fight if not fight.is_empty() else more, e.shift_pressed)
+				else: var c := pick(e.position); select(squad(c) if own(c) else [], e.shift_pressed)
+		MOUSE_BUTTON_RIGHT:
+			if e.pressed and not cancel(): order_at(mouse_ground(), pick(e.position), e.ctrl_pressed)
+
+func _place(keep: bool) -> void:
+	var p := mouse_ground().snapped(Vector2.ONE); var dg: Unit = null; var bd := 1e9
+	for u in w.ents: if u.team == 0 and u.kind == "digger" and (u.sel or not units().any(func(x): return x.kind == "digger")): var d: float = u.p2.distance_to(p) + (60.0 if u.order == "build" else 0.0); if d < bd: bd = d; dg = u
+	if dg == null: cancel(); return
+	if not w.can_place(place_kind, p, place_yaw, 0): w.say("Can't build there"); return
+	var k := place_kind
+	if w.place(k, p, place_yaw, dg): w.snd("order", Vector2.INF); if not keep: cancel()
+
+func _key(e: InputEventKey) -> void:
+	var k := e.keycode
+	if k == KEY_ESCAPE: if not cancel(): pause(true)
+	elif k == KEY_TAB: place_yaw = wrapf(place_yaw + PI * 0.25, 0, TAU)
+	elif k == KEY_SPACE: cam.at = w.last_alert; cam.want = minf(cam.want, 90.0)
+	elif k == KEY_DELETE: sell()
+	elif k >= KEY_1 and k <= KEY_9:
+		if e.ctrl_pressed: groups[k] = sel.duplicate()
+		elif groups.has(k):
+			var l: Array = groups[k].filter(func(x): return is_instance_valid(x) and not x.dead); select(l)
+			if not l.is_empty() and Time.get_ticks_msec() - last_key.get(k, 0) < 400: cam.at = l[0].p2
+			last_key[k] = Time.get_ticks_msec()
+	else:
+		var c := OS.get_keycode_string(k)
+		for n in Data.POWERS: if Data.POWERS[n].key == c and (w.players[0].powers.has(n) or w.players[0].points >= Data.POWERS[n].cost): power(n); return
+		if sel.is_empty(): return
+		var s := sel[0]
+		if s is Building and s.done:
+			for n in Data.UNITS: if Data.UNITS[n].from == s.kind and Data.UNITS[n].key == c: train(n); return
+		elif s.kind == "digger" and units().all(func(x): return x.kind == "digger"):
+			for n in Data.BUILDINGS: if Data.BUILDINGS[n].key == c: start_place(n); return
+		elif c == "A": aim = "amove"
+		elif c == "S" or c == "G": stop()
+		elif c == "F": fly()
+		elif c == "D": toggle_auto()
+
+func _process(dt: float) -> void:
+	if w == null: return
+	for i in range(marks.size() - 1, -1, -1): marks[i][1] -= dt; if marks[i][1] <= 0: marks.remove_at(i)
+	var n := sel.size(); sel = sel.filter(func(e): return is_instance_valid(e) and not e.dead)
+	if sel.size() != n: hud.sig = ""
+	if flying: _fly(dt); return
+	w.look.follow(cam.dist)
+	hud.hint.text = "Attack where?" if aim == "amove" else ("%s: click the target" % Data.POWERS[aim].name if aim != "" else ("Click to build    Tab turns it    Shift keeps building" if place_kind != "" else ""))
+	if ended or get_tree().paused: return
+	var vs := get_viewport().get_visible_rect().size; var m := mouse(); var v := Vector2(Input.get_axis("ui_left", "ui_right"), Input.get_axis("ui_up", "ui_down"))
+	if Cfg.on("mod_edge") and get_window().has_focus() and not pressing and Rect2(-2, -2, vs.x + 4, vs.y + 4).has_point(m) and not autotest:
+		if m.x < 4: v.x -= 1
+		elif m.x > vs.x - 5: v.x += 1
+		if m.y < 4: v.y -= 1
+		elif m.y > vs.y - 5: v.y += 1
+	if v != Vector2.ZERO: cam.pan(v.limit_length() * dt * 1.1)
+	hover = pick(m) if get_viewport().gui_get_hovered_control() == null else null
+	if ghost:
+		var p := mouse_ground().snapped(Vector2.ONE); ghost.position = w.land.pos3(p); ghost.rotation.y = place_yaw; var ok := w.can_place(place_kind, p, place_yaw, 0); ghost_mat.albedo_color = Color(0.4, 0.9, 0.5, 0.45) if ok else Color(0.95, 0.25, 0.2, 0.45); ghost_mat.emission = ghost_mat.albedo_color * 0.4
+
+# --- pause and end ---------------------------------------------------------------------------------------
+
+func pause(on: bool) -> void:
+	get_tree().paused = on
+	if pause_ui: pause_ui.queue_free(); pause_ui = null
+	if not on: insignia(); return
+	pause_ui = _sheet("Paused", "", [["Continue", func(): pause(false)], ["Settings", _settings], ["Restart", func(): get_tree().paused = false; again.emit()], ["Main menu", func(): get_tree().paused = false; leave.emit()]])
+
+func _settings() -> void:
+	var s := SettingsUI.new(); var c := CenterContainer.new(); c.theme = UI.theme; c.set_anchors_preset(Control.PRESET_FULL_RECT); c.add_child(s); hud.add_child(c); pause_ui.visible = false; s.closed.connect(func(): c.queue_free(); if pause_ui: pause_ui.visible = true)
+
+func _sheet(title: String, text: String, bs: Array) -> Control:
+	var bg := ColorRect.new(); bg.color = Color(0, 0, 0, 0.45); bg.set_anchors_preset(Control.PRESET_FULL_RECT); bg.theme = UI.theme; var c := CenterContainer.new(); c.set_anchors_preset(Control.PRESET_FULL_RECT); bg.add_child(c); var p := PanelContainer.new(); c.add_child(p); var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 10); p.add_child(v)
+	var t := UI.label(title, 44); t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(t)
+	if text != "": v.add_child(UI.label(text, 20, UI.DIM))
+	for b in bs: v.add_child(UI.button(b[0], b[1]))
+	hud.add_child(bg); return bg
+
+func _ended(win: bool) -> void:
+	if flying: land_view()
+	cancel(); ended = true; w.snd("rank" if win else "alarm", Vector2.INF); await get_tree().create_timer(2.5).timeout
+	var p := w.players[0]; pause_ui = _sheet("Victory" if win else "Defeat", "Time  %d:%02d\nEnemies destroyed  %d\nLosses  %d\nMoney earned  $%d" % [int(w.time) / 60, int(w.time) % 60, p.killed, p.lost, p.earned], [["Play again", func(): again.emit()], ["Main menu", func(): leave.emit()]])

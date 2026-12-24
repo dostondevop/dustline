@@ -41,7 +41,7 @@ static func _noise() -> void:
 static func _puff() -> void:
 	var n := 96
 	var im := Image.create(n * 4, n, false, Image.FORMAT_RGBA8)
-	var f := FastNoiseLite.new(); f.frequency = 0.035; f.fractal_octaves = 4
+	var f := FastNoiseLite.new(); f.frequency = 0.022; f.fractal_octaves = 3
 	for k in 4:
 		f.seed = 40 + k
 		for y in n:
@@ -49,9 +49,9 @@ static func _puff() -> void:
 				var p := Vector2(x + 0.5, y + 0.5) / n * 2.0 - Vector2.ONE
 				var w := f.get_noise_2d(x, y); var w2 := f.get_noise_2d(x - 3, y - 4)
 				var r := p.length() + w * 0.55
-				var a := smoothstep(0.92, 0.35, r)
+				var a := smoothstep(0.95, 0.15, r)
 				var z := sqrt(maxf(0.0, 1.0 - minf(1.0, p.length_squared())))
-				var l := clampf(0.60 + (-p.x * 0.42 - p.y * 0.52) * 0.62 + z * 0.12 + (w2 - w) * 2.4, 0.18, 1.0)
+				var l := clampf(0.60 + (-p.x * 0.42 - p.y * 0.52) * 0.62 + z * 0.12 + (w2 - w) * 1.5, 0.18, 1.0)
 				im.set_pixel(k * n + x, y, Color(l, l, l, a))
 	im.generate_mipmaps(); puff = ImageTexture.create_from_image(im)
 	var g := Image.create(64, 64, false, Image.FORMAT_RGBA8)
@@ -63,7 +63,7 @@ static func _puff() -> void:
 	for y in 128:
 		for x in 128:
 			var r := (Vector2(x + 0.5, y + 0.5) / 64.0 - Vector2.ONE).length()
-			q.set_pixel(x, y, Color(1, 1, 1, smoothstep(0.86, 0.90, r) * smoothstep(0.99, 0.95, r) + 0.10 * smoothstep(0.99, 0.2, r) * (1.0 if r < 0.97 else 0.0)))
+			q.set_pixel(x, y, Color(1, 1, 1, smoothstep(0.92, 0.94, r) * smoothstep(0.99, 0.97, r) + 0.08 * smoothstep(0.99, 0.2, r) * (1.0 if r < 0.97 else 0.0)))
 	g.generate_mipmaps(); glow = ImageTexture.create_from_image(g)
 	q.generate_mipmaps(); ring = ImageTexture.create_from_image(q)
 

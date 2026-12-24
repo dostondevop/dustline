@@ -20,7 +20,7 @@ func setup(winter: bool) -> void:
 	env.background_mode = Environment.BG_SKY; env.sky = s
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; env.ambient_light_color = Color(0.56, 0.62, 0.74); env.ambient_light_energy = 0.55 if not winter else 0.6
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
-	env.tonemap_mode = Environment.TONE_MAPPER_ACES; env.tonemap_exposure = 0.92; env.tonemap_white = 5.0
+	env.tonemap_mode = Environment.TONE_MAPPER_ACES; env.tonemap_exposure = 0.84; env.tonemap_white = 5.0
 	env.adjustment_enabled = true; env.adjustment_contrast = 1.06; env.adjustment_saturation = 1.05
 	if q > 0: env.glow_enabled = true; env.glow_intensity = 0.5; env.glow_strength = 0.9; env.glow_bloom = 0.0; env.glow_hdr_threshold = 1.05
 	env.fog_enabled = true; env.fog_light_color = sky.sky_horizon_color; env.fog_density = 0.0006; env.fog_sky_affect = 0.0
