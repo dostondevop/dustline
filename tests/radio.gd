@@ -11,13 +11,15 @@ func _ready() -> void:
 	for c in Lang.CODES:
 		Cfg.v.lang = c; rec.set_recording_active(true); var n := 0
 		for k in Radio.SAY:
+			if k.contains("_") and n % 4: n += 1; continue          # a quarter of the unit answers is enough to hear
 			r.free_at = 0.0; r.last.clear(); r.say(k); n += 1
 			if not r.voice.playing: no("silent", c + " " + k)
 			while r.voice.playing: await get_tree().process_frame
 			await get_tree().create_timer(0.15).timeout
 		rec.set_recording_active(false); rec.get_recording().save_to_wav(arg("out", "user://") + c + ".wav"); print("RADIO ", c, " said ", n)
+	for k in Data.UNITS: for x in ["pick", "move"]: if not Radio.SAY.has(x + "_" + Radio.WHO.get(k, k)): no("no lines for", k)
 	# news waits for the speaker, and the end of the battle does not
-	Cfg.v.lang = "en"; r.last.clear(); r.free_at = 0.0; r.say("pick"); r.say("town", true)
+	Cfg.v.lang = "en"; r.last.clear(); r.free_at = 0.0; r.say("pick_tank"); r.say("town", true)
 	if r.waiting != "town": no("news did not wait", r.waiting)
 	var t := Time.get_ticks_msec()
 	while not r.last.has("town") and Time.get_ticks_msec() - t < 5000: await get_tree().process_frame

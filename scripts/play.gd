@@ -65,7 +65,7 @@ func select(list: Array, add := false) -> void:
 	if sel.size() > 1 and sel.any(func(e): return e is Unit):
 		for e in sel.duplicate(): if e is Building: e.select(false); sel.erase(e)
 	sel.sort_custom(func(a, b): return a.data.cost > b.data.cost); hud.sig = ""; insignia()
-	if not sel.is_empty() and sel[0] is Unit and own(sel[0]) and not add: var u: Unit = sel[0]; hud.radio.say("pick_d" if u.kind == "digger" else ("pick_a" if u.armor == "air" else ("pick" if u.inf else "pick_v")))
+	if not sel.is_empty() and sel[0] is Unit and own(sel[0]) and not add: var u: Unit = sel[0]; hud.radio.answer("pick", u.kind)
 
 func insignia() -> void:
 	for e in sel:
@@ -97,7 +97,8 @@ func order_at(p: Vector2, e: Ent, attack := false) -> void:
 		for b in sel: if b is Building and own(b): b.rally = p; w.cmd("rally", [b.id, p]); mark(p, UI.GREEN)
 		return
 	w.snd("order", Vector2.INF)
-	hud.radio.say("attack" if attack or (e and w.foe(e.team, w.me)) else ("enter" if e is Building and Shelter.may_enter(w, e, w.me) and u.any(func(x): return x.inf) else "move"))
+	if not attack and not (e and w.foe(e.team, w.me)) and e is Building and Shelter.may_enter(w, e, w.me) and u.any(func(x): return x.inf): hud.radio.say("enter")
+	else: hud.radio.answer("attack" if attack or (e and w.foe(e.team, w.me)) else "move", u[0].kind)
 	if e is Building and Shelter.owner(e) >= 0 and w.foe(Shelter.owner(e), w.me): attack = true
 	if e and (w.foe(e.team, w.me) or (e.team == World.NOBODY and attack)): w.cmd("attack", [ids(u), e.id]); mark(e.p2, UI.RED); return
 	if e is Building and w.mine(e) and (not e.done or e.hp < e.maxhp):
