@@ -1,4 +1,4 @@
-DUSTLINE  (working title, version 2)
+DUSTLINE  (working title, version 3)
 
 Start: double-click Dustline.exe.  Exit: press Esc, choose Exit game, then Yes.
 
@@ -8,6 +8,19 @@ First minutes
  3. Digger, B: Barracks. Click it, press R: Rifle team. Send them to a flag to earn money.
  4. Digger, V: Vehicle factory.  R: Drone post.  A: Airfield.  M: Missile site.  N: Shipyard (needs deep water).
  5. Destroy every enemy building.
+
+Soldiers in cover
+ Select soldiers, right click a house, bunker or trench: they go in and fire from it. The marks above it show how many are inside.
+ Click your occupied house to select the people. "Everyone out" or any order brings them out.
+ A digger builds trenches (G) and bunkers (F). Beside walls and wrecks soldiers take cover by themselves.
+ Walls and hills stop bullets and shells. Drive round, or shell the house. Howitzers fire over them.
+
+Maps
+ Battle > Map generator: choose players, ground, towns, city or industry, water, heights and trees.
+ The number names the map: type the same number to get the same map again.
+
+Languages
+ Settings > Language: English, Russian, Uzbek. Soldiers answer in that language as text.
 
 Play together (up to 8 people on the same network)
  1. Everyone needs the same Dustline.exe.
@@ -24,7 +37,7 @@ Seasons and time
 
 Controls
  Left click / drag     select (double click: all of that type)
- Right click           move, attack, build, repair, collect, set rally point
+ Right click           move, attack, enter, build, repair, collect, set rally point
  A then click          move and attack on the way        S  stop
  Mouse wheel           zoom to the pointer
  Arrows, screen edge, middle drag   move camera (Alt + middle drag turns it)

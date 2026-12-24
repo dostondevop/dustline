@@ -17,3 +17,16 @@ here is the game and mods app i want the mods be available in the game as option
 - Test in the background: the user works on this PC. It has no gaming GPU; heavy tests happen later on their laptop.
 - Give own recommendations: what to add, what to remove. Ideas in <user folder>\Documents\recommendations.txt are optional.
 - Downloads approved 24 Dec: 20 Poly Haven textures and 3 OpenGameArt sound packs, all CC0.
+
+# Third request (cloud), summary of every point
+- Soldiers enter houses, trenches and cover. Done.
+- Study videos KnxPCF4h_a4 (again) and zFFvsmZCkvU, picture and sound. Blocked: YouTube cannot be reached from the cloud.
+- Better physics. Done: walls and hills stop fire, burning debris, vehicles bridge trenches. Open: more.
+- Buildings with the feel of Generals, quality of Defilade, original art. Houses done; base buildings open.
+- At night light from windows falls outside. Done.
+- More detail on units, buildings, plants, roads, explosions, fire, shadows. Soldiers, houses, fire done; roads and plants open.
+- Snow in the menu when winter is chosen. Done.
+- Map generator: times of day, zones, rivers, mountains, woods, city, industry. Done.
+- Computer strength levels. Done, four levels.
+- More numbers for the player. Done: unit facts, towns, table after the battle.
+- English (default), Russian, Uzbek, with radio voices. Texts done, voices open.
