@@ -23,9 +23,11 @@ void fragment() {
 	vec2 u1 = p * 0.045 + vec2(t * 0.012, t * 0.008); vec2 u2 = p * 0.13 - vec2(t * 0.022, t * 0.006); float e = 0.012;
 	float a = texture(noise_tex, u1).r; float b = texture(noise_tex, u2).g;
 	vec2 g = vec2(texture(noise_tex, u1 + vec2(e, 0.0)).r - a, texture(noise_tex, u1 + vec2(0.0, e)).r - a) * 5.0 + vec2(texture(noise_tex, u2 + vec2(e, 0.0)).g - b, texture(noise_tex, u2 + vec2(0.0, e)).g - b) * 0.9;
+	g /= 1.0 + length(g) * 2.6;                              // no wave leans so far that it mirrors the land
 	float d = clamp(depth / 2.6, 0.0, 1.0);
 	vec3 c = mix(shallow.rgb, deep.rgb, sqrt(d));
 	float foam = smoothstep(0.55, 0.75, b + (1.0 - smoothstep(0.0, 0.45, depth + sin(t * 0.9 + a * 9.0) * 0.12)) * 0.55) * (1.0 - smoothstep(0.1, 0.6, depth));
+	foam = max(foam, smoothstep(0.74, 0.86, b) * smoothstep(0.60, 0.74, a) * d * 0.3);      // small white crests on open water
 	float crack = smoothstep(0.045, 0.012, texture(noise_tex, p * 0.028).b) + 0.6 * smoothstep(0.03, 0.01, texture(noise_tex, p * 0.09).b);
 	vec3 icec = mix(vec3(0.42, 0.55, 0.63), vec3(0.78, 0.84, 0.90), smoothstep(0.42, 0.62, a)) * (0.92 + 0.2 * b) + crack * 0.16;
 	c = mix(mix(c, vec3(0.80, 0.84, 0.84), foam * 0.75), icec, ice);

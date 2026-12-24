@@ -38,16 +38,16 @@ func set_dark(d: float, am := 0.0) -> void:
 	dark = d; am_now = am; am *= 1.0 - smoothstep(0.45, 0.6, d); var k: Array = DAY[season]; var dusk := smoothstep(0.05, 0.45, d) * (1.0 - smoothstep(0.55, 0.8, d)); var n := smoothstep(0.5, 0.85, d)
 	var up: float = lerpf(k[6], -9.0, smoothstep(0.0, 0.5, d)) if d < 0.52 else lerpf(-9.0, -46.0, n)
 	sun.rotation = Vector3(deg_to_rad(up), deg_to_rad(lerpf(-62.0, 118.0, am_now) if d < 0.52 else 28.0), 0)
-	sun.light_color = k[0].lerp(Color(1.0, 0.66, 0.42), dusk).lerp(Color(0.62, 0.72, 0.95), n); sun.light_energy = lerpf(lerpf(k[1], 1.0, dusk), 0.46 if season != "winter" else 0.36, smoothstep(0.40, 0.62, d))
+	sun.light_color = k[0].lerp(Color(1.0, 0.66, 0.42) if biome != "desert" else Color(1.0, 0.74, 0.56), dusk).lerp(Color(0.62, 0.72, 0.95), n); sun.light_energy = lerpf(lerpf(k[1], 1.0, dusk), 0.46 if season != "winter" else 0.36, smoothstep(0.40, 0.62, d))
 	env.ambient_light_color = k[2].lerp(Color(0.60, 0.52, 0.56), dusk).lerp(Color(0.33, 0.40, 0.55), n); env.ambient_light_energy = lerpf(lerpf(k[3], 0.85, dusk), 0.95 if season != "winter" else 0.62, n)
-	var hor: Color = k[4].lerp(Color(0.95, 0.62, 0.42), dusk).lerp(Color(0.05, 0.075, 0.13), n)
+	var hor: Color = k[4].lerp(Color(0.95, 0.62, 0.42) if biome != "desert" else Color(0.92, 0.70, 0.56), dusk).lerp(Color(0.05, 0.075, 0.13), n)
 	sky.sky_top_color = Color(0.34, 0.50, 0.72).lerp(Color(0.25, 0.26, 0.42), dusk).lerp(Color(0.012, 0.02, 0.05), n); sky.sky_horizon_color = hor; var low := hor.lerp(sky.sky_top_color, 0.65); sky.ground_horizon_color = low; sky.ground_bottom_color = low.darkened(0.3)
 	var blue := smoothstep(0.50, 0.58, d) * (1.0 - smoothstep(0.66, 0.85, d))      # after sunset the whole sky still gives soft blue light
 	env.ambient_light_color = env.ambient_light_color.lerp(Color(0.50, 0.55, 0.74), blue * 0.85); env.ambient_light_energy += 0.55 * blue; sun.light_color = sun.light_color.lerp(Color(0.80, 0.74, 0.82), blue * 0.7)
 	if am > 0.0:                                          # morning: pale pink light, cool shade and mist near the ground
 		sun.light_color = sun.light_color.lerp(Color(1.0, 0.80, 0.62), am * 0.8); env.ambient_light_color = env.ambient_light_color.lerp(Color(0.56, 0.62, 0.76), am * 0.8)
 		hor = hor.lerp(Color(0.88, 0.76, 0.72), am * 0.8); sky.sky_horizon_color = hor; sky.sky_top_color = sky.sky_top_color.lerp(Color(0.42, 0.56, 0.76), am * 0.7)
-	env.fog_light_color = hor; fogd = k[5] * (1.0 + 1.6 * am); env.tonemap_exposure = lerpf(1.12, 1.25, n) * (1.16 if Cfg.forward() else 1.0); env.volumetric_fog_density = lerpf(0.00025, 0.0016, clampf(am + dusk * 0.7 + n, 0.0, 1.0));      # beams in the dark and in the morning, clear air by day
+	env.fog_light_color = hor; fogd = k[5] * (1.0 + (0.5 if season == "winter" else 1.6) * am) * (0.6 if season == "winter" and Cfg.forward() else 1.0); env.tonemap_exposure = lerpf(1.12, 1.25, n) * (1.16 if Cfg.forward() else 1.0); env.volumetric_fog_density = lerpf(0.00025, 0.0016, clampf(am + dusk * 0.7 + n, 0.0, 1.0));      # beams in the dark and in the morning, clear air by day
 	if Cfg.forward(): env.ambient_light_energy *= 0.86
 	RenderingServer.global_shader_parameter_set("gfx", float(Cfg.v.quality))
 

@@ -4,6 +4,10 @@ Updated 2026-12-24.
 - Version 2 is in `game/` (git, local only). Release: `release/Dustline.exe`.
 - Open: does the user own Zero Hour? The installed copy is a repack. Its .exe and .big files were never opened.
 - The work now happens in the cloud on branch `master-2j11ju`. The `release` branch holds the older app.
+- Version 4 (24 Dec 2026): four countries with three sub-armies each, all original (army.gd, skills.gd; list in ARMIES.md made by `godot --headless --path . -s tools/guide.gd`). EA's factions are not copied: user was told. English only for now; Russian and Uzbek texts stay in words.gd for later.
+- New in version 4: medics and bleeding (unit.gd `_bleed`, `rise`), field works (trenches, bunkers, wire, mines, nets), FPV and scout drones with jammers, tactical pause on Space, soldiers from real motion recordings (men.gd, tools/men), frame-rate keeper (steady.gd), wheels and tracks that follow the ground, grass and trees that react to weight, rotors and blasts.
+- Balance check: 24 computer matches of 20 minutes between the countries, most even; sub-armies are not measured one by one. Tool: `test=match a=usa b=uz`.
+- Ultra can be drawn (slowly) in the cloud with the software Vulkan driver (`apt-get install mesa-vulkan-drivers`): `R=forward_plus`. That shows the look, not the speed.
 - Version 3: shelter.gd (houses, bunkers, trenches, cover), mapgen.gd (invented maps), lang.gd + words.gd (three languages), radio.gd (soldiers' answers), walls stop direct fire (`World.stopped`), Brutal computer, table after the battle.
 - Voices: robotic test voices made with espeak-ng (`python3 tools/snd/voices.py`). Real recordings can replace them, same names, in `audio/voice/<en|ru|uz>/<name><number>.wav`, names and texts in radio.gd; the radio sound is added by the game.
 - Natural voices: `python3 tools/snd/gemini_voices.py WHO en,ru,uz --put` (Google key is a network secret of the cloud environment). Done in all three languages: tank, droneop, heli, hq, jet, gun, rpg. Partly: rifle (ru uz), digger (en ru), sea (en), field (en). Missing: truck, arty, aa and the gaps. The user liked the tank voice and asked for a clearer radio sound (done).

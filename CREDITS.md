@@ -6,7 +6,12 @@ The code, 3D models and maps in this game were made for it. No files from any ot
 - Gunshots: The Free Firearm Sound Library, https://opengameart.org/content/the-free-firearm-sound-library
 - Impacts, explosions: 150 Combat Sound Effects, https://opengameart.org/content/150-combat-sound-effects
 - Bangs: 25 CC0 bang / firework sfx, https://opengameart.org/content/25-cc0-bang-firework-sfx
+- Body shapes of the soldiers: made from the MakeHuman base body, https://github.com/makehumancommunity/makehuman (its graphics are CC0). Uniforms, helmets and gear are our own.
 The game sounds are mixed from these recordings; engines, rotors, drones and interface sounds are synthesised.
+
+## Movement of the soldiers
+Walking, running, crouching, falling: the data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217. It is free to use.
+BVH conversion by Bruce Hahne (cgspeed.com), copy from https://github.com/una-dinosauria/cmu-mocap. Aiming, digging, crawling and other poses were added for this game.
 
 ## Voices
 - Custom voices: the game can also play sound files the player puts in a "voices" folder next to the program. Those files are the player’s own; they are not part of the game and are not distributed with it.
@@ -15,6 +20,7 @@ The game sounds are mixed from these recordings; engines, rotors, drones and int
 
 ## Software
 - Godot Engine 4.8, MIT licence, (c) Godot Engine contributors. https://godotengine.org/license
+- Blender (as the bpy module, GPL) was used as a tool to prepare the soldiers. It is not part of the game.
 - Jolt Physics (built into Godot), MIT licence, (c) Jorrit Rouwe.
 - Interface text uses fonts already on your computer (Bahnschrift or Segoe UI). They are not shipped with the game.
 

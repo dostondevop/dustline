@@ -288,7 +288,7 @@ func _junk(props: Dictionary) -> void:
 const FELL := ["junk0", "junk1", "junk2", "junk3", "junk4", "tree", "pine", "wall", "pole", "lamp", "car", "hedgehog"]
 func _models(k: String) -> Array:
 	match k:
-		"tree": return ["palm0", "palm1"] if biome == "desert" else ["leaf0", "leaf1", "leaf2"]
+		"tree": return ["palm0", "palm1"] if biome == "desert" and not Art.winter else ["leaf0", "leaf1", "leaf2"]
 		"rock": return ["rock0", "rock1"]
 		"car": return ["car0", "car1", "car2"]
 	return [k]

@@ -30,3 +30,14 @@ here is the game and mods app i want the mods be available in the game as option
 - Computer strength levels. Done, four levels.
 - More numbers for the player. Done: unit facts, towns, table after the battle.
 - English (default), Russian, Uzbek, with radio voices. Texts done; voices are robotic test voices, real recordings open.
+
+# Fourth request (24 Dec 2026), summary of every point
+- Drones as in dOYwpQp_PPY: FPV with analog picture, scouts, jammers, nets, warning brackets. Done from frames and descriptions; the videos cannot be played from the cloud.
+- Medics as in RD6f6i8fhps: bleeding time, medic, medical tent, rescue helicopter. Done.
+- Physics: wheels and tracks follow the ground, bodies rock, aerials swing, grass and trees react, shock waves, wrecks, ruins. Done.
+- Best possible graphics, and Ultra with good speed on i5 10th gen, 16 GB, GTX 1650. Frame-rate keeper and triangle budget done; speed on that card is NOT measured, there is none here.
+- Machines: turning wheels, moving tracks, aerials, exhaust smoke, rotors, flaps, landing gear, accessories. Done.
+- Sound of units near the view over the other sounds. Done, not judged by a listener.
+- "All units of the original Generals, only prettier": not done on purpose, those designs belong to EA. Instead own armies of the same scale.
+- Many countries with unique balanced armies, and Uzbekistan. Done: USA, China, Nordic Union, Uzbekistan, three sub-armies each.
+- English only for now; Russian and Uzbek in a later version. Done.

@@ -39,7 +39,7 @@ varying vec3 on;
 varying vec3 wp;
 varying float mat_id;
 varying float base_y;
-varying float seed;
+varying flat float seed;
 varying float win;
 varying vec2 bk;
 uniform vec4 camo_a : source_color = vec4(0.20, 0.15, 0.09, 1.0);
@@ -126,7 +126,7 @@ void fragment() {
 		c *= 1.0 - 0.38 * smoothstep(0.55, 0.9, texture(noise_tex, vec2((op.x + op.z) * 0.35, op.y * 0.03)).r) * (1.0 - b.y); // rain streaks
 		if (gfx > 0.5) { vec2 t2 = texture(tex_n, vec3(q * (ly == 17.0 ? 0.36 : 0.30), ly)).xy * 2.0 - 1.0; bump = (b.y > 0.5 ? vec3(t2.x, 0.0, -t2.y) : (b.x > b.z ? vec3(0.0, t2.y, t2.x) : vec3(t2.x, t2.y, 0.0))) * 0.8; }
 	} else if (mat_id > 1.5 && mat_id < 2.5) {    // windows: some are lit at night
-		float id = fract(sin(dot(floor(op * vec3(0.7, 0.45, 0.7)) + seed * 40.0, vec3(12.98, 78.2, 37.7))) * 43758.5);
+		float id = fract(sin(dot(floor(op * vec3(0.7, 0.45, 0.7) + vec3(0.137, 0.031, 0.119)) + seed * 40.0, vec3(12.98, 78.2, 37.7))) * 43758.5);
 		if (win > 0.001) id = fract(win + seed);  // same number as in lamps.gd, which draws the light on the ground
 		glow = mix(vec3(1.0, 0.62, 0.28), vec3(0.75, 0.85, 1.0), step(0.93, id)) * step(win > 0.001 ? 0.45 : 0.25, id) * smoothstep(0.35, 0.7, light_rect.w) * (0.45 + 0.6 * f.r) * 1.5;
 	} else if (mat_id > 2.5 && mat_id < 3.5) {    // headlamps
