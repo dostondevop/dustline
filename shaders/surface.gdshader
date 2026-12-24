@@ -87,7 +87,7 @@ void fragment() {
 	vec2 q = b.y > 0.5 ? op.xz : (b.x > b.z ? op.zy : op.xy); q.y = -q.y;
 	if (walls > 0.5) {                            // photo plaster, concrete or asphalt; broken patches show the bricks
 		float ly = mat_id < 1.5 ? 15.0 : (mat_id < 4.5 ? 16.0 : 12.0); vec4 t = texture(tex_a, vec3(q * 0.30, ly));
-		float lum = dot(t.rgb, vec3(0.33)); c *= mix(vec3(lum), t.rgb, 0.35) * (ly == 15.0 ? 2.5 : (ly == 16.0 ? 2.3 : 3.0)); ro = t.a;
+		float lum = dot(t.rgb, vec3(0.33)); c *= mix(vec3(lum), t.rgb, 0.15) * (ly == 15.0 ? 2.5 : (ly == 16.0 ? 2.3 : 3.0)); ro = t.a;
 		float hole = mat_id < 1.5 ? smoothstep(0.78, 0.81, n.a * 0.75 + n.r * 0.25 + 0.06 * f.r) * (1.0 - b.y) : 0.0;
 		if (hole > 0.01) { vec4 br = texture(tex_a, vec3(q * 0.36, 17.0)); c = mix(c, br.rgb * vec3(0.95, 0.85, 0.72), hole); ro = mix(ro, br.a, hole); ly = hole > 0.5 ? 17.0 : ly; }
 		float crack = smoothstep(0.035, 0.01, n.b) * (1.0 - b.y);
@@ -109,7 +109,7 @@ void fragment() {
 	float low = smoothstep(1.7, 0.0, op.y) * 0.7 + 0.3 * max(0.0, on.y);
 	c = mix(c, dust * (0.75 + 0.5 * f.r), clamp(low * dust_amount * smoothstep(0.25, 0.75, n.r + 0.2 * low), 0.0, 0.8) * (1.0 - team * 0.6));
 	vec3 wn = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
-	c = mix(c, vec3(0.62, 0.66, 0.73), snow * smoothstep(0.55, 0.8, wn.y + 0.35 * (n.r - 0.5)) * (1.0 - tint.a) * (1.0 - team * 0.85));
+	c = mix(c, vec3(0.62, 0.66, 0.73), snow * smoothstep(0.55, 0.85, wn.y + 0.42 * (n.r - 0.5)) * mix(0.30, 0.92, smoothstep(0.35, 1.0, op.y)) * (1.0 - tint.a) * (1.0 - team * 0.85));
 	c = mix(c, vec3(0.028, 0.024, 0.021) * (0.6 + 1.2 * n.r), tint.a * 0.93);
 	c *= mix(0.62, 1.0, max(smoothstep(-0.1, 1.1, op.y), step(0.5, on.y)));   // darker where walls and hulls meet the ground
 	c *= mix(1.0, mix(0.32, 1.0, bk.x), 0.85); AO = bk.x; AO_LIGHT_AFFECT = 0.35;

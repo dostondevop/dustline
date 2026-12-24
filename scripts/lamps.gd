@@ -63,7 +63,7 @@ func _draw_all() -> void:
 				for s in [-1.0, 1.0]: _put(cone, g + f * (e.r * 0.8) + o * s, Vector2(FAR, 11.0), Color(1.0, 0.88, 0.66) * dk * 0.66, a)
 				_put(spot, g - f * e.r * 1.05, Vector2(3.5, 3.5), Color(1.0, 0.12, 0.06) * dk * 0.55)
 	for l in w.street:
-		if l.alive and absf(l.p.x - at.x) < reach and absf(l.p.y - at.y) < reach: _put(spot, l.p, Vector2(15, 15), Color(1.0, 0.74, 0.42) * dk * 0.72)
+		if l.alive and absf(l.p.x - at.x) < reach and absf(l.p.y - at.y) < reach: _put(spot, l.p, Vector2(15, 15), Color(1.0, 0.82, 0.58) * dk * 0.95)
 	for k in w.wrecks: if k.t > 45.0: _put(spot, k.p, Vector2(9, 9), Color(1.0, 0.45, 0.15) * dk * (0.55 + 0.2 * sin(w.time * 17.0 + k.p.x)))
 	for x in flashes: _put(spot, x[0], Vector2(x[1], x[1]), x[2] * (x[3] / x[4]))
 	c.draw_set_transform(Vector2.ZERO)

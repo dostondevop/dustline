@@ -27,7 +27,10 @@ var sig := ""
 var hint := UI.label("", 22, UI.GOLD)
 var t := 0.0
 var feed := ColorRect.new()
-var osd := UI.label("", 26, Color(0.9, 1.0, 0.9))
+var osd := UI.label("", 34, Color.WHITE, true)
+var osd_mid := UI.label("", 34, Color.WHITE, true)
+var osd_low := UI.label("", 34, Color.WHITE, true)
+var cross := Control.new()
 var btns := []
 var shown_money := 0.0
 const TIPS := [["generator", "Select a digger (yellow) and build a Generator"], ["depot", "Build a Supply depot close to the crates"], ["barracks", "Build a Barracks and train a Rifle team"], ["town", "Send riflemen to a flag to take the town"], ["factory", "Build a Vehicle factory"], ["win", "Destroy every enemy building"]]
@@ -37,7 +40,11 @@ func setup(play: Play) -> void:
 	feed.material = ShaderMaterial.new(); feed.material.shader = load("res://shaders/feed.gdshader"); feed.set_anchors_preset(Control.PRESET_FULL_RECT); feed.mouse_filter = Control.MOUSE_FILTER_IGNORE; feed.visible = false; add_child(feed)
 	root.theme = UI.theme; root.set_anchors_preset(Control.PRESET_FULL_RECT); root.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(root)
 	over.set_anchors_preset(Control.PRESET_FULL_RECT); over.mouse_filter = Control.MOUSE_FILTER_IGNORE; over.draw.connect(_overlay); root.add_child(over)
-	osd.theme = UI.theme; osd.set_anchors_preset(Control.PRESET_FULL_RECT); osd.offset_left = 90; osd.offset_top = 70; osd.visible = false; add_child(osd)
+	for l in [osd, osd_mid, osd_low]:                  # white letters with a black edge, like a flight controller draws them
+		l.theme = UI.theme; l.set_anchors_preset(Control.PRESET_FULL_RECT); l.offset_left = 110; l.offset_right = -110; l.offset_top = 70; l.offset_bottom = -60; l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9)); l.add_theme_constant_override("outline_size", 7); l.visible = false; add_child(l)
+	osd_mid.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; osd_low.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; osd_low.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+	cross.set_anchors_preset(Control.PRESET_CENTER); cross.mouse_filter = Control.MOUSE_FILTER_IGNORE; cross.draw.connect(_horizon); cross.visible = false; add_child(cross)
 	var top := PanelContainer.new(); top.position = Vector2(16, 14); var tv := VBoxContainer.new(); tv.add_theme_constant_override("separation", 0); top.add_child(tv); var th := HBoxContainer.new(); th.add_theme_constant_override("separation", 26)
 	for l in [money, power, rank]: l.size_flags_vertical = Control.SIZE_SHRINK_CENTER; th.add_child(l)
 	tv.add_child(th); tv.add_child(info); root.add_child(top)
@@ -56,6 +63,17 @@ func setup(play: Play) -> void:
 	grid.columns = 7; grid.add_theme_constant_override("h_separation", 6); grid.add_theme_constant_override("v_separation", 6); h.add_child(grid)
 	bar.set_anchors_preset(Control.PRESET_BOTTOM_LEFT); bar.grow_vertical = Control.GROW_DIRECTION_BEGIN; bar.offset_left = 286; bar.offset_bottom = -16; bar.offset_top = -16; root.add_child(bar); bar.visible = false
 	w.message.connect(_say); Cfg.changed.connect(func(): sig = "")
+
+func osd_show(on: bool) -> void:
+	for x in [osd, osd_mid, osd_low, cross]: x.visible = on
+
+func _horizon() -> void:
+	for pass_n in 2:
+		var c := Color(0, 0, 0, 0.8) if pass_n == 0 else Color(1, 1, 1, 0.95); var t2 := 6.0 if pass_n == 0 else 2.5
+		for s in [-1.0, 1.0]:
+			cross.draw_line(Vector2(s * 14, 0), Vector2(s * 34, 0), c, t2); cross.draw_line(Vector2(s * 34, 0), Vector2(s * 34, 8), c, t2)
+			for i in 3: cross.draw_line(Vector2(s * (120 + i * 34), 0), Vector2(s * (142 + i * 34), 0), c, t2)
+		cross.draw_circle(Vector2.ZERO, t2 * 0.8, c)
 
 func _say(s: String, at: Vector2, alert: bool) -> void:
 	if at != Vector2.INF: w.last_alert = at

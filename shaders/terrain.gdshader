@@ -60,6 +60,7 @@ void fragment() {
 	}
 	float row = sin((p.x * 0.35 + p.y) * 4.2);
 	c.rgb *= 1.0 + row * 0.20 * m.a;
+	{ float lu = dot(c.rgb, vec3(0.3, 0.59, 0.11)); vec3 dry = mix(vec3(1.13, 0.985, 0.79), vec3(1.07, 1.0, 0.86), big.g); c.rgb = mix(lu * dry, c.rgb, mix(0.30, 0.85, max(green, snow))); }   // one family of dusty colours
 	w = clamp(m.g * 1.25 - 0.25 * mid.r, 0.0, 0.96);
 	if (w > 0.02) { vec3 v = textureGrad(tex_a, vec3(p * 0.21, 19.0), dx * 0.21, dy * 0.21).rgb; c.rgb = mix(c.rgb, v * 0.34, w); c.a = mix(c.a, 0.95, w); }
 	vec3 n = gn;

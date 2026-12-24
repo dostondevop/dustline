@@ -519,7 +519,7 @@ static func roof_clutter(m: MeshKit, w: float, d: float, h: float, rng: RandomNu
 static func house(sd: int, l: int) -> ArrayMesh:
 	var m := MeshKit.new(l); var rng := RandomNumberGenerator.new(); rng.seed = 100 + sd
 	var w := 9.0 + sd % 3 * 1.5; var d := 8.0 + sd % 2 * 1.5; var h := 3.6 if sd % 3 else 6.6; var fl := 1 if h < 5 else 2
-	var tones: Array[Color] = [Color(0.70, 0.56, 0.38), Color(0.62, 0.48, 0.32), Color(0.73, 0.64, 0.50), Color(0.66, 0.50, 0.33)]
+	var tones: Array[Color] = [Color(0.66, 0.58, 0.46), Color(0.60, 0.52, 0.42), Color(0.70, 0.65, 0.56), Color(0.58, 0.49, 0.39)]
 	if Art.winter or Art.biome == "green": tones = [Color(0.62, 0.60, 0.54), Color(0.55, 0.44, 0.36), Color(0.48, 0.53, 0.52), Color(0.63, 0.56, 0.42)]
 	var c: Color = tones[sd % 4]; var x := w * 0.5; var z := d * 0.5
 	var pr := 0.8                                          # parapet
@@ -540,7 +540,7 @@ static func house(sd: int, l: int) -> ArrayMesh:
 static func block(sd: int, l: int) -> ArrayMesh:
 	var m := MeshKit.new(l); var rng := RandomNumberGenerator.new(); rng.seed = 300 + sd
 	var w := 26.0; var d := 11.0; var h := 13.5; var x := w * 0.5; var z := d * 0.5
-	var c := Color(0.66, 0.53, 0.35) if sd % 2 == 0 else Color(0.58, 0.55, 0.50)
+	var c := Color(0.62, 0.54, 0.43) if sd % 2 == 0 else Color(0.58, 0.55, 0.50)
 	wall(m, Vector3(-x, 0, -z), Vector3(x, 0, -z), h + 0.7, 0.4, c, 9, 4, true, rng); wall(m, Vector3(x, 0, z), Vector3(-x, 0, z), h + 0.7, 0.4, c, 9, 4, false, rng)
 	wall(m, Vector3(x, 0, -z), Vector3(x, 0, z), h + 0.7, 0.4, c, 2, 4, false, rng); wall(m, Vector3(-x, 0, z), Vector3(-x, 0, -z), h + 0.7, 0.4, c, 2, 4, false, rng)
 	m.paint(CONC.darkened(0.12), 0.95).box(Vector3(0, h - 0.1, 0), Vector3(w, 0.2, d))

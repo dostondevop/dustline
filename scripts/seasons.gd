@@ -15,7 +15,7 @@ const LOOK := {
 		"autumn": {"a": 0, "b": 13, "veg": 6, "road": 3, "ca": Color(0.88, 0.88, 0.86), "cb": Color(0.88, 0.86, 0.80), "cv": Color(0.88, 0.76, 0.54), "grass": Color(0.44, 0.33, 0.15), "grass2": Color(0.50, 0.40, 0.20), "amount": 0.4}},
 	"green": {
 		"spring": {"a": 5, "b": 3, "veg": 5, "road": 3, "ca": Color(0.98, 1.10, 0.62), "cb": Color(0.80, 0.80, 0.62), "cv": Color(0.90, 1.0, 0.55), "grass": Color(0.20, 0.32, 0.07), "grass2": Color(0.34, 0.42, 0.12), "amount": 1.0},
-		"summer": {"a": 5, "b": 6, "veg": 5, "road": 3, "ca": Color(0.95, 0.94, 0.55), "cb": Color(1.05, 0.96, 0.58), "cv": Color(0.95, 0.95, 0.52), "grass": Color(0.30, 0.33, 0.08), "grass2": Color(0.48, 0.44, 0.15), "amount": 1.0},
+		"summer": {"a": 5, "b": 6, "veg": 5, "road": 3, "ca": Color(0.78, 0.98, 0.54), "cb": Color(0.84, 0.92, 0.56), "cv": Color(0.76, 0.94, 0.50), "grass": Color(0.23, 0.31, 0.08), "grass2": Color(0.38, 0.40, 0.14), "amount": 1.0},
 		"autumn": {"a": 6, "b": 14, "veg": 14, "road": 3, "ca": Color(1.18, 0.98, 0.52), "cb": Color(1.0, 0.80, 0.52), "cv": Color(1.1, 0.82, 0.48), "grass": Color(0.48, 0.36, 0.10), "grass2": Color(0.58, 0.44, 0.16), "amount": 0.9}},
 	"winter": {"a": 8, "b": 7, "veg": 3, "road": 3, "ca": Color(0.90, 0.95, 1.04), "cb": Color(0.86, 0.91, 1.0), "cv": Color(0.80, 0.78, 0.75), "grass": Color(0.42, 0.40, 0.36), "grass2": Color(0.62, 0.64, 0.68), "amount": 0.25},
 }

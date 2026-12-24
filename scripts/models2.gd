@@ -214,7 +214,7 @@ static func lamp(l: int) -> ArrayMesh:
 	m.still(6); m.paint(Color(0.85, 0.80, 0.68), 0.3).box(Vector3(0, 7.35, 1.98), Vector3(0.22, 0.03, 0.6)); m.still(); return m.done()
 
 static func yard_wall(l: int) -> ArrayMesh:
-	var m := MeshKit.new(l); var c := Color(0.68, 0.56, 0.40) if Art.biome == "desert" else Color(0.62, 0.60, 0.55); m.still(1); m.paint(c, 0.95).box(Vector3(0, 0.95, 0), Vector3(2.04, 2.1, 0.26)); m.still(); m.paint(c.darkened(0.12), 0.95).box(Vector3(0, 2.04, 0), Vector3(2.08, 0.12, 0.38), 0.02); m.still(1); m.paint(c.lightened(0.04), 0.95).box(Vector3(-1.0, 1.0, 0), Vector3(0.36, 2.25, 0.38)); m.still(); return m.done()
+	var m := MeshKit.new(l); var c := Color(0.62, 0.55, 0.45) if Art.biome == "desert" else Color(0.62, 0.60, 0.55); m.still(1); m.paint(c, 0.95).box(Vector3(0, 0.95, 0), Vector3(2.04, 2.1, 0.26)); m.still(); m.paint(c.darkened(0.12), 0.95).box(Vector3(0, 2.04, 0), Vector3(2.08, 0.12, 0.38), 0.02); m.still(1); m.paint(c.lightened(0.04), 0.95).box(Vector3(-1.0, 1.0, 0), Vector3(0.36, 2.25, 0.38)); m.still(); return m.done()
 
 static func hedgehog(l: int) -> ArrayMesh:
 	var m := MeshKit.new(l); m.paint(Color(0.24, 0.13, 0.08), 0.8, 0.3)

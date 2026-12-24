@@ -43,11 +43,11 @@ func _ready() -> void:
 		await view("air", b + Vector2(0, 34), 52.0, 3.0); if af: await view("airfield", af.p2, 48.0, 1.5)
 	if "fight" in list:
 		var f := tn + Vector2(0, 26); var A := army(0, f + Vector2(0, 26), 0.0, ["tank", "tank", "gun", "tank", "arty", "tank", "rifle", "rifle", "rpg", "rifle", "rifle", "rpg", "rifle", "rifle", "rifle", "rpg", "rifle", "rifle"], 5.0); var B := army(1, f + Vector2(0, -26), PI, ["tank", "gun", "tank", "tank", "gun", "tank", "rifle", "rifle", "rpg", "rifle", "rifle", "rpg", "rifle", "rifle", "rifle", "rpg", "rifle", "rifle"], 5.0)
-		w.refresh(); w.order_move(A, f, true); w.order_move(B, f, true); c.at = f; c.dist = 80.0; c.want = 80.0; await wait(3.5); await fps("fight"); await snap("fight1"); w.players[0].powers["strike"] = 0.0; w.use_power(0, "strike", f + Vector2(4, -18)); await wait(3.0)
+		w.refresh(); w.order_move(A, f, true); w.order_move(B, f, true); c.at = f; c.dist = 105.0; c.want = 105.0; await wait(3.5); await fps("fight"); await snap("fight1"); w.players[0].powers["strike"] = 0.0; w.use_power(0, "strike", f + Vector2(4, -18)); await wait(3.0)
 		for i in 8:
 			if w.strikes.is_empty() or true: await wait(0.25)
 			if i == 3: await snap("fight2")
-		c.want = 36.0; c.at = f; await wait(1.4); await snap("fight3")
+		c.want = 45.0; c.at = f + Vector2(0, -14); await wait(1.4); await snap("fight3")
 	if "fpv" in list:
 		var op := w.add_unit("droneop", 0, spot(tn + Vector2(0, 58))); op.drone_cd = 0; var tk := w.add_unit("tank", 1, spot(tn + Vector2(4, 10)), 0.8); tk.weap = {}; w.refresh(); P0.select([op]); P0.fly(); var sh := P0.ship; sh.yaw = 0.0; sh.tilt = 0.35; await wait(1.1); sh.tilt = -0.16; await wait(0.7); await snap("fpv1")
 		for i in 80:

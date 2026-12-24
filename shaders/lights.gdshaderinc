@@ -10,5 +10,6 @@ vec3 lamp_light(vec3 wp, float above, vec3 wn) {
 	float lx = dot(texture(light_tex, uv + vec2(px, 0.0)).rgb - texture(light_tex, uv - vec2(px, 0.0)).rgb, vec3(0.33));
 	float lz = dot(texture(light_tex, uv + vec2(0.0, px)).rgb - texture(light_tex, uv - vec2(0.0, px)).rgb, vec3(0.33));
 	float side = clamp(0.75 + dot(wn.xz, vec2(lx, lz)) * 6.0, 0.35, 1.8);   // surfaces turned to the lamp are brighter
-	return l * l * 3.2 * e.x * e.y * mix(side, 1.0, wn.y * wn.y) * exp(-max(above - 1.6, 0.0) * 0.42);
+	vec3 q = l * l * 2.6; q /= 1.0 + max(q.r, max(q.g, q.b)) * 0.95;      // many lamps together never burn out
+	return q * e.x * e.y * mix(side, 1.0, wn.y * wn.y) * exp(-max(above - 1.6, 0.0) * 0.42);
 }

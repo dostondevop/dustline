@@ -10,7 +10,7 @@ var dark := -1.0
 var fogd := 0.0006
 const DAY := {"spring": [Color(1.0, 0.95, 0.86), 1.42, Color(0.55, 0.64, 0.76), 0.62, Color(0.70, 0.78, 0.84), 0.0008, -44.0],
 	"summer": [Color(1.0, 0.91, 0.76), 1.62, Color(0.54, 0.61, 0.74), 0.55, Color(0.80, 0.76, 0.68), 0.0005, -40.0],
-	"autumn": [Color(1.0, 0.86, 0.66), 1.45, Color(0.56, 0.58, 0.66), 0.62, Color(0.74, 0.70, 0.64), 0.0024, -30.0],
+	"autumn": [Color(1.0, 0.86, 0.66), 1.45, Color(0.56, 0.58, 0.66), 0.62, Color(0.74, 0.70, 0.64), 0.0011, -30.0],
 	"winter": [Color(1.0, 0.94, 0.88), 1.30, Color(0.55, 0.64, 0.80), 0.62, Color(0.78, 0.83, 0.90), 0.0010, -28.0]}
 
 func setup(bio: String, sea_son: String) -> void:
@@ -37,11 +37,11 @@ func set_dark(d: float) -> void:
 	dark = d; var k: Array = DAY[season]; var dusk := smoothstep(0.05, 0.45, d) * (1.0 - smoothstep(0.55, 0.8, d)); var n := smoothstep(0.5, 0.85, d)
 	var up: float = lerpf(k[6], -9.0, smoothstep(0.0, 0.5, d)) if d < 0.52 else lerpf(-9.0, -46.0, n)
 	sun.rotation = Vector3(deg_to_rad(up), deg_to_rad(-62.0 if d < 0.52 else 28.0), 0)
-	sun.light_color = k[0].lerp(Color(1.0, 0.55, 0.28), dusk).lerp(Color(0.52, 0.66, 1.0), n); sun.light_energy = lerpf(lerpf(k[1], 1.0, dusk), 0.17 if season != "winter" else 0.14, smoothstep(0.40, 0.62, d))
-	env.ambient_light_color = k[2].lerp(Color(0.62, 0.48, 0.50), dusk).lerp(Color(0.22, 0.32, 0.56), n); env.ambient_light_energy = lerpf(lerpf(k[3], 0.5, dusk), 0.26 if season != "winter" else 0.20, n)
+	sun.light_color = k[0].lerp(Color(1.0, 0.55, 0.28), dusk).lerp(Color(0.62, 0.72, 0.95), n); sun.light_energy = lerpf(lerpf(k[1], 1.0, dusk), 0.46 if season != "winter" else 0.36, smoothstep(0.40, 0.62, d))
+	env.ambient_light_color = k[2].lerp(Color(0.62, 0.48, 0.50), dusk).lerp(Color(0.33, 0.40, 0.55), n); env.ambient_light_energy = lerpf(lerpf(k[3], 0.5, dusk), 0.62 if season != "winter" else 0.46, n)
 	var hor: Color = k[4].lerp(Color(0.95, 0.52, 0.28), dusk).lerp(Color(0.05, 0.075, 0.13), n)
-	sky.sky_top_color = Color(0.34, 0.50, 0.72).lerp(Color(0.25, 0.26, 0.42), dusk).lerp(Color(0.012, 0.02, 0.05), n); sky.sky_horizon_color = hor; sky.ground_horizon_color = hor; sky.ground_bottom_color = Color(0.36, 0.30, 0.22).lerp(Color(0.02, 0.025, 0.035), n)
-	env.fog_light_color = hor; fogd = k[5]; env.tonemap_exposure = lerpf(1.12, 1.25, n); RenderingServer.global_shader_parameter_set("gfx", float(Cfg.v.quality))
+	sky.sky_top_color = Color(0.34, 0.50, 0.72).lerp(Color(0.25, 0.26, 0.42), dusk).lerp(Color(0.012, 0.02, 0.05), n); sky.sky_horizon_color = hor; var low := hor.lerp(sky.sky_top_color, 0.65); sky.ground_horizon_color = low; sky.ground_bottom_color = low.darkened(0.3)
+	env.fog_light_color = hor; fogd = k[5]; env.tonemap_exposure = lerpf(1.12, 1.25, n) * (1.22 if Cfg.forward() else 1.0); RenderingServer.global_shader_parameter_set("gfx", float(Cfg.v.quality))
 
 ## Shadows follow the zoom, so they are sharp when you are close.
 func follow(dist: float, fpv := false) -> void:

@@ -155,12 +155,12 @@ func fly() -> void:
 func _piloted(d: Drone) -> void:
 	if flying: land_view()
 	ship = d; ship.body.visible = false; flying = true; dead_t = -1.0
-	cam.locked = true; cam.fov = 92.0; cam.near = 0.12; hud.root.visible = false; hud.feed.visible = true; hud.osd.visible = true
+	cam.locked = true; cam.fov = 92.0; cam.near = 0.12; hud.root.visible = false; hud.feed.visible = true; hud.osd_show(true)
 	if not autotest: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	fly_snd = AudioStreamPlayer.new(); fly_snd.stream = load("res://audio/fly.wav"); fly_snd.stream.loop_mode = AudioStreamWAV.LOOP_FORWARD; fly_snd.stream.loop_end = fly_snd.stream.data.size() / 2; fly_snd.volume_db = -14; add_child(fly_snd); fly_snd.play()
 
 func land_view() -> void:
-	flying = false; dead_t = -1.0; cam.locked = false; cam.fov = 26.0; cam.near = 0.5; hud.root.visible = true; hud.feed.visible = false; hud.osd.visible = false; Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	flying = false; dead_t = -1.0; cam.locked = false; cam.fov = 26.0; cam.near = 0.5; hud.root.visible = true; hud.feed.visible = false; hud.osd_show(false); Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	if is_instance_valid(ship) and not ship.dead: ship.body.visible = true; w.cmd("unpilot", [ship.id]); ship.pilot = false
 	if fly_snd: fly_snd.queue_free(); fly_snd = null
 
@@ -168,7 +168,7 @@ func _fly(dt: float) -> void:
 	var m: ShaderMaterial = hud.feed.material; w.look.follow(0, true)
 	if not is_instance_valid(ship) or ship.dead:
 		if dead_t < 0.0: dead_t = 0.0; w.snd("static", Vector2.INF); if fly_snd: fly_snd.stop()
-		dead_t += dt; m.set_shader_parameter("dead", clampf(dead_t * 5.0, 0.0, 1.0)); m.set_shader_parameter("signal", 0.1); hud.osd.text = "NO SIGNAL"
+		dead_t += dt; m.set_shader_parameter("dead", clampf(dead_t * 5.0, 0.0, 1.0)); m.set_shader_parameter("signal", 0.1); hud.osd_mid.text = ""; hud.osd.text = ""; hud.osd_low.text = "NO SIGNAL"; hud.cross.visible = false
 		if dead_t > 0.9: land_view()
 		return
 	var tr := ship.get_global_transform_interpolated(); var s := ship.signal_q(); cam.position = tr.origin + Vector3(0, 0.05, 0); cam.rotation = Vector3(ship.tilt, ship.yaw, clampf(-ship.vel.rotated(Vector3.UP, -ship.yaw).x * 0.02, -0.4, 0.4)); cam.at = ship.p2; cam.dist = 60.0; cam.want = 60.0
@@ -178,7 +178,11 @@ func _fly(dt: float) -> void:
 	ship.throttle = clampf(ship.throttle + (Input.get_axis("ui_down", "ui_up") + float(Input.is_physical_key_pressed(KEY_W)) - float(Input.is_physical_key_pressed(KEY_S))) * dt * 0.9, 0.0, 1.0)
 	if fly_snd: fly_snd.pitch_scale = 0.75 + ship.throttle * 0.6
 	var dist := ship.position.distance_to(ship.op.position) if is_instance_valid(ship.op) else 0.0
-	hud.osd.text = "REC   %02d:%02d\nBAT  %d%%\nSIG  %d%%\nALT  %dm\nSPD  %d\nDST  %dm\n\nMouse steers   W S speed   Click explodes   Esc lets it fly by itself" % [int(w.time) / 60, int(w.time) % 60, int(ship.life / 45.0 * 100), int(s * 100), int(ship.position.y - w.land.ground(ship.p2.x, ship.p2.y)), int(ship.vel.length() * 3.6), int(dist)]
+	var fl := int(ship.age); var alt := maxf(0.0, ship.position.y - w.land.ground(ship.p2.x, ship.p2.y)); var volt := 25.2 * (0.84 + 0.16 * ship.life / 45.0)
+	hud.osd.text = "DUST-%02d\nLQ %d\nRSSI -%d" % [ship.id % 90 + 10, int(s * 99), int(48 + (1.0 - s) * 52)]
+	hud.osd_mid.text = "%03d\nALT %.1f M\n%d KM/H" % [int(fposmod(-rad_to_deg(ship.yaw), 360.0)), alt, int(ship.vel.length() * 3.6)]
+	hud.osd_low.text = "%.1f V    %d M    %02d:%02d%s" % [volt, int(dist), fl / 60, fl % 60, "\nLOW BATTERY" if ship.life < 10.0 and fmod(w.time, 0.8) < 0.5 else ("\nWEAK SIGNAL" if s < 0.3 and fmod(w.time, 0.8) < 0.5 else ("\nMouse steers   W S speed   Click explodes   Esc autopilot" if ship.age < 7.0 else ""))]
+	hud.cross.rotation = clampf(-ship.vel.rotated(Vector3.UP, -ship.yaw).x * 0.02, -0.4, 0.4); hud.cross.queue_redraw()
 
 # --- input ---------------------------------------------------------------------------------------------
 
