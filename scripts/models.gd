@@ -566,11 +566,11 @@ static func _dress(m: MeshKit, ln: float, h: float, th: float, plaster: Color, w
 	m.paint(plaster.darkened(0.28), 0.95).box(Vector3(0, 0.28, o - 0.02), Vector3(ln + th + 0.06, 0.56, 0.08), 0.02)
 	m.paint(plaster.lightened(0.16), 0.9).box(Vector3(0, h + 0.05, 0), Vector3(ln + th + 0.12, 0.12, th + 0.14), 0.03)
 	for i in g.randi_range(1, 3):                             # plaster fallen off
-		var p := Vector3(g.randf_range(-ln * 0.42, ln * 0.42), g.randf_range(0.8, h - 0.5), o - 0.012); var s := Vector2(g.randf_range(0.5, 1.3), g.randf_range(0.35, 0.8)); m.paint(Color(0.40, 0.24, 0.17), 0.95).box(p, Vector3(s.x, s.y, 0.03))
+		var p := Vector3(g.randf_range(-ln * 0.42, ln * 0.42), g.randf_range(0.8, h - 0.5), o - 0.012); var s := Vector2(g.randf_range(0.5, 1.3), g.randf_range(0.35, 0.8)); var br := plaster.lerp(Color(0.30, 0.19, 0.14), 0.62); m.paint(br, 0.95).box(p, Vector3(s.x, s.y * 0.7, 0.03)); m.box(p + Vector3(s.x * 0.12, s.y * 0.1, 0.001), Vector3(s.x * 0.6, s.y, 0.03)); m.box(p + Vector3(-s.x * 0.2, -s.y * 0.12, 0.002), Vector3(s.x * 0.4, s.y * 1.05, 0.03))
 		if near:
 			m.paint(plaster.darkened(0.12), 0.95)
-			for k in 4: m.box(p + Vector3(0, (k - 1.5) * s.y * 0.25, -0.012), Vector3(s.x * 0.96, 0.018, 0.02))
-			for k in 3: m.box(p + Vector3((k - 1) * s.x * 0.33, 0, -0.012), Vector3(0.018, s.y * 0.96, 0.02))
+			for k in 4: m.box(p + Vector3(0, (k - 1.5) * s.y * 0.25, -0.012), Vector3(s.x * 0.58, 0.018, 0.02))
+			for k in 3: m.box(p + Vector3((k - 1) * s.x * 0.22, 0, -0.012), Vector3(0.018, s.y * 0.66, 0.02))
 	for f in floors:
 		for i in wins:
 			var x := (i + 0.5) / wins * ln - ln * 0.5; var y := f * fh + fh * 0.55; var k := g.randf()
