@@ -6,7 +6,8 @@ Updated 2026-12-24.
 - The work now happens in the cloud on branch `master-2j11ju`. The `release` branch holds the older app.
 - Version 3: shelter.gd (houses, bunkers, trenches, cover), mapgen.gd (invented maps), lang.gd + words.gd (three languages), radio.gd (soldiers' answers), walls stop direct fire (`World.stopped`), Brutal computer, table after the battle.
 - Voices: the player is ready, the recordings are not. Files go to `audio/voice/<en|ru|uz>/<name><number>.wav`, names and texts in radio.gd; the radio sound is added by the game.
-- Videos KnxPCF4h_a4 and zFFvsmZCkvU: not watched in the cloud, YouTube is blocked there.
+- Videos KnxPCF4h_a4 and zFFvsmZCkvU: NOT watched or heard. YouTube asks for a sign-in ("not a bot") from the cloud. Only descriptions, chapters and cover pictures were read.
+- Ideas from those: map view with coloured areas, front line, town names and unit signs; supply drops; forward outposts; medics; research; bases with tents, arched metal sheds, sandbag yards, dishes, and wheel tracks on dirt roads.
 - Not tested: High/Ultra on a real gaming card, network play between two real PCs, how the sounds feel to a listener.
 
 ## Commands (from D:\zero-hour, Git Bash)

@@ -20,7 +20,7 @@ here is the game and mods app i want the mods be available in the game as option
 
 # Third request (cloud), summary of every point
 - Soldiers enter houses, trenches and cover. Done.
-- Study videos KnxPCF4h_a4 (again) and zFFvsmZCkvU, picture and sound. Blocked: YouTube cannot be reached from the cloud.
+- Study videos KnxPCF4h_a4 (again) and zFFvsmZCkvU, picture and sound. Open: YouTube asks for a sign-in from the cloud; only descriptions, chapters and cover pictures were read.
 - Better physics. Done: walls and hills stop fire, burning debris, vehicles bridge trenches. Open: more.
 - Buildings with the feel of Generals, quality of Defilade, original art. Houses done; base buildings open.
 - At night light from windows falls outside. Done.
