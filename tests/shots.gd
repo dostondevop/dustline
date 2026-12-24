@@ -12,6 +12,7 @@ func fps(n: String) -> void:
 	while Time.get_ticks_usec() - t < 1000000: await get_tree().process_frame; k += 1
 	print(n, " fps %.1f draws %d ktris %d" % [k * 1e6 / (Time.get_ticks_usec() - t), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1000]); Engine.max_fps = 25
 func view(n: String, p: Vector2, d: float, s := 1.2, yaw := 0.0) -> void:
+	if a.get("only", "") != "" and not n in a.only.split("+"): return
 	var c := P0.cam; c.at = p; c.dist = d; c.want = d; c.yaw = yaw; await wait(s); P0.w._seen(); await wait(0.1); 
 	if not "fast" in a.list: await fps(n)
 	await snap(n)

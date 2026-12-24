@@ -117,10 +117,20 @@ func paint(p: Vector2, r: float, ch: int, amount: float) -> void:
 			v[ch] = minf(1.0, v[ch] + a * (1.0 - v[ch] * 0.6)); v.b *= 1.0 - a * 0.7; splat.set_pixel(i, j, v)
 	sdirty = true
 
+## Trodden earth under a building: nothing grows through its floor.
+func pave(p: Vector2, size: Vector2, yaw: float) -> void:
+	if Cfg.headless: return
+	var px := 2.0 * HALF / sn; var h := size * 0.5 + Vector2(0.6, 0.6); var n := int(ceil(h.length() / px)); var c := (p + Vector2(HALF, HALF)) / px
+	for j in range(maxi(0, int(c.y) - n), mini(sn, int(c.y) + n + 1)):
+		for i in range(maxi(0, int(c.x) - n), mini(sn, int(c.x) + n + 1)):
+			var l := ((Vector2(i + 0.5, j + 0.5) - c) * px).rotated(yaw).abs() - h; var a := clampf(1.0 - maxf(l.x, l.y) / 1.6, 0.0, 1.0)
+			if a > 0.0: var v := splat.get_pixel(i, j); v.r = maxf(v.r, a); v.b *= 1.0 - a; v.a *= 1.0 - a; splat.set_pixel(i, j, v)
+	sdirty = true
+
 func _ground() -> void:
 	mat = ShaderMaterial.new(); mat.shader = load("res://shaders/terrain.gdshader"); var k := Seasons.look(biome, season)
 	mat.set_shader_parameter("splat", stex); mat.set_shader_parameter("splat2", stex2); mat.set_shader_parameter("noise_tex", Art.noise)
-	mat.set_shader_parameter("tex_a", Art.ground_a); mat.set_shader_parameter("tex_n", Art.ground_n); mat.set_shader_parameter("grid_half", gh)
+	Art.surface.set_shader_parameter("grid_half", gh); mat.set_shader_parameter("tex_a", Art.ground_a); mat.set_shader_parameter("tex_n", Art.ground_n); mat.set_shader_parameter("grid_half", gh)
 	mat.set_shader_parameter("lay", Vector4(k.a, k.b, k.veg, k.road)); mat.set_shader_parameter("col_a", k.ca); mat.set_shader_parameter("col_b", k.cb); mat.set_shader_parameter("col_v", k.cv)
 	mat.set_shader_parameter("green", 1.0 if biome == "green" and not winter else 0.0); mat.set_shader_parameter("snow", 1.0 if winter else 0.0); mat.set_shader_parameter("wet", 0.35 if season == "spring" else 0.0)
 	RenderingServer.global_shader_parameter_set("height_tex", htex)

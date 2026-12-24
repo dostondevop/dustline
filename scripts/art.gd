@@ -102,8 +102,12 @@ static func _load(f: String) -> Dictionary:
 		if not o[k] is Array: out[k] = o[k]; continue
 		var m := ArrayMesh.new(); out[k] = m
 		if o[k].is_empty(): continue
+		out["tris"] = out.get("tris", 0) + (o[k][Mesh.ARRAY_INDEX].size() if o[k][Mesh.ARRAY_INDEX] != null else o[k][0].size()) / 3
 		var own: bool = o[k][Mesh.ARRAY_CUSTOM0] == null; m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, o[k], [], {}, 0 if own else Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT); m.surface_set_material(0, foliage if own else surface)
 	return out
+## Triangles of the detailed model.
+static func tris(n: String) -> int: return get_model(n, 0).get("tris", 0)
+
 static func store(n: String, lod: int) -> int:
 	var d := Models.build(n, lod); var o := {}; var tris := 0
 	for k in d:

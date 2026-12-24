@@ -286,13 +286,22 @@ func _fog_side(s: int) -> void:
 
 func _seen() -> void:
 	if headless: return
-	var full: float = [24.0, 60.0, 110.0, 190.0][Cfg.v.quality]
+	var full: float = [24.0, 55.0, 90.0, 130.0][Cfg.v.quality]; var rich := []
 	for e in ents:
 		var v := mine(e) or (land.visible_to(me, e.p2) and not e.net_hidden and not e.hidden_from(side[me]))
 		if e.is_b: e.known = e.known or v or e.civ; e.visible = e.known and not e.hidden_from(side[me])
 		else: e.visible = v and not e.hid
-		if cam and v: e.set_lod(0 if cam.position.distance_to(e.position) - e.r * 1.5 < (full * 1.4 if e.is_b else full) else 1)
-	if cam: land.plant_lod(cam.position)
+		if cam and v:
+			var far := cam.position.distance_to(e.position) - e.r * 1.5
+			if far < (full * 1.4 if e.is_b else full): rich.append([far * (0.85 if e.lod == 0 else 1.0) - (30.0 if e.is_b else 0.0), e])
+			else: e.set_lod(1)
+	rich.sort_custom(func(a, b): return a[0] < b[0]); var room: float = [90e3, 320e3, 700e3, 1200e3][Cfg.v.quality] * Steady.part      # the nearest things get full detail, as many as the graphics card can take
+	for q in rich: room -= q[1].model.get("tris", 0) if q[1].lod == 0 else Art.tris(q[1].mdl); q[1].set_lod(0 if room > 0.0 else 1)
+	if cam:
+		land.plant_lod(cam.position); fx.pressers = []; fx.turf = land.grass.material_override if land.grass else null
+		if fx.turf and Cfg.v.quality > 0 and cam.dist < 120.0:
+			var eye: Vector2 = cam.at; fx.pressers = ents.filter(func(e): return e is Unit and not e.inf and e.visible and e.layer != "sea" and e.armor != "drone" and not e.data.has("jet") and not e.data.has("plane") and e.p2.distance_squared_to(eye) < 6400.0)
+			fx.pressers.sort_custom(func(a, b): return a.p2.distance_squared_to(eye) < b.p2.distance_squared_to(eye)); fx.pressers.resize(mini(fx.pressers.size(), 14))
 
 ## Squares of ground that belong to a side: lights are on there and off everywhere else.
 func _zones() -> void:

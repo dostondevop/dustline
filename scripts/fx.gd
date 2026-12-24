@@ -18,6 +18,9 @@ var bi := 0
 var tmm := MultiMesh.new()
 var ti := 0
 var falls := []
+var pressers: Array = []           # vehicles and helicopters that touch the grass near the camera
+var waves := []                    # shock waves on their way: x, z, age, strength
+var turf: ShaderMaterial
 
 func setup(land: Terrain) -> void:
 	scale_n = [0.55, 0.85, 1.2, 1.7][Cfg.v.quality]; dust_n = Seasons.RULES[land.season].dust
@@ -40,7 +43,7 @@ func setup(land: Terrain) -> void:
 		add_child(b); bodies.append(b); b.set_meta("t", 0.0)
 
 func _process(dt: float) -> void:
-	now += dt; mat.set_shader_parameter("now", now)
+	now += dt; mat.set_shader_parameter("now", now); _wind(dt)
 	for l in lights:
 		if l.visible:
 			l.light_energy *= exp(-dt * 9.0)
@@ -55,6 +58,22 @@ func _process(dt: float) -> void:
 		f.life -= dt
 		if f.life < 0: f.n.position.y -= dt * 0.4
 		if f.life < -3: f.n.queue_free(); falls.remove_at(i)
+
+## Grass bends under vehicles, in the wind of rotors and in front of a blast; crowns swing.
+func _wind(dt: float) -> void:
+	if turf:
+		var l := PackedVector4Array()
+		for u in pressers:
+			if l.size() > 11: break
+			if not is_instance_valid(u) or u.dead or not u.visible: continue
+			var h: bool = u.layer == "air"; l.append(Vector4(u.position.x, u.position.z, 15.0 if h else u.r * 1.05, 2.0 if h else 1.0))
+		turf.set_shader_parameter("press_n", l.size()); if l.size() > 0: l.resize(12); turf.set_shader_parameter("press", l)
+	if waves.is_empty(): return
+	var a := PackedVector4Array(); for i in 3: a.append(waves[i] if i < waves.size() and waves[i].z < 3.0 else Vector4.ZERO)
+	for i in waves.size(): waves[i] = Vector4(waves[i].x, waves[i].y, waves[i].z + dt, waves[i].w)
+	waves = waves.filter(func(v): return v.z < 3.0)
+	if turf: turf.set_shader_parameter("shock", a)
+	Art.foliage.set_shader_parameter("shock", a)
 
 func _physics_process(dt: float) -> void:
 	for b in bodies:
@@ -83,6 +102,7 @@ func splash(p: Vector3, s: float) -> void:
 func explosion(p: Vector3, s: float, fire := true, high := false) -> void:
 	var n := scale_n
 	light(p + Vector3(0, s, 0), 9.0, s * 9.0)
+	if s > 0.8: waves.push_front(Vector4(p.x, p.z, 0.0, minf(s * 0.55, 2.2))); if waves.size() > 3: waves.resize(3)
 	puff(p + Vector3(0, s * 0.5, 0), Vector3.ZERO, s * 3.0, s * 5.5, 0.13, Color(1.0, 0.9, 0.7), 3.0, 0, 1, 4)
 	puff(p + Vector3(0, 0.25, 0), Vector3.ZERO, s * 1.0, s * 11.0, 0.32, Color(1.0, 0.85, 0.6, 0.35), 0.5, 0, 1, 5)
 	if fire:

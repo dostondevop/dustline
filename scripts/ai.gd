@@ -79,6 +79,13 @@ func _build() -> void:
 	var yaw := build_yaw
 	if field or k == "bunker":
 		var d := (enemy - home).normalized().rotated(randf_range(-0.7, 0.7)); ctr = home + d * 44.0; rmin = 0.0; yaw = atan2(-d.x, -d.y)
+	if k == "depot" and ctr != home:                       # the depot goes where the trucks have the shortest way
+		var best := 1e9; var at := Vector2.INF; var turn := yaw; var sz: Vector2 = Data.BUILDINGS[k].size * 0.5
+		for i in 72:
+			var a := TAU * (i % 24) / 24.0; var y: float = build_yaw + (0.0 if i % 2 == 0 else PI * 0.5); var q := ctr + Vector2(cos(a), sin(a)) * (20.0 + (i / 24) * 2.5); var l := (ctr - q).rotated(y).abs() - sz; var gp := Vector2(maxf(l.x, 0.0), maxf(l.y, 0.0)).length()
+			var sc := absf(gp - 13.0) + q.distance_to(home) * 0.05
+			if sc < best and not w.near(q, sz.length() + 2.5).any(func(e): return e.is_b) and w.can_place(k, q, y, p.id): best = sc; at = q; turn = y
+		if at != Vector2.INF and w.place(k, at, turn, idle[0]): return
 	for i in (26 if k != "yard" else 60):
 		var a := randf() * TAU; var q := ctr + Vector2(cos(a), sin(a)) * (rmin + i * (1.1 if k != "yard" else 0.4))
 		if w.near(q, Data.BUILDINGS[k].size.length() * 0.5 + 4.5).any(func(e): return e.is_b): continue   # leave room to drive

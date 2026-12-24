@@ -5,6 +5,7 @@ render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
 uniform sampler2D tex : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
 uniform float snow = 0.0;
+uniform vec4 shock[3];                                 // shock waves: x, z, age, strength
 global uniform sampler2D fog_tex : filter_linear, repeat_disable;
 global uniform float map_half;
 global uniform float fog_on;
@@ -15,6 +16,7 @@ void vertex() {
 	vec3 at = MODEL_MATRIX[3].xyz; float hgt = max(0.0, VERTEX.y - 0.8); float g = sin(TIME * 0.9 + at.x * 0.07 + at.z * 0.05) * 0.5 + 0.5;
 	VERTEX.xz += vec2(sin(TIME * 1.1 + at.x), cos(TIME * 0.9 + at.z)) * hgt * hgt * 0.0011 * (0.5 + g);
 	if (COLOR.a > 0.5) VERTEX += vec3(sin(TIME * 2.3 + VERTEX.y * 1.7 + at.z), sin(TIME * 2.9 + VERTEX.x * 2.1), cos(TIME * 2.1 + VERTEX.z * 1.9 + at.x)) * 0.028 * (0.4 + g);
+	for (int i = 0; i < 3; i++) { vec4 b = shock[i]; if (b.w <= 0.0) continue; vec2 d = at.xz - b.xy; float l = length(d) + 0.5; float late = max(b.z - l / 46.0, 0.0); VERTEX.xz += (d / l * b.w * hgt * 0.16 * exp(-l * 0.045) * exp(-late * 2.4) * sin(late * 9.0)) * mat2(normalize(MODEL_MATRIX[0].xz), normalize(MODEL_MATRIX[2].xz)); }      // a blast makes the crown swing
 	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; vn = normalize(mat3(MODEL_MATRIX) * NORMAL); base_y = at.y;
 }
 void fragment() {

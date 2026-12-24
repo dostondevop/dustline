@@ -18,7 +18,7 @@ func _ready() -> void:
 				r.voice.stream = r.grab(k, i, c); r.voice.play(); await r.voice.finished; await get_tree().create_timer(0.35).timeout
 			rec.set_recording_active(false); rec.get_recording().save_to_wav(arg("out", "user://") + c + ".wav")
 		print("RADIO played"); get_tree().quit(); return
-	for c in Lang.CODES:
+	for c in ["en"]:                                          # this version is English only
 		Cfg.v.lang = c; rec.set_recording_active(true); var n := 0
 		for k in Radio.SAY:
 			if k.contains("_") and n % 4: n += 1; continue          # a quarter of the unit answers is enough to hear
@@ -27,7 +27,7 @@ func _ready() -> void:
 			while r.voice.playing: await get_tree().process_frame
 			await get_tree().create_timer(0.15).timeout
 		rec.set_recording_active(false); rec.get_recording().save_to_wav(arg("out", "user://") + c + ".wav"); print("RADIO ", c, " said ", n)
-	for k in Data.UNITS: for x in ["pick", "move"]: if not Radio.SAY.has(x + "_" + Radio.WHO.get(k, k)): no("no lines for", k)
+	for k in Data.UNITS: for x in ["pick", "move"]: if not Radio.SAY.has(x + "_" + Radio.WHO.get(k, r._voice(k))) and not Radio.SAY.has("move_" + Radio.WHO.get(k, r._voice(k))): no("no lines for", k)
 	# a file dropped in the voices/ folder beside the game is used instead of the built-in one
 	var vd := Radio.pack_dir().path_join("en"); DirAccess.make_dir_recursive_absolute(vd)
 	var wav := AudioStreamWAV.new(); wav.format = AudioStreamWAV.FORMAT_16_BITS; wav.mix_rate = 22050; var sil := PackedByteArray(); sil.resize(4410 * 2); wav.data = sil

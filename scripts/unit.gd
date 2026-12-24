@@ -118,7 +118,7 @@ func tick(dt: float) -> void:
 	if data.has("dug"): dug = still_t > 5.0
 	if data.has("steppe"):
 		run_t = minf(run_t + dt, 1.5) if speed > data.speed * 0.55 else maxf(0.0, run_t - dt * 2.0)
-		if run_t > 1.0: wind = w.time + 5.0
+		if run_t > 1.0: wind = w.time + 7.0
 	match order:
 		"capture": _capture(dt)
 		"skill": Skills.step(w, self, dt); if dead: return
@@ -316,7 +316,7 @@ func _gather(dt: float) -> void:
 		w.send_truck(self); return
 	match phase:
 		"":
-			if p2.distance_to(job.p) < 9.5:
+			if p2.distance_to(job.p) < 10.5:
 				if not arrived: halt()
 				act_t += dt
 				if act_t > 1.3: act_t = 0.0; load_n += 1; w.take_box(job)
@@ -326,7 +326,7 @@ func _gather(dt: float) -> void:
 			var d: Building = w.best_depot(team, p2)
 			if d == null: act_t += dt; if act_t > 3.0: act_t = 0.0; return
 			if d == null: return
-			if gap_box(d) < 4.5:
+			if gap_box(d) < 5.5:
 				if not arrived: halt()
 				act_t += dt
 				if act_t > 0.6:
@@ -391,12 +391,14 @@ func _move(dt: float) -> bool:
 				if l != null: around.append_array(l)
 	for e in around:
 		if e == self or e.is_b or e.layer != layer or e.armor == "drone" or e.dead: continue
-		var dv: Vector2 = p2 - e.p2; var dd := dv.length(); var mn: float = r + e.r
+		var dv: Vector2 = p2 - e.p2; var dd := dv.length(); var mn: float = r + e.r; var pals: bool = order == "gather" and e.team == team and e.data.has("haul") and e.order == "gather"      # supply trucks let each other through
+		if pals: mn *= 0.62
 		if dd < mn:
 			if inf and not e.inf and w.foe(team, e.team) and absf(e.speed) > 3.0 and e.armor == "heavy" and dd < e.r * 0.8: down = 0.0; w.hurt(self, 999.0, "blast", e.team, e, dv); return false
 			if dd < 0.05: dv = Vector2(randf() - 0.5, randf() - 0.5); dd = maxf(dv.length(), 0.01)
 			var share := 0.5 if inf == e.inf else (1.0 if inf else 0.0)
 			if arrived and not e.arrived: share *= 1.5
+			if pals: share *= 0.25
 			push += dv / dd * (mn - dd) * share
 	np += push.limit_length(maxs * 1.2 * dt)
 	if np != p2:

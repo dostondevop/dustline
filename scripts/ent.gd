@@ -108,7 +108,7 @@ func guard_now() -> float:
 	var q := m_arm; var now := w.time
 	if shield > now: q *= 0.78
 	if gur > now: q *= 0.5
-	if wind > now: q *= 0.9
+	if wind > now: q *= 0.84
 	if marked > now: q *= 1.4
 	if dug: q *= 0.75
 	return q

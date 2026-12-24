@@ -4,7 +4,7 @@ signal changed
 const PATH := "user://settings.cfg"
 var v := {
 	"quality": 1, "fullscreen": true, "volume": 0.7, "difficulty": 1, "map": "river", "season": "summer", "time": "day",
-	"scale": 1.0, "fps_cap": 60, "name": "", "ip": "", "lang": "en", "army": "uz", "foe": "any", "voices": true,
+	"scale": 1.0, "fps_cap": 60, "name": "", "ip": "", "lang": "en", "army": "uz", "foe": "any", "voices": true, "steady": true, "thrift": -1,
 	"mod_compact": false, "mod_hotkeys": true, "mod_ranges": true, "mod_insignia": false,
 	"mod_edge": true, "mod_info": true,
 }
@@ -39,7 +39,8 @@ func _ready() -> void:
 	if not Seasons.RULES.has(v.season): v.season = "summer"
 
 func put(k: String, x: Variant) -> void:
-	v[k] = x; if not quiet: save()
+	v[k] = x; if k == "quality": v.thrift = -1
+	if not quiet: save()
 	changed.emit()
 func save() -> void:
 	var c := ConfigFile.new()
@@ -65,3 +66,4 @@ func apply_view() -> void:
 	var vp := get_viewport(); vp.scaling_3d_scale = v.scale
 	if forward() and v.scale < 1.0: vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR2
 	vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_2X, Viewport.MSAA_4X][v.quality]
+	if is_instance_valid(Steady.now): Steady.now.again()

@@ -33,7 +33,7 @@ var autotest := false
 
 func setup(c: Dictionary) -> void:
 	w = World.new(); add_child(w); w.setup(c)
-	w.look = Look.new(); w.add_child(w.look); w.look.setup(w.land.biome, w.land.season); w.look.set_dark(w.dark, w.am); w.piloted.connect(_piloted)
+	w.look = Look.new(); w.add_child(w.look); w.look.setup(w.land.biome, w.land.season); w.look.set_dark(w.dark, w.am); var st := Steady.new(); st.look = w.look; st.land = w.land; add_child(st); w.piloted.connect(_piloted)
 	cam = CameraRig.new(); cam.land = w.land; cam.at = w.players[w.me].home + Vector2(6, -4); w.add_child(cam); w.cam = cam
 	RenderingServer.global_shader_parameter_set("fog_on", 1.0); w._seen()
 	hud = HUD.new(); add_child(hud); hud.setup(self); w.ended.connect(_ended); process_mode = PROCESS_MODE_ALWAYS; w.process_mode = PROCESS_MODE_PAUSABLE if not c.get("net", false) else PROCESS_MODE_ALWAYS; hud.shown_money = w.players[w.me].money

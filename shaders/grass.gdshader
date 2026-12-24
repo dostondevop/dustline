@@ -17,6 +17,9 @@ uniform vec4 c2 : source_color;
 uniform float amount = 1.0;
 uniform float green = 0.0;
 uniform float stone = 0.0;
+uniform vec4 press[12];                                // what lies or blows on the grass: x, z, radius, 1 = weight, 2 = wind of a rotor
+uniform int press_n = 0;
+uniform vec4 shock[3];                                 // shock waves: x, z, age, strength
 uniform vec3 ground_a; uniform vec3 ground_b; uniform float snow = 0.0;      // average colours of the two ground photos of this map
 varying float up;
 varying vec3 col;
@@ -44,6 +47,16 @@ void vertex() {
 	float sway = VERTEX.y * VERTEX.y * 0.16 * s * (1.0 - stone); v.x += sin(TIME * 1.7 + p.x * 0.35 + p.y * 0.2) * sway; v.z += cos(TIME * 1.3 + p.y * 0.3) * sway;
 	wpos = vec3(p.x, y, p.y) + v;
 	VERTEX = (inverse(MODEL_MATRIX) * vec4(wpos, 1.0)).xyz; NORMAL = normalize(vec3(0.0, 1.0, 0.0) + vec3(c, 0.0, q) * 0.18);
+	if (stone < 0.5) {
+		vec2 lean = vec2(0.0); float flat_ = 1.0; float up2 = VERTEX.y * 2.0;
+		for (int i = 0; i < press_n; i++) {
+			vec4 b = press[i]; vec2 d = p - b.xy; float l = length(d) + 0.01; if (l > b.z) continue; float k = 1.0 - l / b.z;
+			if (b.w < 1.5) { flat_ = min(flat_, 1.0 - 0.72 * smoothstep(0.0, 0.35, k)); lean += d / l * smoothstep(0.0, 0.4, k) * 0.35; }
+			else { float wv = 0.65 + 0.35 * sin(l * 1.7 - TIME * 19.0 + n * 9.0); lean += d / l * sqrt(k) * wv * 0.55; flat_ = min(flat_, 1.0 - 0.45 * k); }
+		}
+		for (int i = 0; i < 3; i++) { vec4 b = shock[i]; if (b.w <= 0.0) continue; vec2 d = p - b.xy; float l = length(d) + 0.01; float ring = b.z * 46.0; lean += d / l * b.w * exp(-abs(l - ring) * 0.16) * exp(-b.z * 2.6) * 0.9; }
+		v.y *= flat_; v.xz += lean * up2 * s;
+	}
 	if (stone < 0.5) { float tall = smoothstep(0.50, 0.68, textureLod(noise_tex, p * 0.012 + 0.31, 0.0).r); v.y *= 0.72 + 0.75 * tall; wpos = vec3(p.x, y, p.y) + v; VERTEX = (inverse(MODEL_MATRIX) * vec4(wpos, 1.0)).xyz; UV = vec2((step(r.w, 0.25 + 0.6 * tall) * 0.25) + 0.003 + UV.x * 0.244, 0.503 + UV.y * 0.494); }
 	col = mix(c1.rgb, c2.rgb, clamp(r.w * 0.7 + (n - 0.5) * 1.4 + 0.15, 0.0, 1.0)) * mix(0.85, 0.8 + 0.4 * r.w, stone); nn = mix(vec3(0.0, 1.0, 0.0), vec3(c * NORMAL.x - q * NORMAL.z, NORMAL.y, q * NORMAL.x + c * NORMAL.z), stone);
 	up = 1.0;

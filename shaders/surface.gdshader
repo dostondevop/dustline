@@ -18,6 +18,15 @@ instance uniform float roll = 0.0;   // wheels / stride
 instance uniform vec4 pose = vec4(0.0); // soldiers: picture now, picture before, how much of before, kick. machines: xy = aerials or flaps, z = landing gear in, w = lamps on
 uniform sampler2D moves : filter_linear, repeat_disable;
 uniform float moves_n = 1.0;
+global uniform sampler2D height_tex : filter_nearest, repeat_disable;
+uniform float grid_half = 0.0;
+float land_y(vec2 p) {
+	vec2 g = (p + grid_half) / 1.6; ivec2 i = ivec2(floor(g)); vec2 f = fract(g);
+	float a = texelFetch(height_tex, i, 0).r; float b = texelFetch(height_tex, i + ivec2(1, 0), 0).r; float c = texelFetch(height_tex, i + ivec2(0, 1), 0).r; float d = texelFetch(height_tex, i + ivec2(1, 1), 0).r;
+	return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+// How far a wheel has to move to stay on the ground while the body rocks above it. In the air and on bridges: nothing.
+float spring(vec3 foot, mat4 mm) { if (grid_half < 1.0 || gfx < 0.5) return 0.0; vec3 q = (mm * vec4(foot, 1.0)).xyz; float d = land_y(q.xz) - q.y; return clamp(d, -0.20, 0.17) * (1.0 - smoothstep(0.35, 0.6, abs(d))); }
 
 mat4 bone(float b, float r) {          // where a body part is in this moment of a recorded movement
 	vec3 u = (vec3(0.5, 1.5, 2.5) + floor(b + 0.5) * 3.0) / 66.0; float v = (r + 0.5) / moves_n;
@@ -46,7 +55,7 @@ void vertex() {
 		mat_id = CUSTOM0.x; win = CUSTOM0.y;
 	} else if (k < 1.5) {
 		mat3 m = rx(-roll);
-		VERTEX = m * (VERTEX - CUSTOM0.xyz) + CUSTOM0.xyz; NORMAL = m * NORMAL;
+		VERTEX = m * (VERTEX - CUSTOM0.xyz) + CUSTOM0.xyz; NORMAL = m * NORMAL; VERTEX.y += spring(vec3(CUSTOM0.x, 0.0, CUSTOM0.z), MODEL_MATRIX) * (1.0 - smoothstep(0.62, 0.8, CUSTOM0.y));
 	} else if (k < 2.5) {                      // aerial: bends more towards the tip; pose.xy = how the vehicle throws it about
 		float h = max(0.0, VERTEX.y - CUSTOM0.y); vec3 wq = MODEL_MATRIX[3].xyz; float hh = h * h;
 		vec2 d = (pose.xy + vec2(sin(TIME * 2.1 + wq.x + CUSTOM0.x * 3.0), cos(TIME * 1.7 + wq.z)) * 0.018) * hh * 0.42; VERTEX.xz += d; VERTEX.y -= dot(d, d) * 0.5 / max(h, 0.2);
@@ -64,7 +73,7 @@ void vertex() {
 	} else if (k > 11.5) {                     // search radar turns all the time
 		float a = TIME * 2.2; mat3 m = mat3(vec3(cos(a), 0.0, -sin(a)), vec3(0.0, 1.0, 0.0), vec3(sin(a), 0.0, cos(a))); VERTEX = m * (VERTEX - CUSTOM0.xyz) + CUSTOM0.xyz; NORMAL = m * NORMAL;
 	} else if (k > 9.5) {                      // track links run along the belt
-		VERTEX.yz += CUSTOM0.xy * CUSTOM0.z * fract(roll * 0.42 / CUSTOM0.z);
+		VERTEX.yz += CUSTOM0.xy * CUSTOM0.z * fract(roll * 0.42 / CUSTOM0.z); VERTEX.y += spring(vec3(VERTEX.x, 0.0, VERTEX.z), MODEL_MATRIX) * (1.0 - smoothstep(0.15, 0.55, VERTEX.y));
 	} else if (k > 8.5) {                      // soldiers
 		mat4 m = limb(CUSTOM0, pose.x); if (pose.z > 0.01) m = m * (1.0 - pose.z) + limb(CUSTOM0, pose.y) * pose.z;
 		VERTEX = (m * vec4(VERTEX, 1.0)).xyz; NORMAL = normalize(mat3(m) * NORMAL);
