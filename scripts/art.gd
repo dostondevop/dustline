@@ -2,6 +2,8 @@ class_name Art
 ## Shared textures, materials and every model in the game. All of it is generated here; no outside files.
 static var noise: ImageTexture
 static var surface: ShaderMaterial
+static var foliage: ShaderMaterial
+static var plants: ImageTexture
 static var puff: ImageTexture
 static var glow: ImageTexture
 static var ring: ImageTexture
@@ -18,14 +20,18 @@ static func _array(path: String) -> Texture2DArray:
 	for d in o.d: l.append(Image.create_from_data(o.w, o.w, true, o.f, d))
 	var t := Texture2DArray.new(); t.create_from_images(l); return t
 
+static func picture(path: String) -> ImageTexture:
+	var o: Dictionary = FileAccess.open_compressed(path, FileAccess.READ, FileAccess.COMPRESSION_ZSTD).get_var(); return ImageTexture.create_from_image(Image.create_from_data(o.w, o.h, true, o.f, o.d))
+
 static func setup(is_winter: bool, bio := "desert", sea := "summer") -> void:
 	if noise == null:
 		_noise(); _puff()
 		surface = ShaderMaterial.new(); surface.shader = load("res://shaders/surface.gdshader")
-		surface.set_shader_parameter("noise_tex", noise)
+		surface.set_shader_parameter("noise_tex", noise); foliage = ShaderMaterial.new(); foliage.shader = load("res://shaders/foliage.gdshader"); foliage.set_shader_parameter("noise_tex", noise)
+		if not Cfg.headless: plants = picture("res://art/plants.tex"); foliage.set_shader_parameter("tex", plants)
 		if not Cfg.headless: ground_a = _array("res://art/ground_a.tex"); ground_n = _array("res://art/ground_n.tex"); surface.set_shader_parameter("tex_a", ground_a); surface.set_shader_parameter("tex_n", ground_n)
 	winter = is_winter; biome = bio; season = sea
-	surface.set_shader_parameter("snow", 1.0 if winter else 0.0)
+	surface.set_shader_parameter("snow", 1.0 if winter else 0.0); foliage.set_shader_parameter("snow", 1.0 if winter else 0.0)
 	surface.set_shader_parameter("dust", Color(0.72, 0.74, 0.78) if winter else (Color(0.62, 0.47, 0.30) if bio == "desert" else Color(0.34, 0.27, 0.19)))
 	surface.set_shader_parameter("dust_amount", 0.4 if winter else (0.55 if bio == "desert" else 0.45))
 	var k := bio + sea; if k != made: made = k; cache.clear()
@@ -88,7 +94,7 @@ static func get_model(n: String, lod := 0) -> Dictionary:
 
 ## Models are made once (tests/model_tool.gd) and stored; the game only reads them.
 static func look_key(n: String) -> String:
-	if n.begins_with("leaf") or n in ["bush", "reed"]: return biome + "_" + season
+	if n.begins_with("leaf") or n in ["bush", "reed", "pine"]: return biome + "_" + season
 	return "winter" if winter else biome
 static func _load(f: String) -> Dictionary:
 	var h := FileAccess.open_compressed(f, FileAccess.READ, FileAccess.COMPRESSION_ZSTD); var o: Dictionary = h.get_var(); var out := {}
@@ -96,7 +102,7 @@ static func _load(f: String) -> Dictionary:
 		if not o[k] is Array: out[k] = o[k]; continue
 		var m := ArrayMesh.new(); out[k] = m
 		if o[k].is_empty(): continue
-		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, o[k], [], {}, Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT); m.surface_set_material(0, surface)
+		var own: bool = o[k][Mesh.ARRAY_CUSTOM0] == null; m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, o[k], [], {}, 0 if own else Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT); m.surface_set_material(0, foliage if own else surface)
 	return out
 static func store(n: String, lod: int) -> int:
 	var d := Models.build(n, lod); var o := {}; var tris := 0

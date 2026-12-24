@@ -331,12 +331,12 @@ func drop_tree(t: Dictionary) -> void:
 
 ## Grass that follows the camera. All of it is one draw call and is placed by the graphics card.
 func _grass() -> void:
-	var q: int = Cfg.v.quality; var r: float = [0.0, 46.0, 64.0, 90.0][q]; var n: int = [0, 5200, 15000, 42000][q]; var k := Seasons.look(biome, season)
-	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = Models.grass_clump(5 if q < 3 else 7); mm.instance_count = n; var rng := RandomNumberGenerator.new(); rng.seed = 3
+	var q: int = Cfg.v.quality; var r: float = [0.0, 46.0, 64.0, 90.0][q]; var n: int = [0, 15000, 40000, 100000][q]; var k := Seasons.look(biome, season)
+	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = Models.grass_clump(2 if q < 2 else 3); mm.instance_count = n; var rng := RandomNumberGenerator.new(); rng.seed = 3
 	var buf := PackedFloat32Array(); buf.resize(n * 16)
 	for i in n:
 		var o := i * 16; buf[o] = 1; buf[o + 5] = 1; buf[o + 10] = 1; buf[o + 3] = rng.randf_range(-r, r); buf[o + 11] = rng.randf_range(-r, r); for c in 4: buf[o + 12 + c] = rng.randf()
-	mm.buffer = buf; var m := ShaderMaterial.new(); m.shader = load("res://shaders/grass.gdshader"); m.set_shader_parameter("size", r); m.set_shader_parameter("grid_half", gh); m.set_shader_parameter("splat", stex); m.set_shader_parameter("splat2", stex2); m.set_shader_parameter("noise_tex", Art.noise)
+	mm.buffer = buf; var m := ShaderMaterial.new(); m.shader = load("res://shaders/grass.gdshader"); m.set_shader_parameter("size", r); m.set_shader_parameter("tex", Art.plants); m.set_shader_parameter("grid_half", gh); m.set_shader_parameter("splat", stex); m.set_shader_parameter("splat2", stex2); m.set_shader_parameter("noise_tex", Art.noise)
 	m.set_shader_parameter("c1", k.grass); m.set_shader_parameter("c2", k.grass2); m.set_shader_parameter("amount", k.amount); m.set_shader_parameter("green", 1.0 if biome == "green" else 0.0)
 	var st := m.duplicate() as ShaderMaterial; st.set_shader_parameter("stone", 1.0); st.set_shader_parameter("amount", 0.55 if biome == "desert" else 0.22); st.set_shader_parameter("splat", stex); var sc := Color(0.40, 0.36, 0.30) if biome == "desert" and not winter else Color(0.32, 0.32, 0.31); st.set_shader_parameter("c1", sc); st.set_shader_parameter("c2", sc.lightened(0.18))
 	var sm := MultiMesh.new(); sm.transform_format = MultiMesh.TRANSFORM_3D; sm.use_custom_data = true; sm.mesh = Models.pebble(); sm.instance_count = n / 4; sm.buffer = buf.slice(0, (n / 4) * 16); stones = MultiMeshInstance3D.new(); stones.multimesh = sm; stones.material_override = st; stones.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; stones.custom_aabb = AABB(Vector3(-400, -20, -400), Vector3(800, 60, 800)); stones.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; add_child(stones)

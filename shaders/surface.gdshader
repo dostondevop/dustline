@@ -118,6 +118,15 @@ void fragment() {
 		glow = mix(vec3(1.0, 0.62, 0.28), vec3(0.75, 0.85, 1.0), step(0.93, id)) * step(win > 0.001 ? 0.45 : 0.25, id) * smoothstep(0.35, 0.7, light_rect.w) * (0.45 + 0.6 * f.r) * 1.5;
 	} else if (mat_id > 2.5 && mat_id < 3.5) {    // headlamps
 		glow = vec3(1.0, 0.92, 0.75) * 4.0 * pose.w;
+	} else if (mat_id > 6.5 && mat_id < 7.5) {    // painted boards, paint worn off to grey wood in places
+		float r = op.y / 0.165; float fw = fwidth(r); float gap = smoothstep(0.42 - fw, 0.5, abs(fract(r) - 0.5)) * (1.0 - smoothstep(0.35, 1.0, fw)); float id = fract(sin(floor(r) * 12.98) * 437.5); c *= 0.90 + 0.18 * id;
+		vec2 gr = vec2((op.x + op.z) * 0.12, op.y * 1.9); float peel = smoothstep(0.56, 0.66, texture(noise_tex, gr).r * 0.6 + n.a * 0.4 + 0.10 * smoothstep(1.6, 0.2, op.y)); c = mix(c, vec3(0.185, 0.165, 0.145) * (0.7 + 0.7 * f.r), peel * 0.80 * (1.0 - b.y)); c *= 1.0 - 0.55 * gap; c *= 1.0 - 0.30 * smoothstep(0.55, 0.85, texture(noise_tex, vec2((op.x + op.z) * 0.5, op.y * 0.05)).r); ro = 0.85;
+		if (gfx > 0.5) bump = vec3(0.0, (fract(r) - 0.5) * 0.35, 0.0);
+	} else if (mat_id > 7.5) {                   // concrete panels of a block of flats: seams filled with tar, stains, no two panels alike
+		vec2 pq = b.x > b.z ? vec2((op.z + 5.5) / 5.5, op.y / 3.375) : vec2((op.x + 13.0) / 2.8889, op.y / 3.375); vec2 pf = abs(fract(pq) - 0.5) * (b.x > b.z ? vec2(5.5, 3.375) : vec2(2.8889, 3.375)); vec2 ed = (b.x > b.z ? vec2(2.75, 1.6875) : vec2(1.4445, 1.6875)) - pf;
+		vec4 t = texture(tex_a, vec3(q * 0.30, 16.0)); float lum = dot(t.rgb, vec3(0.33)); c *= mix(vec3(lum), t.rgb, 0.2) * 2.35; ro = t.a; float id = fract(sin(dot(floor(pq), vec2(12.98, 78.2)) + seed * 9.0) * 437.5); c *= mix(1.0, 0.84 + 0.30 * id, 1.0 - b.y);
+		float e = min(ed.x, ed.y); float fw = fwidth(e) + 0.004; float seam = smoothstep(0.045 + fw, 0.03, e) * (1.0 - b.y); c = mix(c, vec3(0.075, 0.072, 0.070), seam * 0.72); c *= 1.0 - 0.22 * smoothstep(0.32, 0.0, e) * (0.4 + 0.9 * n.r) * (1.0 - b.y);
+		c *= 1.0 - 0.45 * smoothstep(0.52, 0.86, texture(noise_tex, vec2((op.x + op.z) * 0.45, op.y * 0.028)).r) * (1.0 - b.y); float crack = smoothstep(0.03, 0.008, n.b) * (1.0 - b.y); c *= 1.0 - 0.45 * crack * smoothstep(0.62, 0.74, n.r);
 	} else if (mat_id > 5.5) {                   // street lamps
 		glow = c * 5.0 * smoothstep(0.3, 0.6, light_rect.w);
 	} else if (me > 0.05) {                       // metal: scratches and chips

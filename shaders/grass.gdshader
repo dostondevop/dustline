@@ -9,6 +9,7 @@ global uniform vec4 cam_at;                            // x, z on the ground, di
 uniform sampler2D splat : filter_linear, repeat_disable;
 uniform sampler2D splat2 : filter_linear, repeat_disable;
 uniform sampler2D noise_tex : repeat_enable, filter_linear;
+uniform sampler2D tex : source_color, filter_linear_mipmap, repeat_disable;
 uniform float size = 60.0;
 uniform float grid_half = 200.0;
 uniform vec4 c1 : source_color;
@@ -31,6 +32,7 @@ void vertex() {
 	vec4 m = textureLod(splat, uv, 0.0); vec4 m2 = textureLod(splat2, uv, 0.0); float n = textureLod(noise_tex, p * 0.047, 0.0).r;
 	float y = hh(p); float dens = clamp(m.b * 1.3 + (n - 0.5) * 0.8, 0.0, 1.0) * amount * (1.0 - m.r * 1.3) * (1.0 - m.g * 1.6) * (1.0 - m2.r * 1.6) * (1.0 - m2.g);
 	dens = max(dens, m.a * (1.0 - m.r) * 0.9);
+	dens *= 1.0 - smoothstep(0.3, 0.6, m2.a) * smoothstep(3.2, 3.4, m2.b * 8.0) * smoothstep(5.3, 5.0, m2.b * 8.0); dens = max(dens, 0.0);
 	if (stone > 0.5) dens = amount * (0.25 + 1.3 * smoothstep(0.42, 0.7, n)) * (1.0 - 0.55 * m.r) * (1.0 - m2.r * 0.8);
 	float edge = 1.0 - smoothstep(size * 0.72, size * 0.98, length(p - at));
 	float s = step(r.x, dens) * edge * mix(0.65 + 0.7 * r.y, 0.25 + 1.5 * r.y * r.y * r.y, stone) * mix(0.8, 1.05, green) * smoothstep(210.0, 120.0, cam_at.z);
@@ -40,11 +42,14 @@ void vertex() {
 	float sway = VERTEX.y * VERTEX.y * 0.16 * s * (1.0 - stone); v.x += sin(TIME * 1.7 + p.x * 0.35 + p.y * 0.2) * sway; v.z += cos(TIME * 1.3 + p.y * 0.3) * sway;
 	wpos = vec3(p.x, y, p.y) + v;
 	VERTEX = (inverse(MODEL_MATRIX) * vec4(wpos, 1.0)).xyz; NORMAL = normalize(vec3(0.0, 1.0, 0.0) + vec3(c, 0.0, q) * 0.18);
-	col = mix(c1.rgb, c2.rgb, clamp(r.w * 0.7 + (n - 0.5) * 1.4 + 0.15, 0.0, 1.0)) * mix(0.45 + 0.75 * UV.y, 0.8 + 0.4 * r.w, stone); nn = mix(vec3(0.0, 1.0, 0.0), vec3(c * NORMAL.x - q * NORMAL.z, NORMAL.y, q * NORMAL.x + c * NORMAL.z), stone);
+	if (stone < 0.5) { float tall = smoothstep(0.50, 0.68, textureLod(noise_tex, p * 0.012 + 0.31, 0.0).r); v.y *= 0.72 + 0.75 * tall; wpos = vec3(p.x, y, p.y) + v; VERTEX = (inverse(MODEL_MATRIX) * vec4(wpos, 1.0)).xyz; UV = vec2((step(r.w, 0.25 + 0.6 * tall) * 0.25) + 0.003 + UV.x * 0.244, 0.503 + UV.y * 0.494); }
+	col = mix(c1.rgb, c2.rgb, clamp(r.w * 0.7 + (n - 0.5) * 1.4 + 0.15, 0.0, 1.0)) * mix(0.85, 0.8 + 0.4 * r.w, stone); nn = mix(vec3(0.0, 1.0, 0.0), vec3(c * NORMAL.x - q * NORMAL.z, NORMAL.y, q * NORMAL.x + c * NORMAL.z), stone);
 	if (s <= 0.0) VERTEX = vec3(0.0, -400.0, 0.0);
 }
 void fragment() {
-	vec3 c = col * mix(0.62, 1.0, mix(1.0, texture(fog_tex, wpos.xz / (2.0 * map_half) + 0.5).r, fog_on));
+	vec3 c = col;
+	if (stone < 0.5) { vec4 t = texture(tex, UV); vec2 px = fwidth(UV) * vec2(2048.0, 1024.0); ALPHA = t.a * (1.0 + 0.3 * max(0.0, log2(max(px.x, px.y)))); ALPHA_SCISSOR_THRESHOLD = 0.40; c *= 0.62 + 1.25 * t.r; BACKLIGHT = c * 0.4; }
+	c *= mix(0.62, 1.0, mix(1.0, texture(fog_tex, wpos.xz / (2.0 * map_half) + 0.5).r, fog_on));
 	ALBEDO = c; ROUGHNESS = 0.95; NORMAL = normalize((VIEW_MATRIX * vec4(nn, 0.0)).xyz);
 	if (light_rect.w > 0.01) EMISSION = c * lamp_light(wpos, 0.0, vec3(0.0, 1.0, 0.0));
 }

@@ -7,7 +7,7 @@ global uniform float map_half;
 global uniform float fog_on;
 global uniform float gfx;                              // 0 low .. 3 ultra
 uniform sampler2D splat : filter_linear, repeat_disable;          // r track/dirt, g scorch, b vegetation, a field rows
-uniform sampler2D splat2 : filter_linear_mipmap, repeat_disable;  // r asphalt, g beach
+uniform sampler2D splat2 : filter_linear_mipmap, repeat_disable;  // r asphalt, g beach, b distance to the middle of the road / 8 m, a paved town
 uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
 uniform sampler2DArray tex_a : source_color, repeat_enable, filter_linear_mipmap_anisotropic;   // photo colour + roughness
 uniform sampler2DArray tex_n : hint_normal, repeat_enable, filter_linear_mipmap;
@@ -49,9 +49,23 @@ void fragment() {
 	if (w > 0.02) { vec4 v = textureGrad(tex_a, vec3(p * s, lay.z), dx * s, dy * s); v.rgb *= col_v.rgb; c = mix(c, v, w); if (w > 0.5) layer = lay.z; }
 	w = smoothstep(0.12, 0.62, m.r + (mid.g - 0.5) * 0.25);
 	if (w > 0.02) { vec4 v = textureGrad(tex_a, vec3(p * s, lay.w), dx * s, dy * s); v.rgb *= mix(vec3(0.98, 0.92, 0.84), vec3(0.80, 0.82, 0.86), max(green, snow)); c = mix(c, v, w * 0.88); if (w > 0.5) layer = lay.w; }
+	float rd = m2.b * 8.0 + (mid.g - 0.5) * 0.30; float dirt = (1.0 - smoothstep(3.0, 4.2, rd)) * (1.0 - m2.r) * inside;
+	if (dirt > 0.02) {                                    // earth track: two ruts, a strip of weeds between them, a crumbly edge
+		float rut = smoothstep(0.42, 0.10, abs(rd - 0.95 + (mid.r - 0.5) * 0.35)) + 0.5 * smoothstep(0.30, 0.05, abs(rd - 1.9 + (big.a - 0.5) * 0.8)); c.rgb *= 1.0 - 0.30 * dirt * rut * (1.0 - 0.4 * snow); c.rgb *= 1.0 + 0.10 * dirt * smoothstep(0.5, 0.0, abs(rd - 2.7));
+		c.rgb = mix(c.rgb, a.rgb * 0.85, 0.55 * dirt * smoothstep(0.45, 0.15, rd) * smoothstep(0.35, 0.6, mid.r)); c.a = mix(c.a, 0.62, dirt * rut * 0.5);
+	}
 	if (m2.g > 0.02) { vec4 v = textureGrad(tex_a, vec3(p * s, snow > 0.5 ? 7.0 : 18.0), dx * s, dy * s); c = mix(c, v, smoothstep(0.1, 0.8, m2.g + (mid.g - 0.5) * 0.4)); }
 	w = smoothstep(0.35, 0.65, m2.r + (mid.a - 0.5) * 0.22);
-	if (w > 0.02) { vec4 v = textureGrad(tex_a, vec3(p * 0.12, 12.0), dx * 0.12, dy * 0.12); v.rgb *= 0.72; v = mix(v, c, smoothstep(0.62, 0.72, mid.r) * 0.75 + snow * 0.35 * mid.g); c = mix(c, v, w); if (w > 0.5) layer = 12.0; }
+	if (w > 0.02) { vec4 v = textureGrad(tex_a, vec3(p * 0.12, 12.0), dx * 0.12, dy * 0.12); v.rgb *= 0.66; float rl = m2.b * 8.0; v.rgb *= 1.0 - 0.16 * smoothstep(0.55, 0.10, abs(rl - 1.25)) + 0.10 * (big.g - 0.5);       // darker where wheels run
+		vec4 pat = textureGrad(tex_a, vec3(p.yx * 0.19, 12.0), dx.yx * 0.19, dy.yx * 0.19); v.rgb = mix(v.rgb, pat.rgb * 0.42, 0.8 * smoothstep(0.66, 0.68, big.a * 0.35 + mid.b * 0.65));      // patched places
+		v = mix(v, c, smoothstep(0.66, 0.78, mid.r) * 0.45 + snow * 0.35 * mid.g + 0.35 * smoothstep(2.2, 3.2, rl) * mid.g);
+		float worn = smoothstep(0.38, 0.58, mid.g * 0.6 + mid.b * 0.5); float line = smoothstep(0.13, 0.07, rl) + smoothstep(0.09, 0.04, abs(rl - 2.75)) * (1.0 - step(0.5, m2.a)); v.rgb = mix(v.rgb, vec3(0.50, 0.49, 0.45) * (0.7 + 0.5 * mid.a), line * worn * 0.62 * near * (1.0 - 0.6 * snow));
+		c = mix(c, v, w); if (w > 0.5) layer = 12.0; }
+	if (m2.a > 0.3) {                                     // towns: kerb and pavement of concrete slabs
+		float rl = m2.b * 8.0; float walk = smoothstep(3.42, 3.50, rl) * smoothstep(5.15, 5.0, rl + (mid.r - 0.5) * 0.7) * smoothstep(0.3, 0.7, m2.a);
+		if (walk > 0.01) { vec4 v = textureGrad(tex_a, vec3(p * 0.24, 16.0), dx * 0.24, dy * 0.24); vec2 sl = abs(fract(p / 1.25) - 0.5); float fw = max(length(dx), length(dy)); float jo = smoothstep(0.468 - fw, 0.492, max(sl.x, sl.y)) * near; float kerb = smoothstep(3.72, 3.66, rl); v.rgb *= mix(0.86, 1.30, kerb) * (1.0 - 0.45 * jo * (1.0 - kerb)) * (0.86 + 0.28 * mid.g); v.rgb = mix(v.rgb, c.rgb, 0.55 * smoothstep(0.55, 0.72, mid.r * 0.7 + mid.g * 0.3) + 0.5 * snow * mid.g); c = mix(c, v, walk); if (walk > 0.5) layer = 16.0; }
+		c.rgb *= 1.0 - 0.35 * smoothstep(3.25, 3.42, rl) * smoothstep(3.52, 3.42, rl);
+	}
 	float steep = 1.0 - gn.y;
 	w = smoothstep(0.11, 0.30, steep + (mid.g - 0.5) * 0.10);
 	if (w > 0.02) {                                       // cliffs: project the rock photo from the side

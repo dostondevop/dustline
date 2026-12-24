@@ -14,17 +14,12 @@ static func cam_kit(l: int) -> MeshKit: var m := MeshKit.new(l); m.camo = true; 
 
 static func build(n: String, lod: int) -> Dictionary:
 	if n in Machines.PARTS: return Machines.build(n, lod)
+	if Plants.has(n): return {"hull": Plants.build(n, lod)}
 	match n:
 		"rifle", "rpg", "droneop": return {"hull": Men.build(n, lod)}
-		"tank": return tank(lod)
 		"gun": return pickup(lod)
-		"truck": return truck(lod)
-		"digger": return digger(lod)
-		"arty": return arty(lod)
 		"drone": return {"hull": drone(lod)}
 		"palm": return {"hull": palm(lod)}
-		"pine": return {"hull": pine(lod)}
-		"bush": return {"hull": bush(lod)}
 		"rock": return {"hull": rock(lod)}
 		"pole": return {"hull": pole(lod)}
 		"car": return {"hull": car(lod)}
@@ -57,113 +52,6 @@ static func wheel(m: MeshKit, p: Vector3, r: float, w: float) -> void:
 			var b := Vector3(sx * (w * 0.5 + 0.045), cos(TAU * i / 6) * r * 0.36, sin(TAU * i / 6) * r * 0.36)
 			m.cyl(p + b, p + b + Vector3(sx * 0.03, 0, 0), 0.025, 0.025, 6)
 	m.still()
-
-static func tracks(m: MeshKit, x: float, w: float, z0: float, z1: float, r: float, wheels: int) -> void:
-	for s in [-1.0, 1.0]:
-		var prof := PackedVector2Array()
-		for i in 7: prof.append(Vector2(z0 - r * 0.9 * sin(PI * i / 6.0), r + 0.28 - r * 0.86 * cos(PI * i / 6.0) + (0.10 if i > 2 else 0.0)))
-		prof[0] = Vector2(z0 + r * 0.6, 0.02)
-		for i in 7: prof.append(Vector2(z1 + r * 0.9 * sin(PI * i / 6.0), r + 0.28 + r * 0.86 * cos(PI * i / 6.0) + (0.10 if i < 4 else 0.0)))
-		prof[13] = Vector2(z1 - r * 0.6, 0.02)
-		m.paint(Color(0.10, 0.09, 0.08), 0.7, 0.4)
-		m.prism(prof, s * (x - w * 0.5), s * (x + w * 0.5))
-		if m.lod == 0:                                 # track links
-			for i in prof.size():
-				var a := prof[i]; var b := prof[(i + 1) % prof.size()]
-				var cnt := int(a.distance_to(b) / 0.17)
-				var nn := Vector2(b.y - a.y, -(b.x - a.x)).normalized()
-				if nn.dot((a + b) * 0.5 - Vector2((z0 + z1) * 0.5, r + 0.3)) < 0: nn = -nn
-				for j in cnt:
-					var q := a.lerp(b, (j + 0.5) / cnt) + nn * 0.015
-					var ang := atan2(b.y - a.y, b.x - a.x)
-					m.xf = Transform3D(Basis(Vector3.RIGHT, -ang), Vector3(s * x, q.y, q.x))
-					m.box(Vector3.ZERO, Vector3(w * 1.02, 0.07, 0.10))
-			m.xf = Transform3D.IDENTITY
-		for i in wheels:
-			var z := lerpf(z0 + r * 0.55, z1 - r * 0.55, float(i) / (wheels - 1))
-			var p := Vector3(s * (x + w * 0.42), r * 0.92, z)
-			m.turn(1, p)
-			m.paint(RUBBER, 0.95).cyl(p, p + Vector3(s * w * 0.14, 0, 0), r * 0.84, r * 0.84, 16)
-			m.paint(body(), 0.6, 0.3).cyl(p, p + Vector3(s * w * 0.18, 0, 0), r * 0.62, r * 0.5, 12)
-			if m.lod == 0:
-				m.paint(STEEL, 0.4, 0.6).cyl(p, p + Vector3(s * w * 0.26, 0, 0), r * 0.2, r * 0.16, 8)
-				for q in 5:
-					var a := TAU * q / 5
-					m.cyl(p + Vector3(s * w * 0.17, cos(a) * r * 0.4, sin(a) * r * 0.4), p + Vector3(s * w * 0.2, cos(a) * r * 0.4, sin(a) * r * 0.4), 0.035, 0.035, 6)
-			m.still()
-
-static func tank(l: int) -> Dictionary:
-	var c := body(); var m := cam_kit(l)
-	tracks(m, 1.42, 0.58, -2.75, 2.75, 0.42, 6)
-	m.paint(c, 0.75, 0.15)
-	m.box(Vector3(0, 0.78, 0), Vector3(2.3, 0.62, 5.9), 0.04)
-	m.box(Vector3(0, 1.27, 0.25), Vector3(3.45, 0.36, 5.7), 0.05, Vector2(0.94, 0.93), Vector2(0, 0.12))
-	m.box(Vector3(0, 1.10, -3.0), Vector3(2.9, 0.50, 0.95), 0.04, Vector2(1, 0.25), Vector2(0, 0.32))
-	for s in [-1.0, 1.0]:                              # side skirts
-		for i in 6:
-			m.paint(c.darkened(0.06 * (i % 2)), 0.8, 0.12)
-			m.box(Vector3(s * 1.75, 1.0, -2.35 + i * 0.93), Vector3(0.07, 0.62, 0.89), 0.02)
-		if l == 0:
-			m.paint(STEEL, 0.5, 0.6)
-			for i in 12: m.cyl(Vector3(s * 1.78, 1.22, -2.65 + i * 0.46), Vector3(s * 1.81, 1.22, -2.65 + i * 0.46), 0.03, 0.03, 6)
-			m.still(3); m.paint(Color(0.5, 0.5, 0.45), 0.2, 0.3).cyl(Vector3(s * 1.15, 1.42, -2.75), Vector3(s * 1.15, 1.42, -2.92), 0.11, 0.13, 12); m.still()
-			m.paint(STEEL, 0.6, 0.5)
-			m.box(Vector3(s * 1.15, 1.45, -2.94), Vector3(0.34, 0.02, 0.02)); m.box(Vector3(s * 1.15, 1.35, -2.94), Vector3(0.34, 0.02, 0.02))
-			m.paint(WOOD, 0.9).cyl(Vector3(-0.9, 1.05, 3.2), Vector3(0.9, 1.05, 3.2), 0.14, 0.14, 10)
-			m.paint(STEEL, 0.6, 0.6).cyl(Vector3(s * 1.0, 1.48, -1.9), Vector3(s * 1.25, 1.48, 1.2), 0.025, 0.025, 6)
-			m.paint(c.darkened(0.15), 0.8, 0.1).cyl(Vector3(s * 0.85, 1.32, 3.05), Vector3(s * 0.85, 1.32, 3.75) + Vector3(0, 0, -0.1), 0.27, 0.27, 14)
-	m.paint(c.lightened(0.04), 0.8, 0.1)               # armour bricks on the nose
-	for r in (3 if l == 0 else 0):
-		for i in 7:
-			m.xf = Transform3D(Basis(Vector3.RIGHT, -0.62), Vector3(-1.2 + i * 0.4, 1.08 + r * 0.15, -3.18 + r * 0.24))
-			m.box(Vector3.ZERO, Vector3(0.36, 0.08, 0.25), 0.02)
-	m.xf = Transform3D.IDENTITY
-	m.paint(c.darkened(0.12), 0.7, 0.3)                # engine deck
-	for i in (9 if l == 0 else 0): m.box(Vector3(0, 1.49, 1.6 + i * 0.14), Vector3(2.2, 0.03, 0.07), 0.01)
-	m.paint(STEEL, 0.8, 0.5).box(Vector3(-1.55, 1.42, 1.7), Vector3(0.35, 0.2, 0.7), 0.04)
-	if l == 0:
-		m.paint(c, 0.7, 0.2).cyl(Vector3(0, 1.44, -1.95), Vector3(0, 1.50, -1.95), 0.32, 0.30, 16)
-		m.paint(GLASS, 0.1, 0.2).box(Vector3(0, 1.50, -2.3), Vector3(0.34, 0.09, 0.08), 0.01)
-	m.team().box(Vector3(0, 1.485, 2.92), Vector3(0.9, 0.025, 0.25))
-	# turret, pivot at (0, 1.46, -0.25)
-	var t := cam_kit(l); t.paint(c, 0.72, 0.18)
-	t.cyl(Vector3(0, -0.04, 0), Vector3(0, 0.1, 0), 1.12, 1.12, 24)
-	t.box(Vector3(0, 0.40, 0.1), Vector3(2.6, 0.64, 2.7), 0.07, Vector2(0.72, 0.74), Vector2(0, 0.12))
-	t.box(Vector3(0, 0.38, 1.55), Vector3(2.1, 0.44, 0.85), 0.04, Vector2(0.94, 0.9))
-	for s in [-1.0, 1.0]:                              # wedge cheeks
-		t.xf = Transform3D(Basis(Vector3.UP, s * 0.55), Vector3(s * 0.72, 0.38, -1.15))
-		t.box(Vector3.ZERO, Vector3(1.15, 0.52, 0.55), 0.05, Vector2(0.95, 0.5), Vector2(0, 0.08))
-		t.paint(c.lightened(0.05), 0.8, 0.1)
-		for i in (3 if l == 0 else 0): t.box(Vector3(-0.36 + i * 0.36, 0.05, -0.27), Vector3(0.32, 0.36, 0.09), 0.02)
-		t.paint(c, 0.72, 0.18); t.xf = Transform3D.IDENTITY
-		if l == 0:
-			for i in 4:                                # smoke launchers
-				t.paint(STEEL, 0.6, 0.4).cyl(Vector3(s * 1.18, 0.42 + 0.02 * i, 0.15 + i * 0.16), Vector3(s * 1.42, 0.56 + 0.02 * i, 0.05 + i * 0.16), 0.055, 0.055, 8)
-			t.paint(OLIVE.lerp(SAND, 0.4), 0.95).box(Vector3(s * 0.62, 0.70, 1.55), Vector3(0.7, 0.24, 0.6), 0.07)
-			t.paint(STEEL, 0.6, 0.4).cyl(Vector3(s * 0.85, 0.6, 1.3), Vector3(s * 0.88, 2.5, 1.55), 0.018, 0.008, 6)
-	t.paint(c.darkened(0.05), 0.7, 0.2)
-	t.cyl(Vector3(0.48, 0.70, 0.25), Vector3(0.48, 0.92, 0.25), 0.36, 0.33, 18)
-	if l == 0:
-		t.cyl(Vector3(-0.5, 0.70, 0.2), Vector3(-0.5, 0.78, 0.2), 0.32, 0.30, 16)
-		t.paint(GLASS, 0.08, 0.2)
-		for i in 7:
-			var a := TAU * i / 7
-			t.box(Vector3(0.48 + cos(a) * 0.34, 0.87, 0.25 + sin(a) * 0.34), Vector3(0.12, 0.08, 0.12), 0.015)
-		t.paint(STEEL, 0.5, 0.6)                       # roof machine gun and sight
-		t.box(Vector3(0.48, 1.12, 0.0), Vector3(0.12, 0.14, 0.6), 0.02); t.cyl(Vector3(0.48, 1.14, -0.3), Vector3(0.48, 1.14, -1.05), 0.022, 0.02, 8)
-		t.paint(OLIVE, 0.8, 0.1).box(Vector3(0.64, 1.10, 0.05), Vector3(0.16, 0.2, 0.26), 0.02)
-		t.paint(c, 0.7, 0.2).box(Vector3(-0.55, 0.86, -0.42), Vector3(0.34, 0.30, 0.36), 0.04)
-		t.paint(Color(0.16, 0.05, 0.04), 0.05, 0.3).box(Vector3(-0.55, 0.88, -0.61), Vector3(0.22, 0.16, 0.02))
-	t.team().box(Vector3(0, 0.735, 0.95), Vector3(0.7, 0.03, 0.3))
-	for s in [-1.0, 1.0]: t.box(Vector3(s * 1.08, 0.40, 1.52), Vector3(0.03, 0.26, 0.5))
-	var g := cam_kit(l); g.paint(c, 0.65, 0.25)
-	g.box(Vector3(0, 0, 0.05), Vector3(0.62, 0.46, 0.6), 0.06, Vector2(0.9, 0.9))
-	g.cyl(Vector3(0, 0, -0.2), Vector3(0, 0, -1.9), 0.125, 0.115, 16); g.cyl(Vector3(0, 0, -1.9), Vector3(0, 0, -2.6), 0.165, 0.165, 16)
-	g.cyl(Vector3(0, 0, -2.6), Vector3(0, 0, -4.45), 0.10, 0.09, 16); g.cyl(Vector3(0, 0, -4.45), Vector3(0, 0, -4.6), 0.115, 0.115, 14)
-	if l == 0:
-		for i in 4: g.paint(STEEL, 0.6, 0.5).cyl(Vector3(0, 0, -0.55 - i * 0.4), Vector3(0, 0, -0.59 - i * 0.4), 0.135, 0.135, 14)
-		g.paint(Color(0.02, 0.02, 0.02)).cyl(Vector3(0, 0, -4.6), Vector3(0, 0, -4.605), 0.06, 0.06, 12)
-	return {"hull": m.done(), "turret": t.done(), "barrel": g.done(), "tp": Vector3(0, 1.46, -0.25), "bp": Vector3(0, 0.38, -1.15), "muzzle": 4.7}
 
 static func pickup(l: int) -> Dictionary:
 	var c := body().lerp(Color(0.55, 0.5, 0.4), 0.4); var m := cam_kit(l)
@@ -204,94 +92,6 @@ static func pickup(l: int) -> Dictionary:
 	g.box(Vector3(0, 0, 0.1), Vector3(0.16, 0.2, 0.8), 0.03); g.cyl(Vector3(0, 0.02, -0.3), Vector3(0, 0.02, -1.45), 0.045, 0.035, 10); g.cyl(Vector3(0, 0.02, -1.45), Vector3(0, 0.02, -1.6), 0.055, 0.055, 10)
 	g.paint(OLIVE, 0.8, 0.1).box(Vector3(0.22, -0.02, 0.0), Vector3(0.24, 0.24, 0.32), 0.03)
 	return {"hull": m.done(), "turret": t.done(), "barrel": g.done(), "tp": Vector3(0, 1.72, 1.45), "bp": Vector3(0, 0.1, -0.1), "muzzle": 1.6}
-
-static func truck(l: int) -> Dictionary:
-	var c := body(); var m := cam_kit(l)
-	for s in [-1.0, 1.0]:
-		for z in [-2.35, 1.15, 2.4]: wheel(m, Vector3(s * 1.05, 0.55, z), 0.55, 0.36)
-	m.paint(STEEL, 0.8, 0.4).box(Vector3(0, 0.85, 0.2), Vector3(1.0, 0.28, 6.6), 0.03)
-	m.paint(c, 0.55, 0.2)
-	m.box(Vector3(0, 1.45, -2.55), Vector3(2.3, 0.95, 1.7), 0.08)
-	m.box(Vector3(0, 2.25, -2.45), Vector3(2.2, 0.75, 1.5), 0.08, Vector2(0.93, 0.84), Vector2(0, 0.06))
-	m.paint(GLASS, 0.06, 0.3)
-	m.xf = Transform3D(Basis(Vector3.RIGHT, 0.2), Vector3(0, 2.28, -3.17)); m.box(Vector3.ZERO, Vector3(1.85, 0.52, 0.05), 0.01); m.xf = Transform3D.IDENTITY
-	for s in [-1.0, 1.0]: m.box(Vector3(s * 1.08, 2.28, -2.5), Vector3(0.05, 0.46, 0.85), 0.01)
-	m.paint(WOOD.lerp(c, 0.5), 0.9).box(Vector3(0, 1.12, 1.05), Vector3(2.4, 0.12, 4.5), 0.02)
-	m.paint(c, 0.8, 0.1)
-	for s in [-1.0, 1.0]: m.box(Vector3(s * 1.18, 1.42, 1.05), Vector3(0.07, 0.5, 4.5), 0.02)
-	m.box(Vector3(0, 1.42, 3.28), Vector3(2.4, 0.5, 0.07), 0.02); m.box(Vector3(0, 1.75, -1.2), Vector3(2.4, 1.2, 0.07), 0.02)
-	m.paint(OLIVE.lerp(SAND, 0.35), 0.98)              # canvas over hoops
-	var arc := PackedVector2Array()
-	for i in 9: arc.append(Vector2(-1.2 * cos(PI * i / 8), 1.7 + 1.25 * pow(sin(PI * i / 8), 0.55)))
-	for i in 8:
-		var a := arc[i]; var b := arc[i + 1]; var n := Vector3(-(b.y - a.y), b.x - a.x, 0).normalized()
-		for k in 4:
-			var z0 := -1.15 + k * 0.72; var z1 := z0 + 0.72
-			var dz := 0.05
-			m.quad(Vector3(a.x, a.y, z0), Vector3(b.x, b.y, z0), Vector3(b.x * 0.97, b.y - dz, (z0 + z1) * 0.5), Vector3(a.x * 0.97, a.y - dz, (z0 + z1) * 0.5), n)
-			m.quad(Vector3(a.x * 0.97, a.y - dz, (z0 + z1) * 0.5), Vector3(b.x * 0.97, b.y - dz, (z0 + z1) * 0.5), Vector3(b.x, b.y, z1), Vector3(a.x, a.y, z1), n)
-	crate(m, Vector3(-0.5, 1.5, 2.5), 0.75); crate(m, Vector3(0.5, 1.45, 2.6), 0.62)
-	if l == 0:
-		for s in [-1.0, 1.0]:
-			m.still(3); m.paint(Color(0.85, 0.85, 0.75), 0.1, 0.3).cyl(Vector3(s * 0.88, 1.2, -3.4), Vector3(s * 0.88, 1.2, -3.45), 0.13, 0.13, 12); m.still()
-			m.paint(STEEL, 0.5, 0.4).box(Vector3(s * 1.3, 2.2, -3.1), Vector3(0.12, 0.4, 0.2), 0.03)
-			m.paint(STEEL, 0.6, 0.4).cyl(Vector3(s * 0.85, 0.85, -0.9), Vector3(s * 0.85, 0.85, 0.1), 0.26, 0.26, 14)
-		m.paint(STEEL, 0.8, 0.3).box(Vector3(0, 0.95, -3.45), Vector3(2.3, 0.28, 0.16), 0.04)
-		for i in 5: m.box(Vector3(0, 1.3 + i * 0.09, -3.41), Vector3(1.2, 0.035, 0.03))
-		m.paint(STEEL, 0.6, 0.6).cyl(Vector3(-1.0, 1.0, -1.45), Vector3(-1.0, 2.9, -1.45), 0.07, 0.07, 10)
-	m.team().box(Vector3(0, 2.635, -2.4), Vector3(0.9, 0.02, 0.5))
-	return {"hull": m.done()}
-
-static func digger(l: int) -> Dictionary:
-	var y := Color(0.66, 0.44, 0.10) if not Art.winter else Color(0.60, 0.42, 0.12); var m := MeshKit.new(l)
-	tracks(m, 1.15, 0.55, -1.55, 1.55, 0.40, 5)
-	m.paint(STEEL, 0.8, 0.4).box(Vector3(0, 0.72, 0), Vector3(1.9, 0.4, 2.6), 0.04); m.cyl(Vector3(0, 0.9, 0), Vector3(0, 1.1, 0), 0.8, 0.8, 20)
-	var t := MeshKit.new(l); t.paint(y, 0.5, 0.2)
-	t.box(Vector3(0, 0.45, 0.75), Vector3(2.5, 0.9, 2.3), 0.10); t.box(Vector3(0.0, 0.5, 1.95), Vector3(2.4, 0.95, 0.5), 0.18)
-	t.box(Vector3(-0.72, 1.0, -0.75), Vector3(1.0, 1.75, 1.5), 0.07, Vector2(0.92, 0.88), Vector2(0, 0.06))
-	t.paint(GLASS, 0.05, 0.3)
-	t.box(Vector3(-0.72, 1.25, -1.49), Vector3(0.82, 1.0, 0.05), 0.01); t.box(Vector3(-1.21, 1.25, -0.75), Vector3(0.05, 0.9, 1.1), 0.01); t.box(Vector3(-0.23, 1.25, -0.75), Vector3(0.05, 0.9, 1.1), 0.01)
-	if l == 0:
-		t.paint(STEEL, 0.8, 0.4)
-		for i in 7: t.box(Vector3(1.26, 0.3 + i * 0.09, 0.9), Vector3(0.02, 0.04, 1.2))
-		t.cyl(Vector3(0.8, 0.9, 1.2), Vector3(0.8, 1.45, 1.2), 0.07, 0.07, 10)
-		t.paint(Color(1.0, 0.5, 0.1), 0.3).cyl(Vector3(-0.72, 1.9, -0.5), Vector3(-0.72, 2.05, -0.5), 0.09, 0.07, 10)
-		t.paint(STEEL, 0.6, 0.5)
-		for i in 5: t.cyl(Vector3(1.2, 0.95, -0.2 + i * 0.5), Vector3(1.2, 1.3, -0.2 + i * 0.5), 0.02, 0.02, 5)
-		t.cyl(Vector3(1.2, 1.3, -0.2), Vector3(1.2, 1.3, 1.8), 0.02, 0.02, 5)
-	t.team().box(Vector3(0, 0.915, 1.1), Vector3(0.9, 0.02, 0.6))
-	var g := MeshKit.new(l); g.paint(y, 0.5, 0.2)      # boom, stick, bucket
-	g.prism(PackedVector2Array([Vector2(0.2, -0.15), Vector2(0.15, 0.25), Vector2(-1.5, 1.75), Vector2(-3.2, 1.75), Vector2(-3.25, 1.45), Vector2(-1.6, 1.25)]), -0.17, 0.17)
-	g.prism(PackedVector2Array([Vector2(-2.95, 2.0), Vector2(-3.35, 1.95), Vector2(-3.75, -0.35), Vector2(-3.5, -0.4)]), -0.13, 0.13)
-	g.paint(STEEL, 0.4, 0.7).cyl(Vector3(0.0, 0.3, -0.4), Vector3(0, 1.35, -1.5), 0.07, 0.05, 10); g.cyl(Vector3(0, 2.0, -1.6), Vector3(0, 2.05, -2.9), 0.07, 0.05, 10)
-	g.paint(Color(0.22, 0.2, 0.18), 0.6, 0.5)
-	g.prism(PackedVector2Array([Vector2(-3.85, -0.3), Vector2(-3.35, -0.4), Vector2(-2.95, -0.85), Vector2(-3.05, -1.2), Vector2(-3.5, -1.15), Vector2(-3.2, -0.85), Vector2(-3.8, -0.5)]), -0.48, 0.48)
-	for i in (5 if l == 0 else 0): g.box(Vector3(-0.4 + i * 0.2, -1.2, -3.58), Vector3(0.09, 0.1, 0.3), 0.02)
-	return {"hull": m.done(), "turret": t.done(), "barrel": g.done(), "tp": Vector3(0, 1.1, 0), "bp": Vector3(0.25, 0.35, -0.4), "muzzle": 3.0}
-
-static func arty(l: int) -> Dictionary:
-	var c := body(); var m := cam_kit(l)
-	tracks(m, 1.35, 0.5, -2.7, 2.7, 0.38, 6)
-	m.paint(c, 0.75, 0.15); m.box(Vector3(0, 0.95, 0), Vector3(2.9, 0.75, 6.0), 0.05); m.box(Vector3(0, 1.38, -2.2), Vector3(2.7, 0.24, 1.5), 0.04, Vector2(0.94, 0.6), Vector2(0, 0.3))
-	m.team().box(Vector3(0.7, 1.505, -1.7), Vector3(0.6, 0.02, 0.4))
-	if l == 0:
-		m.paint(STEEL, 0.8, 0.4)
-		for i in 8: m.box(Vector3(-0.75, 1.52, -2.2 + i * 0.1), Vector3(0.9, 0.02, 0.05))
-		for s in [-1.0, 1.0]:
-			m.still(3); m.paint(Color(0.8, 0.8, 0.7), 0.1, 0.3).cyl(Vector3(s * 1.1, 1.25, -2.98), Vector3(s * 1.1, 1.25, -3.05), 0.11, 0.11, 12); m.still()
-			m.paint(STEEL, 0.7, 0.4).box(Vector3(s * 0.8, 0.6, 3.2), Vector3(0.5, 0.7, 0.2), 0.04)
-	var t := cam_kit(l); t.paint(c, 0.72, 0.18)
-	t.box(Vector3(0, 0.62, 0.35), Vector3(2.75, 1.25, 3.0), 0.07, Vector2(0.86, 0.90), Vector2(0, 0.10))
-	if l == 0:
-		t.paint(c.darkened(0.1), 0.8, 0.1); t.box(Vector3(0, 0.6, 1.95), Vector3(1.0, 0.95, 0.06), 0.02)
-		for s in [-1.0, 1.0]:
-			t.box(Vector3(s * 1.40, 0.45, 0.8), Vector3(0.18, 0.5, 1.4), 0.04); t.paint(OLIVE, 0.95).box(Vector3(s * 0.8, 1.35, 1.1), Vector3(0.7, 0.26, 0.9), 0.08); t.paint(c.darkened(0.1), 0.8, 0.1)
-		t.paint(STEEL, 0.6, 0.4).cyl(Vector3(1.0, 1.2, 1.5), Vector3(1.05, 3.1, 1.7), 0.018, 0.008, 6); t.paint(c, 0.7, 0.2).cyl(Vector3(0.55, 1.24, -0.2), Vector3(0.55, 1.36, -0.2), 0.34, 0.3, 16)
-	t.team().box(Vector3(-0.55, 1.255, 0.2), Vector3(0.6, 0.02, 0.7))
-	var g := cam_kit(l); g.paint(c, 0.65, 0.25)
-	g.box(Vector3(0, 0, 0), Vector3(0.7, 0.62, 0.7), 0.08); g.cyl(Vector3(0, 0, -0.3), Vector3(0, 0, -2.4), 0.19, 0.15, 16); g.cyl(Vector3(0, 0, -2.4), Vector3(0, 0, -5.3), 0.13, 0.12, 16); g.cyl(Vector3(0, 0, -3.4), Vector3(0, 0, -3.9), 0.18, 0.18, 14)
-	g.paint(STEEL, 0.6, 0.5); g.cyl(Vector3(0, 0, -5.3), Vector3(0, 0, -5.45), 0.2, 0.2, 14); g.cyl(Vector3(0, 0, -5.6), Vector3(0, 0, -5.8), 0.2, 0.17, 14); g.cyl(Vector3(0, 0, -5.3), Vector3(0, 0, -5.7), 0.12, 0.12, 10)
-	return {"hull": m.done(), "turret": t.done(), "barrel": g.done(), "tp": Vector3(0, 1.33, 0.7), "bp": Vector3(0, 0.62, -1.1), "muzzle": 5.8}
 
 static func crate(m: MeshKit, p: Vector3, s: float) -> void:
 	m.paint(WOOD, 0.9).box(p, Vector3(s, s * 0.8, s), 0.01)
@@ -361,29 +161,6 @@ static func palm(l: int, sd := 5, tall := 7.0) -> ArrayMesh:
 						m.tri(b, b + fw * 0.13, tip, nn); m.tri(b, b + fw * 0.13, tip, -nn)
 	return m.done()
 
-static func pine(l: int) -> ArrayMesh:
-	var m := MeshKit.new(l); var rng := RandomNumberGenerator.new(); rng.seed = 9
-	m.paint(Color(0.22, 0.16, 0.12), 0.95).cyl(Vector3.ZERO, Vector3(0, 8.0, 0), 0.22, 0.04, 8, false)
-	m.turn(7, Vector3.ZERO)
-	var tiers := 11 if l == 0 else 5
-	for i in tiers:
-		var f := float(i) / tiers; var y := 1.3 + 6.9 * f; var r := 2.3 * (1.0 - f) + 0.25; var cnt := 15 if l == 0 else 7
-		for j in cnt:
-			var a := TAU * j / cnt + i * 1.3 + rng.randf() * 0.3; var d := Vector3(cos(a), 0, sin(a)); var s := Vector3(-d.z, 0, d.x); var q := r * rng.randf_range(0.8, 1.1)
-			m.paint(Color(0.10, 0.17, 0.10).lightened(rng.randf() * 0.08), 0.9)
-			var tip := Vector3(0, y - q * 0.42, 0) + d * q; var b := Vector3(0, y + 0.35, 0); var mid := b.lerp(tip, 0.55); var w := q * (0.26 if l == 0 else 0.5); var nn := (d * 0.5 + Vector3.UP).normalized()
-			m.tri(b, mid + s * w, tip, nn); m.tri(b, mid - s * w, tip, nn); m.tri(b, mid + s * w, tip, -nn); m.tri(b, mid - s * w, tip, -nn)
-	return m.done()
-
-static func bush(l: int) -> ArrayMesh:
-	var m := MeshKit.new(l); var rng := RandomNumberGenerator.new(); rng.seed = 3
-	for i in (46 if l == 0 else 16):
-		var a := rng.randf() * TAU; var d := Vector3(cos(a), 0, sin(a)); var s := Vector3(-d.z, 0, d.x) * (0.05 if l == 0 else 0.12); var h := rng.randf_range(0.3, 0.8); var o := d * rng.randf() * 0.18
-		m.paint((Color(0.34, 0.33, 0.30) if Art.winter else (Color(0.34, 0.33, 0.14) if Art.biome == "desert" else (Color(0.36, 0.25, 0.09) if Art.season == "autumn" else Color(0.16, 0.24, 0.07)))).lightened(rng.randf() * 0.12), 0.95)
-		var tip := o + d * h * 0.75 + Vector3(0, h, 0)
-		m.tri(o - s, o + s, tip, (d * 0.3 + Vector3.UP).normalized()); m.tri(o - s, o + s, tip, -(d * 0.3 + Vector3.UP).normalized())
-	return m.done()
-
 static func rock(l: int, sd := 0.0) -> ArrayMesh:
 	var m := MeshKit.new(l); var f := FastNoiseLite.new(); f.frequency = 0.9
 	m.paint(Color(0.38, 0.37, 0.36) if Art.winter or Art.biome == "green" else Color(0.52, 0.41, 0.29), 0.95); m.ball(Vector3.ZERO, Vector3.ONE, 14 if l == 0 else 10)
@@ -449,10 +226,10 @@ static func _panes(o: Array, x: float, z: float, fl: int, long: int) -> Array:
 	return o
 
 ## Wall panel from a to b with recessed windows and an optional door.
-static func wall(m: MeshKit, a: Vector3, b: Vector3, h: float, th: float, plaster: Color, wins: int, floors: int, door: bool, rng: RandomNumberGenerator) -> void:
+static func wall(m: MeshKit, a: Vector3, b: Vector3, h: float, th: float, plaster: Color, wins: int, floors: int, door: bool, rng: RandomNumberGenerator, mat := 1) -> void:
 	var d := (b - a); var ln := d.length(); d /= ln; var out := Vector3(d.z, 0, -d.x)
 	m.xf = Transform3D(Basis(d, Vector3.UP, -out), (a + b) * 0.5)
-	m.still(1); m.paint(plaster, 0.95); m.box(Vector3(0, h * 0.5, 0), Vector3(ln + th, h, th))
+	m.still(mat); m.paint(plaster, 0.95); m.box(Vector3(0, h * 0.5, 0), Vector3(ln + th, h, th))
 	m.still(0)
 	var fh := h / floors
 	for f in floors:
@@ -461,14 +238,19 @@ static func wall(m: MeshKit, a: Vector3, b: Vector3, h: float, th: float, plaste
 			if door and f == 0 and i == wins / 2:
 				m.paint(Color(0.13, 0.17, 0.20), 0.6, 0.1).box(Vector3(x, 1.1, -th * 0.5), Vector3(1.2, 2.2, 0.08), 0.02); m.paint(plaster.lightened(0.1), 0.9).box(Vector3(x, 2.28, -th * 0.5 - 0.08), Vector3(1.6, 0.14, 0.3), 0.02); continue
 			var y := f * fh + fh * 0.55
-			m.paint(plaster.lightened(0.14), 0.9).box(Vector3(x, y, -th * 0.5), Vector3(1.32, 1.42, 0.10), 0.02)
-			m.still(2); m.piv.y = win_id(d, f, i); m.paint(Color(0.025, 0.03, 0.035), 0.15 if rng.randf() < 0.7 else 0.9, 0.0).box(Vector3(x, y, -th * 0.5 - 0.03), Vector3(1.05, 1.15, 0.07)); m.still(0)
+			var burnt := rng.randf() < (0.10 if mat != 7 else 0.04); var trim := Color(0.60, 0.60, 0.57) if rng.randf() < 0.65 else Color(0.34, 0.25, 0.17); var o := -th * 0.5; var ww := 1.42; var wh := 1.50
+			m.paint(Color(0.05, 0.048, 0.045) if burnt else (trim if mat == 7 else plaster.darkened(0.25)), 0.9).box(Vector3(x, y, o), Vector3(ww + (0.24 if mat == 7 else 0.10), wh + (0.24 if mat == 7 else 0.10), 0.07), 0.015)
+			m.still(2); m.piv.y = win_id(d, f, i); m.paint(Color(0.012, 0.012, 0.012) if burnt else Color(0.030, 0.038, 0.045).lerp(Color(0.16, 0.15, 0.13), 0.7 * float(rng.randf() < 0.3)), 0.9 if burnt else 0.08, 0.0).box(Vector3(x, y, o - 0.02), Vector3(ww - 0.06, wh - 0.06, 0.05)); m.still(0)
+			if burnt:                                        # soot above a burnt-out window
+				for k in 4: m.paint(plaster.lerp(Color(0.02, 0.02, 0.02), 0.82 - 0.17 * k), 0.95).box(Vector3(x + 0.06 * k, y + wh * 0.5 + 0.16 + k * 0.27, o - 0.012), Vector3(ww * (1.05 - 0.16 * k), 0.30, 0.03))
+			else:
+				m.paint(trim, 0.7); for q in [-0.5, 0.5]: m.box(Vector3(x + q * (ww - 0.05), y, o - 0.045), Vector3(0.07, wh, 0.05)); m.box(Vector3(x, y + q * (wh - 0.05), o - 0.045), Vector3(ww, 0.07, 0.05))
+				m.box(Vector3(x + 0.16, y, o - 0.045), Vector3(0.055, wh, 0.045)); if m.lod == 0: m.box(Vector3(x - 0.28, y + 0.36, o - 0.045), Vector3(ww * 0.56, 0.05, 0.045))
 			if m.lod == 0:
-				m.paint(Color(0.20, 0.30, 0.36) if rng.randf() < 0.6 else Color(0.35, 0.27, 0.18), 0.7)
-				m.box(Vector3(x, y, -th * 0.5 - 0.07), Vector3(0.05, 1.15, 0.03)); m.box(Vector3(x, y + 0.1, -th * 0.5 - 0.07), Vector3(1.05, 0.05, 0.03))
-				m.paint(plaster.lightened(0.08), 0.9).box(Vector3(x, y - 0.68, -th * 0.5 - 0.1), Vector3(1.35, 0.09, 0.24), 0.02)
-				if rng.randf() < 0.22: m.paint(Color(0.6, 0.6, 0.57), 0.6, 0.1).box(Vector3(x + 0.95, y - 0.3, -th * 0.5 - 0.2), Vector3(0.6, 0.45, 0.35), 0.03)
-	_dress(m, ln, h, th, plaster, wins, floors, door, int(a.x * 7.0 + a.z * 13.0))
+				m.paint(Color(0.33, 0.34, 0.34), 0.5, 0.4).box(Vector3(x, y - wh * 0.5 - 0.06, o - 0.10), Vector3(ww + 0.16, 0.035, 0.22))
+				if rng.randf() < 0.16 and mat != 7: m.paint(Color(0.55, 0.55, 0.52), 0.6, 0.1).box(Vector3(x + 1.08, y - 0.3, o - 0.22), Vector3(0.62, 0.48, 0.36), 0.03); m.paint(Color(0.08, 0.08, 0.08), 0.7).cyl(Vector3(x + 1.08, y - 0.3, o - 0.39), Vector3(x + 1.08, y - 0.3, o - 0.405), 0.18, 0.18, 12)
+	if mat < 7: _dress(m, ln, h, th, plaster, wins, floors, door, int(a.x * 7.0 + a.z * 13.0))
+	else: m.paint(plaster.darkened(0.4) if mat == 8 else Color(0.33, 0.31, 0.29), 0.95).box(Vector3(0, 0.30, -th * 0.5 - 0.03), Vector3(ln + th + 0.10, 0.60, 0.10), 0.02)
 	m.xf = Transform3D.IDENTITY
 
 ## Small things on a wall: shutters, awnings, pipes, a darker foot, patches of bare brick, a cap on top. The same near and far, only finer near.
@@ -523,16 +305,21 @@ static func house(sd: int, l: int) -> ArrayMesh:
 	var m := MeshKit.new(l); var rng := RandomNumberGenerator.new(); rng.seed = 100 + sd
 	var w := 9.0 + sd % 3 * 1.5; var d := 8.0 + sd % 2 * 1.5; var h := 3.6 if sd % 3 else 6.6; var fl := 1 if h < 5 else 2
 	var tones: Array[Color] = [Color(0.66, 0.58, 0.46), Color(0.60, 0.52, 0.42), Color(0.70, 0.65, 0.56), Color(0.58, 0.49, 0.39)]
-	if Art.winter or Art.biome == "green": tones = [Color(0.62, 0.60, 0.54), Color(0.55, 0.44, 0.36), Color(0.48, 0.53, 0.52), Color(0.63, 0.56, 0.42)]
-	var c: Color = tones[sd % 4]; var x := w * 0.5; var z := d * 0.5
+	if Art.winter or Art.biome == "green": tones = [Color(0.20, 0.33, 0.41), Color(0.50, 0.40, 0.18), Color(0.42, 0.23, 0.19), Color(0.25, 0.34, 0.24), Color(0.50, 0.48, 0.42), Color(0.46, 0.31, 0.29), Color(0.17, 0.27, 0.37), Color(0.36, 0.28, 0.20)]
+	var green: bool = Art.winter or Art.biome == "green"; var mt := 7 if green and sd % 4 != 0 else 1; var c: Color = tones[sd % tones.size()] if mt == 7 or not green else [Color(0.58, 0.55, 0.48), Color(0.56, 0.47, 0.34)][sd / 4 % 2]; var x := w * 0.5; var z := d * 0.5
 	var pr := 0.8                                          # parapet
-	wall(m, Vector3(-x, 0, -z), Vector3(x, 0, -z), h + pr, 0.35, c, 3, fl, true, rng); wall(m, Vector3(x, 0, z), Vector3(-x, 0, z), h + pr, 0.35, c, 3, fl, false, rng)
-	wall(m, Vector3(x, 0, -z), Vector3(x, 0, z), h + pr, 0.35, c, 2, fl, false, rng); wall(m, Vector3(-x, 0, z), Vector3(-x, 0, -z), h + pr, 0.35, c, 2, fl, false, rng)
+	wall(m, Vector3(-x, 0, -z), Vector3(x, 0, -z), h + pr, 0.35, c, 3, fl, true, rng, mt); wall(m, Vector3(x, 0, z), Vector3(-x, 0, z), h + pr, 0.35, c, 3, fl, false, rng, mt)
+	wall(m, Vector3(x, 0, -z), Vector3(x, 0, z), h + pr, 0.35, c, 2, fl, false, rng, mt); wall(m, Vector3(-x, 0, z), Vector3(-x, 0, -z), h + pr, 0.35, c, 2, fl, false, rng, mt)
 	m.paint(CONC.darkened(0.08), 0.95).box(Vector3(0, h - 0.1, 0), Vector3(w, 0.2, d))
 	if Art.winter or Art.biome == "green":                  # pitched roof
 		m.paint(Color(0.30, 0.13, 0.10) if sd % 2 else Color(0.17, 0.17, 0.19), 0.8)
 		var y := h + 0.75; m.prism(PackedVector2Array([Vector2(-z - 0.6, y), Vector2(0, y + z * 0.75), Vector2(z + 0.6, y), Vector2(z + 0.6, y + 0.15), Vector2(0, y + z * 0.75 + 0.2), Vector2(-z - 0.6, y + 0.15)]), -x - 0.4, x + 0.4)
 		m.still(1); m.paint(c, 0.95).prism(PackedVector2Array([Vector2(-z, y - 0.1), Vector2(0, y + z * 0.72), Vector2(z, y - 0.1)]), -x, x); m.still(0)
+		if mt == 7:                                         # white corner boards, a carved frieze and a porch
+			m.paint(Color(0.62, 0.62, 0.58), 0.8); for sx in [-1.0, 1.0]: for sz in [-1.0, 1.0]: m.box(Vector3(sx * (x + 0.16), h * 0.5 + 0.4, sz * (z + 0.16)), Vector3(0.24, h + 0.8, 0.24), 0.02)
+			for sz in [-1.0, 1.0]: m.box(Vector3(0, h + 0.62, sz * (z + 0.20)), Vector3(w + 0.3, 0.22, 0.06), 0.01)
+			var px := (x / 3.0) * 0.0; m.paint(Color(0.20, 0.17, 0.14), 0.9).box(Vector3(px, 0.14, -z - 0.85), Vector3(2.6, 0.28, 1.5), 0.02); m.paint(Color(0.50, 0.50, 0.47), 0.8); for sx in [-1.15, 1.15]: m.cyl(Vector3(px + sx, 0.2, -z - 1.45), Vector3(px + sx, 2.55, -z - 1.45), 0.07, 0.07, 6)
+			m.paint(Color(0.17, 0.17, 0.19) if sd % 2 == 0 else Color(0.28, 0.12, 0.09), 0.8).prism(PackedVector2Array([Vector2(-z - 1.75, 2.50), Vector2(-z, 3.05), Vector2(-z, 3.13), Vector2(-z - 1.75, 2.58)]), px - 1.5, px + 1.5)
 		m.paint(Color(0.36, 0.2, 0.15), 0.95).box(Vector3(x * 0.5, y + z * 0.7, z * 0.3), Vector3(0.8, 2.0, 0.8), 0.03); m.paint(CONC, 0.9).box(Vector3(x * 0.5, y + z * 0.7 + 1.03, z * 0.3), Vector3(1.0, 0.12, 1.0), 0.02); m.paint(Color(0.45, 0.22, 0.14), 0.9); for k in 2: m.cyl(Vector3(x * 0.5 - 0.2 + k * 0.4, y + z * 0.7 + 1.05, z * 0.3), Vector3(x * 0.5 - 0.2 + k * 0.4, y + z * 0.7 + 1.45, z * 0.3), 0.13, 0.11, 8)
 		var sl := Vector2(z + 0.6, z * 0.75 + 0.05).length(); var an := atan2(z * 0.75 + 0.05, z + 0.6); var tl := Color(0.26, 0.11, 0.085) if sd % 2 else Color(0.14, 0.14, 0.16)
 		for s in [-1.0, 1.0]:                               # rows of tiles, gutters and a ridge
@@ -547,28 +334,27 @@ static func house(sd: int, l: int) -> ArrayMesh:
 	return m.done()
 
 static func block(sd: int, l: int) -> ArrayMesh:
-	var m := MeshKit.new(l); var rng := RandomNumberGenerator.new(); rng.seed = 300 + sd
-	var w := 26.0; var d := 11.0; var h := 13.5; var x := w * 0.5; var z := d * 0.5
-	var c := Color(0.62, 0.54, 0.43) if sd % 2 == 0 else Color(0.58, 0.55, 0.50)
-	wall(m, Vector3(-x, 0, -z), Vector3(x, 0, -z), h + 0.7, 0.4, c, 9, 4, true, rng); wall(m, Vector3(x, 0, z), Vector3(-x, 0, z), h + 0.7, 0.4, c, 9, 4, false, rng)
-	wall(m, Vector3(x, 0, -z), Vector3(x, 0, z), h + 0.7, 0.4, c, 2, 4, false, rng); wall(m, Vector3(-x, 0, z), Vector3(-x, 0, -z), h + 0.7, 0.4, c, 2, 4, false, rng)
-	m.paint(CONC.darkened(0.12), 0.95).box(Vector3(0, h - 0.1, 0), Vector3(w, 0.2, d))
-	if l == 0:
-		m.paint(c.darkened(0.25), 0.95)
-		for i in range(1, 4):
-			for s in [-1.0, 1.0]: m.box(Vector3(0, h * i / 4.0, s * (z + 0.22)), Vector3(w + 0.4, 0.10, 0.06))
-		for i in range(1, 9):
-			for s in [-1.0, 1.0]: m.box(Vector3(-x + w * i / 9.0, h * 0.5, s * (z + 0.21)), Vector3(0.07, h, 0.04))
-	for f in range(1, 4):                                  # balconies
+	var m := MeshKit.new(l); var rng := RandomNumberGenerator.new(); rng.seed = 300 + sd; var w := 26.0; var d := 11.0; var h := 13.5; var x := w * 0.5; var z := d * 0.5; var hi := l == 0
+	var c: Color = ([Color(0.60, 0.52, 0.41), Color(0.55, 0.52, 0.47), Color(0.62, 0.55, 0.46), Color(0.52, 0.46, 0.38)] if Art.biome == "desert" and not Art.winter else [Color(0.50, 0.49, 0.46), Color(0.53, 0.48, 0.40), Color(0.44, 0.46, 0.47), Color(0.52, 0.50, 0.44)])[sd % 4]; var ac: Color = [Color(0.22, 0.32, 0.40), Color(0.45, 0.27, 0.17), Color(0.30, 0.38, 0.30), Color(0.46, 0.36, 0.17)][sd % 4]
+	wall(m, Vector3(-x, 0, -z), Vector3(x, 0, -z), h + 0.7, 0.4, c, 9, 4, true, rng, 8); wall(m, Vector3(x, 0, z), Vector3(-x, 0, z), h + 0.7, 0.4, c, 9, 4, false, rng, 8); wall(m, Vector3(x, 0, -z), Vector3(x, 0, z), h + 0.7, 0.4, c, 2, 4, false, rng, 8); wall(m, Vector3(-x, 0, z), Vector3(-x, 0, -z), h + 0.7, 0.4, c, 2, 4, false, rng, 8)
+	for s in [-1.0, 1.0]: m.paint(ac, 0.9).box(Vector3(s * (x + 0.205), h * 0.5 + 0.35, 0), Vector3(0.03, h - 0.9, 1.5)); m.paint(CONC.darkened(0.25), 0.9).box(Vector3(0, h + 0.74, s * z), Vector3(w + 0.6, 0.10, 0.56), 0.02); m.box(Vector3(s * x, h + 0.74, 0), Vector3(0.56, 0.10, d + 0.5), 0.02)
+	m.paint(Color(0.115, 0.112, 0.110), 0.95).box(Vector3(0, h - 0.1, 0), Vector3(w, 0.2, d)); for i in 9: m.paint(Color(0.13, 0.128, 0.125).lerp(Color(0.21, 0.20, 0.19), rng.randf()), 0.95).box(Vector3(rng.randf_range(-x + 2, x - 2), h + 0.008, rng.randf_range(-z + 1.5, z - 1.5)), Vector3(rng.randf_range(1, 5), 0.02, rng.randf_range(0.8, 2.6)))      # tarred roof with patches
+	for f in range(1, 4):                                  # balconies: open, glazed or boarded up by the people who live there
 		for i in [1, 4, 7]:
-			if rng.randf() < 0.2: continue
-			var p := Vector3((i + 0.5) / 9.0 * w - x, f * h / 4.0 + 0.55, -z - 0.75)
-			m.paint(CONC, 0.9).box(p, Vector3(2.5, 0.14, 1.2), 0.02); m.paint(Color(0.22, 0.32, 0.38) if rng.randf() < 0.5 else c.lightened(0.1), 0.8, 0.06)
-			m.box(p + Vector3(0, 0.5, -0.57), Vector3(2.5, 0.9, 0.05)); m.box(p + Vector3(-1.22, 0.5, 0), Vector3(0.05, 0.9, 1.15)); m.box(p + Vector3(1.22, 0.5, 0), Vector3(0.05, 0.9, 1.15))
+			var p := Vector3((i + 0.5) / 9.0 * w - x, f * h / 4.0 + 0.62, -z - 0.78); var kind := rng.randf(); if kind < 0.10: continue
+			m.paint(CONC.darkened(0.1), 0.9).box(p, Vector3(2.7, 0.15, 1.2), 0.02); var pc: Color = [ac, c.lightened(0.06), Color(0.36, 0.40, 0.40), Color(0.40, 0.30, 0.20)][rng.randi() % 4]; m.paint(pc, 0.85); m.box(p + Vector3(0, 0.52, -0.57), Vector3(2.7, 0.92, 0.05)); for s in [-1.0, 1.0]: m.box(p + Vector3(s * 1.32, 0.52, 0), Vector3(0.05, 0.92, 1.15))
+			if hi: m.paint(pc.darkened(0.3), 0.85); for k in 9: m.box(p + Vector3(-1.2 + k * 0.3, 0.52, -0.605), Vector3(0.025, 0.90, 0.02))
+			if kind > 0.45:
+				m.paint(Color(0.05, 0.06, 0.07) if kind < 0.85 else Color(0.33, 0.27, 0.20), 0.1 if kind < 0.85 else 0.9).box(p + Vector3(0, 1.62, 0), Vector3(2.62, 1.30, 1.10)); m.paint(Color(0.58, 0.58, 0.55), 0.7); for k in 5: m.box(p + Vector3(-1.32 + k * 0.66, 1.62, -0.57), Vector3(0.06, 1.32, 0.05))
+				for y in [1.0, 2.27]: m.box(p + Vector3(0, y, -0.57), Vector3(2.7, 0.06, 0.06)); for s in [-1.0, 1.0]: m.box(p + Vector3(s * 1.32, y, 0), Vector3(0.06, 0.06, 1.15))
+				m.paint(Color(0.24, 0.23, 0.22), 0.7, 0.3).box(p + Vector3(0, 2.36, -0.08), Vector3(2.85, 0.05, 1.35))
+			elif hi: for k in 3: m.paint([Color(0.55, 0.53, 0.50), Color(0.40, 0.13, 0.11), Color(0.18, 0.25, 0.36)][rng.randi() % 3], 0.95).box(p + Vector3(-0.8 + k * 0.7, 0.92, -0.62), Vector3(0.5, 0.55, 0.03))
+	m.paint(CONC.darkened(0.1), 0.9).box(Vector3(0, 2.75, -z - 0.9), Vector3(3.0, 0.16, 1.7), 0.02); m.box(Vector3(0, 0.12, -z - 0.9), Vector3(3.0, 0.24, 1.7), 0.02); for s in [-1.35, 1.35]: m.box(Vector3(s, 1.4, -z - 1.55), Vector3(0.16, 2.7, 0.16))
 	for s in [-0.3, 0.3]:
-		m.still(1); m.paint(c, 0.95).box(Vector3(w * s, h + 1.2, 0), Vector3(3.6, 2.4, 3.4)); m.still(0); m.paint(CONC, 0.9).box(Vector3(w * s, h + 2.45, 0), Vector3(4.0, 0.15, 3.8), 0.02)
-	roof_clutter(m, w * 0.9, d * 0.6, h, rng); roof_clutter(m, w * 0.9, d * 0.6, h, rng)
-	return m.done()
+		m.still(1); m.paint(c.darkened(0.12), 0.95).box(Vector3(w * s, h + 1.1, 0.6), Vector3(3.2, 2.2, 3.0)); m.still(0); m.paint(Color(0.12, 0.118, 0.115), 0.95).box(Vector3(w * s, h + 2.24, 0.6), Vector3(3.5, 0.14, 3.3), 0.02); m.paint(Color(0.17, 0.15, 0.13), 0.7, 0.3).box(Vector3(w * s, h + 0.95, -0.92), Vector3(0.95, 1.85, 0.05))
+	for i in 7: var p := Vector3(-x + 2.4 + i * 3.55, h, z - 2.2); m.paint(CONC.darkened(0.2), 0.9).box(p + Vector3(0, 0.55, 0), Vector3(0.62, 1.1, 0.62), 0.02); m.paint(Color(0.22, 0.21, 0.20), 0.7, 0.3).box(p + Vector3(0, 1.20, 0), Vector3(0.85, 0.06, 0.85))
+	if hi: for i in 5: var p := Vector3(-x + 3.0 + i * 5.0, h, -z + 1.5); m.paint(STEEL, 0.6, 0.5).cyl(p, p + Vector3(0, 2.6, 0), 0.025, 0.02, 5); for k in 5: m.box(p + Vector3(0, 2.5 - k * 0.16, 0), Vector3(1.0 - k * 0.13, 0.018, 0.018))
+	roof_clutter(m, w * 0.8, d * 0.3, h, rng); return m.done()
 
 ## Industry: 0 warehouse with a saw-tooth roof, 1 factory hall with chimneys, 2 fuel tanks, 3 office with containers.
 static func works(sd: int, l: int) -> ArrayMesh:
@@ -634,11 +420,12 @@ static func ruin(of: String, l: int) -> ArrayMesh:
 		var p := Vector3(rng.randf_range(-x, x), 0.2, rng.randf_range(-z, z)); m.cyl(p, p + Vector3(rng.randf_range(-1, 1), rng.randf_range(0.8, 2.2), rng.randf_range(-1, 1)), 0.03, 0.03, 5, false)
 	return m.done()
 
-static func grass_clump(blades: int) -> ArrayMesh:
-	var v := PackedVector3Array(); var n := PackedVector3Array(); var u := PackedVector2Array(); var rng := RandomNumberGenerator.new(); rng.seed = 2
-	for i in blades:
-		var a := rng.randf() * TAU; var o := Vector3(cos(a), 0, sin(a)) * rng.randf() * 0.28; var s := Vector3(-sin(a * 1.7), 0, cos(a * 1.7)) * 0.035; var h := rng.randf_range(0.28, 0.62); var t := o + Vector3(cos(a) * 0.16, h, sin(a) * 0.16); var k := o.lerp(t, 0.55) + Vector3(0, h * 0.1, 0)
-		for q in [[o - s, 0.0], [o + s, 0.0], [k + s * 0.8, 0.6], [o - s, 0.0], [k + s * 0.8, 0.6], [k - s * 0.8, 0.6], [k - s * 0.8, 0.6], [k + s * 0.8, 0.6], [t, 1.0]]: v.append(q[0]); n.append(Vector3.UP); u.append(Vector2(0, q[1]))
+## Tuft of grass: crossed cards with painted blades (pictures 4 and 5).
+static func grass_clump(cards: int) -> ArrayMesh:
+	var v := PackedVector3Array(); var n := PackedVector3Array(); var u := PackedVector2Array()
+	for i in cards:
+		var a := PI * i / cards + 0.3; var s := Vector3(cos(a), 0, sin(a)) * 0.52; var o := Vector3(-s.z, 0, s.x) * 0.22 * (i % 2 * 2 - 1); var h := Vector3(0, 0.62, 0) + o * 0.5; var q := [[o - s, Vector2(0, 1)], [o + s, Vector2(1, 1)], [o + s + h, Vector2(1, 0)], [o - s + h, Vector2(0, 0)]]
+		for k in [0, 1, 2, 0, 2, 3]: v.append(q[k][0]); n.append(Vector3.UP); u.append(q[k][1])
 	var arr := []; arr.resize(Mesh.ARRAY_MAX); arr[Mesh.ARRAY_VERTEX] = v; arr[Mesh.ARRAY_NORMAL] = n; arr[Mesh.ARRAY_TEX_UV] = u; var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr); return m
 
 static func pebble() -> ArrayMesh:

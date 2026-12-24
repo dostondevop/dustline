@@ -227,6 +227,8 @@ static func bake(id: String) -> Dictionary:
 			var edge := 3.1 + n2 * 1.3
 			if paved: s2[k] = int(255.0 * smoothstep(3.4, 2.9, road)); tr = 0.75 * smoothstep(5.6, 3.0, road + n2 * 1.5)
 			else: tr = 0.85 * smoothstep(edge + 1.4, edge - 1.2, road)
+			s2[k + 2] = int(clampf(road / 8.0, 0.0, 1.0) * 255.0)                         # distance to the middle of the road: lines, kerbs and ruts
+			if paved: for t in towns: if p.distance_to(t.p) < 15.0 + t.n * 1.75: s2[k + 3] = 255
 			for s in starts: tr = maxf(tr, 0.55 * smoothstep(36.0, 14.0, p.distance_to(s) + n2 * 9.0))
 			for t in towns: tr = maxf(tr, 0.5 * smoothstep(20.0 + t.n * 1.4, 8.0, p.distance_to(t.p) + n2 * 12.0))
 			for d in dumps: tr = maxf(tr, 0.7 * smoothstep(11.0, 5.0, p.distance_to(d) + n2 * 4.0))
