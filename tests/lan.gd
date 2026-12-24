@@ -51,9 +51,9 @@ func _compare() -> void:
 	var h: Array = FileAccess.open("user://lan_0.var", FileAccess.READ).get_var()
 	for i in range(1, int(a.people)):
 		var f := FileAccess.open("user://lan_%d.var" % i, FileAccess.READ); if f == null: print("no result from ", i); continue
-		var c: Array = f.get_var(); var miss := 0; var extra := 0; var off := 0.0; var worst := 0.0; var n := 0; var hp := 0
+		var c: Array = f.get_var(); var miss := 0; var extra := 0; var off := 0.0; var worst := 0.0; var who := ""; var n := 0; var hp := 0
 		for id in h[1]:
 			if not c[1].has(id): miss += int(seen.get(id, 0) >= ticks); continue   # only things that lived through the whole last two seconds count
-			if h[1][id][1] == c[0]: var d: float = h[1][id][2].distance_to(c[1][id][2]); off += d; worst = maxf(worst, d); n += 1; if absf(h[1][id][3] - c[1][id][3]) > 12: hp += 1
+			if h[1][id][1] == c[0]: var d: float = h[1][id][2].distance_to(c[1][id][2]); off += d; n += 1; who = h[1][id][0] if d > worst else who; worst = maxf(worst, d); if absf(h[1][id][3] - c[1][id][3]) > 12: hp += 1
 		for id in c[1]: if not h[1].has(id) and not seen.has(id): extra += 1
-		print("player %d: missing %d, extra %d, own things %d, average offset %.2f m, worst %.2f m, health differs %d, towns same %s" % [i, miss, extra, n, off / maxi(n, 1), worst, hp, c[3] == h[3]])
+		print("player %d: missing %d, extra %d, own things %d, average offset %.2f m, worst %.2f m (%s), health differs %d, towns same %s" % [i, miss, extra, n, off / maxi(n, 1), worst, who, hp, c[3] == h[3]])

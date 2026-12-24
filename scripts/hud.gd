@@ -33,6 +33,8 @@ var osd_low := UI.label("", 34, Color.WHITE, true)
 var cross := Control.new()
 var btns := []
 var shown_money := 0.0
+var radio := Radio.new()
+var hp_was := {}
 const TIPS := [["generator", "Select a digger (yellow) and build a Generator"], ["depot", "Build a Supply depot close to the crates"], ["barracks", "Build a Barracks and train a Rifle team"], ["town", "Send riflemen to a flag to take the town"], ["factory", "Build a Vehicle factory"], ["win", "Destroy every enemy building"]]
 
 func setup(play: Play) -> void:
@@ -51,6 +53,7 @@ func setup(play: Play) -> void:
 	tips.position = Vector2(24, 116); tips.add_theme_constant_override("separation", 2); root.add_child(tips)
 	who.position = Vector2(24, 176); who.add_theme_constant_override("separation", 0); root.add_child(who)
 	log_box.set_anchors_preset(Control.PRESET_CENTER_TOP); log_box.offset_left = -400; log_box.offset_right = 400; log_box.offset_top = 18; root.add_child(log_box)
+	add_child(radio); radio.line.set_anchors_preset(Control.PRESET_CENTER_BOTTOM); radio.line.offset_left = -500; radio.line.offset_right = 500; radio.line.offset_top = -262; radio.line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; radio.line.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.9)); radio.line.add_theme_constant_override("shadow_outline_size", 3); root.add_child(radio.line)
 	hint.set_anchors_preset(Control.PRESET_CENTER_BOTTOM); hint.offset_left = -500; hint.offset_right = 500; hint.offset_top = -300; hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; root.add_child(hint)
 	pw_box.set_anchors_preset(Control.PRESET_TOP_RIGHT); pw_box.offset_left = -316; pw_box.grow_horizontal = Control.GROW_DIRECTION_BEGIN; pw_box.offset_right = -16; pw_box.offset_top = 14; pw_box.add_theme_constant_override("separation", 6); root.add_child(pw_box)
 	# minimap
@@ -75,8 +78,22 @@ func _horizon() -> void:
 			for i in 3: cross.draw_line(Vector2(s * (120 + i * 34), 0), Vector2(s * (142 + i * 34), 0), c, t2)
 		cross.draw_circle(Vector2.ZERO, t2 * 0.8, c)
 
+const NEWS := {"Under attack:": "base", "Town captured:": "town", " finished": "built"}
+## After a change of language everything with words on it is made again.
+func relang() -> void:
+	sig = ""; for b in [tips, who, pw_box]: for c in b.get_children(): c.free()
+
+## A soldier calls when somebody of the army is hit or a vehicle is gone.
+func _calls() -> void:
+	var now := {}; var hit := false
+	for e in w.ents: if e.team == w.me and e is Unit and not e.dead: now[e.id] = [e.hp, e.inf]; hit = hit or (hp_was.has(e.id) and hp_was[e.id][0] > e.hp + 1.0)
+	for i in hp_was: if not now.has(i) and not hp_was[i][1]: radio.say("fell", true)
+	if hit: radio.say("hit", true)
+	hp_was = now
+
 func _say(s: String, at: Vector2, alert: bool) -> void:
 	if at != Vector2.INF: w.last_alert = at
+	for k in NEWS: if s.begins_with(k) or s.ends_with(k): radio.say(NEWS[k], true)
 	var l := UI.label(s, 21, UI.RED if alert else UI.INK); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; l.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.9)); l.add_theme_constant_override("shadow_offset_y", 1); l.add_theme_constant_override("shadow_outline_size", 3); log_box.add_child(l)
 	if log_box.get_child_count() > 5: log_box.get_child(0).free()
 	var tw := l.create_tween(); tw.tween_interval(5.5); tw.tween_property(l, "modulate:a", 0.0, 0.8); tw.tween_callback(l.queue_free)
@@ -112,16 +129,16 @@ func _process(dt: float) -> void:
 	if w == null or not is_instance_valid(w): return
 	over.queue_redraw(); map.queue_redraw(); t -= dt; var p := g.me()
 	shown_money = lerpf(shown_money, p.money, 1.0 - exp(-dt * 10.0)); money.text = "$ %d" % int(round(shown_money))
-	power.text = "Power  %d / %d" % [p.used, p.made]; power.add_theme_color_override("font_color", UI.RED if p.used > p.made else UI.INK)
-	rank.text = "Rank %d%s" % [p.rank + 1, "   %d point%s to spend" % [p.points, "" if p.points == 1 else "s"] if p.points > 0 else ""]; rank.add_theme_color_override("font_color", UI.GOLD if p.points > 0 else UI.DIM)
+	power.text = Lang.f("Power  %d / %d", [p.used, p.made]); power.add_theme_color_override("font_color", UI.RED if p.used > p.made else UI.INK)
+	rank.text = Lang.f("Rank %d", p.rank + 1) + ("   " + Lang.f("points to spend: %d", p.points) if p.points > 0 else ""); rank.add_theme_color_override("font_color", UI.GOLD if p.points > 0 else UI.DIM)
 	info.visible = Cfg.on("mod_info")
 	if t > 0.0: return
 	t = 0.15
 	if info.visible:
 		var n := 0
 		n = p.units
-		info.text = "%02d:%02d    %d fps    %d units    +$%d a minute    %d destroyed, %d lost" % [int(w.time) / 60, int(w.time) % 60, Engine.get_frames_per_second(), n, p.per_min(), p.killed, p.lost]
-	_powers(p); _tips(); _selection(); _roster()
+		info.text = "    ".join(["%02d:%02d" % [int(w.time) / 60, int(w.time) % 60], Lang.f("%d fps", Engine.get_frames_per_second()), Lang.f("%d units", n), Lang.f("+$%d a minute", p.per_min()), Lang.f("towns %d / %d", [w.towns.filter(func(x): return x.owner == w.me).size(), w.towns.size()]), Lang.f("%d destroyed", p.killed), Lang.f("%d lost", p.lost)])
+	_powers(p); _tips(); _selection(); _roster(); _calls()
 
 ## Who is in this battle, shown when there are more than two sides or real people.
 func _roster() -> void:
@@ -129,7 +146,7 @@ func _roster() -> void:
 	if l.size() < 3 and not w.net_on: return
 	if who.get_child_count() == 0: for q in l: who.add_child(UI.label("", 17))
 	for i in mini(l.size(), who.get_child_count()):
-		var q: P = l[i]; var t2: Label = who.get_child(i); t2.text = "%s%s" % [q.name, "  defeated" if q.out else ("  ally" if q.id != w.me and not w.foe(q.id, w.me) else "")]
+		var q: P = l[i]; var t2: Label = who.get_child(i); t2.text = "%s  %s" % [Lang.t(q.name), Lang.t("defeated" if q.out else ("ally" if q.id != w.me and not w.foe(q.id, w.me) else ""))]
 		t2.add_theme_color_override("font_color", w.colors[q.id].lightened(0.45) if not q.out else UI.DIM); t2.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.8)); t2.add_theme_constant_override("shadow_outline_size", 2)
 
 func _tips() -> void:
@@ -138,17 +155,17 @@ func _tips() -> void:
 	var first := true
 	for i in TIPS.size():
 		var k: String = TIPS[i][0]; var done: bool = w.towns.any(func(q): return q.owner == w.me) if k == "town" else (w.over if k == "win" else w.has(w.me, k)); var l: Label = tips.get_child(i)
-		l.visible = not done and (first or k == "win"); l.text = ("Next:  " if first and k != "win" else "Goal:  ") + TIPS[i][1]; l.add_theme_color_override("font_color", UI.GOLD if first else UI.DIM); l.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.8)); l.add_theme_constant_override("shadow_outline_size", 2)
+		l.visible = not done and (first or k == "win"); l.text = Lang.t("Next:" if first and k != "win" else "Goal:") + "  " + Lang.t(TIPS[i][1]); l.add_theme_color_override("font_color", UI.GOLD if first else UI.DIM); l.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.8)); l.add_theme_constant_override("shadow_outline_size", 2)
 		if not done: first = false
 
 func _powers(p: P) -> void:
 	if pw_box.get_child_count() == 0:
 		for k in Data.POWERS:
-			var b := UI.button("", func(): g.power(k), 18, 220); b.alignment = HORIZONTAL_ALIGNMENT_LEFT; b.tooltip_text = Data.POWERS[k].desc; b.set_meta("k", k); pw_box.add_child(b)
+			var b := UI.button("", func(): g.power(k), 18, 220); b.alignment = HORIZONTAL_ALIGNMENT_LEFT; b.tooltip_text = Lang.t(Data.POWERS[k].desc); b.set_meta("k", k); pw_box.add_child(b)
 	for b in pw_box.get_children():
 		var k: String = b.get_meta("k"); var d: Dictionary = Data.POWERS[k]; var own := p.powers.has(k); var key: String = "[%s]  " % d.key if Cfg.on("mod_hotkeys") else ""
 		b.visible = own or p.points >= d.cost; b.disabled = own and p.powers[k] > 0.0
-		b.text = key + d.name + ("" if own and p.powers[k] <= 0.0 else ("   %ds" % int(p.powers[k]) if own else "   unlock (%d)" % d.cost))
+		b.text = key + Lang.t(d.name) + ("" if own and p.powers[k] <= 0.0 else ("   %ds" % int(p.powers[k]) if own else "   " + Lang.f("unlock (%d)", d.cost)))
 
 func _selection() -> void:
 	var s := g.sel; var k := "" if s.is_empty() else ("%s%d" % [s[0].kind, s.size()]); var b: Building = s[0] if s.size() == 1 and s[0] is Building else null
@@ -158,14 +175,25 @@ func _selection() -> void:
 	if k + str(Cfg.v.mod_compact) != sig: sig = k + str(Cfg.v.mod_compact); _rebuild(b)
 	if s.is_empty(): return
 	var e := s[0]
-	if s.size() == 1 or b: desc_l.text = "%d / %d health%s" % [ceil(e.hp), e.maxhp, "    " + Data.VET[e.level].name if e.level > 0 else ""]
-	if s.size() == 1 and e is Unit and e.inf: desc_l.text += "    In a trench" if e.inside and not e.hid else ("    Inside" if e.hid else ("    In cover" if not e.guards.is_empty() else ""))
+	if s.size() == 1 or b: desc_l.text = Lang.f("%d / %d health", [ceil(e.hp), e.maxhp]) + ("    " + Lang.t(Data.VET[e.level].name) if e.level > 0 else "")
+	if s.size() == 1 and e is Unit and e.inf: desc_l.text += "    " + Lang.t("In a trench" if e.inside and not e.hid else ("Inside" if e.hid else ("In cover" if not e.guards.is_empty() else "")))
+	if s.size() == 1 and (not b or b.done): desc_l.text += _facts(e)
 	if b:
 		prog.visible = not b.done or not b.queue.is_empty(); prog.value = b.prog if not b.done else (b.qt / Data.UNITS[b.queue[0]].time if not b.queue.is_empty() else 0.0)
-		if not b.done: desc_l.text = "Under construction  %d %%" % int(b.prog * 100)
+		if not b.done: desc_l.text = Lang.f("Under construction  %d %%", int(b.prog * 100))
 	else: prog.visible = false
 	var pl := g.me()
 	for x in btns: if is_instance_valid(x[0]): x[0].disabled = not x[1].call(pl)
+
+## Weapon, speed and sight of one selected unit or building.
+func _facts(e: Ent) -> String:
+	var l := []; var wp: Dictionary = e.weap if e.kind != "droneop" else Data.DRONE
+	if wp.has("dmg"): l.append(Lang.f("Damage %d", roundi(wp.dmg * e.vet().dmg * wp.get("burst", 1)))); l.append(Lang.f("Range %d m", roundi(wp.range if e.kind != "droneop" else e.drone_range())))
+	if e is Unit: l.append(Lang.f("Speed %d km/h", roundi(e.data.speed * 3.6)))
+	l.append(Lang.f("Sight %d m", roundi(w.sight_of(e))))
+	if e.downs > 0: l.append(Lang.f("Kills %d", e.downs))
+	var out := ""; for i in l.size(): out += ("\n" if i % 3 == 0 else "    ") + l[i]
+	return out
 
 func _rebuild(b: Building) -> void:
 	for c in grid.get_children() + chips.get_children() + qbox.get_children(): c.queue_free()
@@ -174,16 +202,16 @@ func _rebuild(b: Building) -> void:
 	var small := Cfg.on("mod_compact"); var e := g.sel[0]; portrait.texture = Icons.tex.get(e.kind); portrait.custom_minimum_size = Vector2(96, 76) if small else Vector2(150, 120); grid.columns = 9 if small else 7
 	var kinds := {}
 	for x in g.sel: kinds[x.kind] = kinds.get(x.kind, 0) + 1
-	name_l.text = e.data.name if kinds.size() == 1 else "%d units" % g.sel.size()
+	name_l.text = Lang.t(e.data.name) if kinds.size() == 1 else Lang.f("%d units", g.sel.size())
 	if e.kind == "rifle" or e.kind == "rpg": if kinds.size() == 1: name_l.text += "  x%d" % g.sel.size()
-	if g.sel.size() > 1: desc_l.text = e.data.get("desc", "") if kinds.size() == 1 else ""
+	if g.sel.size() > 1: desc_l.text = Lang.t(e.data.get("desc", "")) if kinds.size() == 1 else ""
 	if kinds.size() > 1:
 		for k in kinds: var h := VBoxContainer.new(); var i := TextureRect.new(); i.texture = Icons.tex.get(k); i.custom_minimum_size = Vector2(48, 38); i.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; h.add_child(i); h.add_child(UI.label(str(kinds[k]), 16, UI.DIM)); chips.add_child(h)
 	if e.team != w.me: return
 	if b:
 		if b.done:
 			for k in Data.UNITS: if Data.UNITS[k].from == b.kind: var d: Dictionary = Data.UNITS[k]; _cmd(k, d.name, d.cost, d.key, d.desc + ("\nNeeds: " + Data.BUILDINGS[d.needs].name if d.has("needs") else ""), g.train.bind(k), func(p): return p.money >= d.cost and (not d.has("needs") or w.has(w.me, d.needs)) and b.queue.size() < 8)
-			for i in b.queue.size(): var q := Button.new(); q.icon = Icons.tex.get(b.queue[i]); q.expand_icon = true; q.custom_minimum_size = Vector2(46, 40); q.tooltip_text = "Click to cancel and get the money back"; q.focus_mode = Control.FOCUS_NONE; q.pressed.connect(func(): g.untrain(b, i)); qbox.add_child(q)
+			for i in b.queue.size(): var q := Button.new(); q.icon = Icons.tex.get(b.queue[i]); q.expand_icon = true; q.custom_minimum_size = Vector2(46, 40); q.tooltip_text = Lang.t("Click to cancel and get the money back"); q.focus_mode = Control.FOCUS_NONE; q.pressed.connect(func(): g.untrain(b, i)); qbox.add_child(q)
 		if Shelter.room(b) > 0 and not Shelter.people(b).is_empty(): _cmd("", "Everyone out", 0, "", "Soldiers leave", g.empty, func(_p): return true)
 		_cmd("", "Sell" if b.done else "Cancel", 0, "Del", "Get part of the cost back", g.sell, func(_p): return true)
 	elif kinds.has("digger") and kinds.size() == 1:
@@ -198,14 +226,21 @@ func _rebuild(b: Building) -> void:
 			_cmd("", "Auto: on" if g.sel.any(func(x): return x.kind == "droneop" and x.auto_drone) else "Auto: off", 0, "D", "Operators launch drones by themselves", g.toggle_auto, func(_p): return true)
 
 func _cmd(ic: String, n: String, cost: int, key: String, tip: String, f: Callable, can: Callable) -> void:
-	var small := Cfg.on("mod_compact"); var b := Button.new(); b.custom_minimum_size = Vector2(84, 62) if small else Vector2(118, 92); b.focus_mode = Control.FOCUS_NONE; b.tooltip_text = n + ("   $%d" % cost if cost > 0 else "") + "\n" + tip; b.pressed.connect(func(): w.snd("click", Vector2.INF); f.call()); b.clip_contents = true
+	var small := Cfg.on("mod_compact"); var b := Button.new(); b.custom_minimum_size = Vector2(84, 62) if small else Vector2(118, 92); b.focus_mode = Control.FOCUS_NONE; b.tooltip_text = Lang.t(n) + ("   $%d" % cost if cost > 0 else "") + "\n" + Lang.t(tip); b.pressed.connect(func(): w.snd("click", Vector2.INF); f.call()); b.clip_contents = true
 	if ic != "": var i := TextureRect.new(); i.texture = Icons.tex.get(ic); i.set_anchors_preset(Control.PRESET_FULL_RECT); i.offset_bottom = -24 if not small else -8; i.offset_top = 3; i.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; i.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED; i.mouse_filter = Control.MOUSE_FILTER_IGNORE; b.add_child(i)
 	var l := UI.label(n, 13 if small else 15); l.set_anchors_preset(Control.PRESET_BOTTOM_WIDE if ic != "" else Control.PRESET_FULL_RECT); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; l.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM if ic != "" else VERTICAL_ALIGNMENT_CENTER; l.offset_bottom = -4; l.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	if small and ic != "": l.text = ""
+	else: _fit(l, 80.0 if small else 114.0)
 	b.add_child(l)
 	if Cfg.on("mod_hotkeys"): var q := UI.label(key, 15, UI.GOLD, true); q.position = Vector2(7, 3); b.add_child(q)
 	if cost > 0: var c := UI.label(str(cost), 14, UI.DIM); c.set_anchors_preset(Control.PRESET_TOP_RIGHT); c.offset_left = -50; c.offset_right = -6; c.offset_top = 3; c.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; b.add_child(c)
 	b.disabled = not can.call(g.me()); grid.add_child(b); btns.append([b, can])
+
+## Smaller letters when a word is longer than its button.
+func _fit(l: Label, wd: float) -> void:
+	var z := l.get_theme_font_size("font_size")
+	while z > 9 and UI.theme.default_font.get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, z).x > wd: z -= 1
+	l.add_theme_font_size_override("font_size", z)
 
 func _overlay() -> void:
 	if g.flying: return

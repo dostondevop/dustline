@@ -22,6 +22,11 @@ var log_in := []             # [time, amount]
 var earned := 0
 var killed := 0
 var lost := 0
+var trained := 0
+var razed := 0
+var taken := 0
+var tally := []              # for the table after the battle: trained, destroyed, lost, buildings, towns, earned
+func sums() -> Array: return [trained, killed, lost, razed, taken, earned]
 var clock := 0.0
 var last_alarm := -99.0
 var net_min := -1

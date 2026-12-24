@@ -297,7 +297,7 @@ func _towns(dt: float) -> void:
 			if t.by != by: t.by = by; t.prog = 0.0
 			t.prog += dt / 8.0
 			if t.prog >= 1.0:
-				var old: int = t.owner; t.owner = by; t.prog = 0.0; t.by = -1; paint_town(t); players[by].add_xp(300, self); say(by, "Town captured: +$%d a minute" % int(Data.TOWN_INCOME * 60 / Data.TOWN_EVERY), t.p); ring_bell(by, "ready")
+				var old: int = t.owner; t.owner = by; players[by].taken += 1; t.prog = 0.0; t.by = -1; paint_town(t); players[by].add_xp(300, self); say(by, "Town captured: +$%d a minute" % int(Data.TOWN_INCOME * 60 / Data.TOWN_EVERY), t.p); ring_bell(by, "ready")
 				if old < 8: say(old, "%s took one of your towns" % players[by].name, t.p, true); ring_bell(old, "alarm")
 		else: t.prog = maxf(0.0, t.prog - dt / 8.0)
 
@@ -313,13 +313,14 @@ func _check() -> void:
 
 func finish(s: int) -> void:
 	if over: return
-	over = true; winner = s; ev(["end", s]); ended.emit(s == side[me])
+	over = true; winner = s; for p in players: p.tally = p.sums()
+	ev(["sum", players.map(func(p): return p.tally)]); ev(["end", s]); ended.emit(s == side[me])
 
 ## A player without buildings is out. Their last units give up.
 func knock_out(i: int) -> void:
 	var p := players[i]; p.out = true; say(-1, "%s is defeated" % p.name, p.home)
 	for e in ents.duplicate(): if e.team == i and not e.dead: kill(e, -1, null)
-	ev(["out", i])
+	ev(["gone", i])
 
 # --- weapons ---------------------------------------------------------------------------------------
 
@@ -384,7 +385,7 @@ func hurt(e: Ent, amount: float, type: String, team: int, by: Ent, dir := Vector
 	e.hp -= Data.damage(amount, type, e.armor); e.last_hit = time
 	if e.team < 8 and foe(e.team, team) and (e.is_b or e.kind == "truck" or e.kind == "digger"):
 		var p := players[e.team]
-		if time - p.last_alarm > 14.0: p.last_alarm = time; say(e.team, "Your %s is under attack" % e.data.name.to_lower(), e.p2, true); ring_bell(e.team, "alarm")
+		if time - p.last_alarm > 14.0: p.last_alarm = time; say(e.team, "Under attack: %s" % e.data.name, e.p2, true); ring_bell(e.team, "alarm")
 	if e.hp <= 0.0: kill(e, team, by, dir); return
 	if by and not by.dead and foe(by.team, e.team) and e is Unit and e.target == null and e.can_hit(by) and e.order == "idle" and e.inside == null and e.gap_to(by) < 75.0:
 		e.target = by
@@ -392,9 +393,9 @@ func hurt(e: Ent, amount: float, type: String, team: int, by: Ent, dir := Vector
 
 func kill(e: Ent, team: int, by: Ent, dir := Vector2.ZERO) -> void:
 	if e.dead: return
-	e.dead = true; by_id.erase(e.id); var cost: float = e.data.get("cost", 0) / float(e.data.get("count", 1)); ev(["k", e.id, dir, e.boom if e is Unit else 0.0])
+	e.dead = true; by_id.erase(e.id); var cost: float = e.data.get("cost", 0) / float(e.data.get("count", 1)); ev(["k", e.id, dir, e.boom if e is Unit else 0.0, by.id if by and not by.dead else 0])
 	if team >= 0 and team < 8 and foe(team, e.team):
-		players[team].killed += 1; players[team].add_xp(cost * 0.8, self)
+		players[team].killed += 1; players[team].razed += int(e.is_b); players[team].add_xp(cost * 0.8, self)
 		if by and not by.dead: by.gain(clampf(cost / 700.0, 0.12, 2.0))
 	if e.team < 8: players[e.team].lost += 1
 	var p := e.position; var show := eye(e.p2)
@@ -431,7 +432,7 @@ func drop_wreck(wk: Dictionary) -> void: wk.t = 0.0; ev(["wr", wk.id])
 func _collapse(b: Building) -> void:
 	if b.data.has("open"):                                 # a trench caves in; the scar in the ground stays
 		if eye(b.p2): for i in 8: fx.puff(b.position + Vector3(randf_range(-6, 6), 0.4, 0).rotated(Vector3.UP, b.rotation.y), fx.rnd(1.5) + Vector3(0, 2, 0), 1.5, 5.0, 2.5, Color(fx.dust, 0.6), 0, 0.1, 1.2)
-		if b.team == me: message.emit("%s lost" % b.data.name, b.p2, true)
+		if b.team == me: message.emit("Lost: %s" % b.data.name, b.p2, true)
 		ents.erase(b); by_id.erase(b.id); b.queue_free(); return
 	var show := eye(b.p2) or (b.civ and not headless); var sz: Vector2 = b.data.size
 	if show:
@@ -451,8 +452,8 @@ func _collapse(b: Building) -> void:
 	if not b.civ:
 		if not b.data.has("open"): land.block_rect(b.p2, sz, b.rotation.y, false, 0.8)
 		players[b.team].recount(self)
-		if b.team == me: message.emit("%s lost" % b.data.name, b.p2, true)
-		elif b.known and foe(b.team, me): message.emit("Enemy %s destroyed" % b.data.name.to_lower(), b.p2, false)
+		if b.team == me: message.emit("Lost: %s" % b.data.name, b.p2, true)
+		elif b.known and foe(b.team, me): message.emit("Enemy building destroyed: %s" % b.data.name, b.p2, false)
 
 func shake(p: Vector2, s: float) -> void:
 	if cam: cam.shake = maxf(cam.shake, s * clampf(1.4 - cam.at.distance_to(p) / 110.0, 0.0, 1.0))
@@ -668,7 +669,7 @@ func deploy(b: Building, k: String) -> void:
 		var p := out
 		if layer == "air": p = b.p2 + Vector2(randf_range(-8, 8), randf_range(-4, 4)).rotated(-b.rotation.y)
 		elif layer == "": p = land.cell_mid(land.free_cell(land.cell(out + Vector2(i * 1.3 - n * 0.6, 0)))) + Vector2(randf_range(-0.7, 0.7), randf_range(-0.7, 0.7))
-		var u := add_unit(k, b.team, p, b.rotation.y); u.squad = squads; list.append(u)
+		var u := add_unit(k, b.team, p, b.rotation.y); u.squad = squads; players[b.team].trained += 1; list.append(u)
 	if k == "truck": send_truck(list[0])
 	elif k == "jet": pass
 	elif b.rally != Vector2.INF: order_move(list, b.rally, false)
@@ -773,6 +774,7 @@ func apply(a: Array) -> void:
 		"k":
 			var e := get_ent(a[1])
 			if e is Unit: e.boom = a[3]
+			var by := get_ent(a[4]); if by: by.downs += 1
 			if e: kill(e, -1, null, a[2])
 		"g": var e := get_ent(a[1]); if e: gone(e)
 		"in": var e := get_ent(a[1]); var b := get_ent(a[2]); if e is Unit and b is Building: Shelter.leave(self, e); Shelter.enter(self, e, b, a[3])
@@ -789,5 +791,6 @@ func apply(a: Array) -> void:
 		"say": if a[1] == me or a[1] == -1: message.emit(a[2], a[3], a[4])
 		"bell": if a[1] == me: snd(a[2], Vector2.INF)
 		"vet": var e := get_ent(a[1]); if e: e.level = a[2]; e.maxhp = a[3]
-		"out": players[a[1]].out = true
+		"gone": players[a[1]].out = true
+		"sum": for i in 8: players[i].tally = a[1][i]
 		"end": over = true; winner = a[1]; ended.emit(a[1] == side[me])

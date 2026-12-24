@@ -23,6 +23,7 @@ var dead := false
 var sel := false
 var level := 0
 var kills := 0.0
+var downs := 0
 var data := {}
 var body: Node3D
 var hull: MeshInstance3D
@@ -86,7 +87,7 @@ func civ_like() -> bool: return team > 7
 func vet() -> Dictionary: return Data.VET[level]
 
 func gain(cost: float) -> void:
-	kills += cost
+	kills += cost; downs += 1
 	var l := Data.vet_for(kills)
 	if l > level:
 		var f := hp / maxhp; maxhp *= Data.VET[l].hp / Data.VET[level].hp; hp = maxhp * f; level = l

@@ -9,7 +9,8 @@ func _ready() -> void:
 	UI.setup(); get_tree().auto_accept_quit = true
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("test=") and ResourceLoader.exists("res://tests/%s.gd" % a.trim_prefix("test=")):
-			var n: Node = load("res://tests/%s.gd" % a.trim_prefix("test=")).new(); n.set("main", self); add_child(n); return
+			var sc: GDScript = load("res://tests/%s.gd" % a.trim_prefix("test=")); if sc == null or not sc.can_instantiate(): print("test does not compile"); get_tree().quit(1); return
+			var n: Node = sc.new(); n.set("main", self); add_child(n); return
 	if "selfcheck" in OS.get_cmdline_user_args(): _selfcheck(); return
 	if Cfg.needs_restart() and not OS.get_cmdline_args().has("--rendering-method"): Cfg.restart(); return      # start with the renderer this PC should use
 	Cfg.apply_window(); Net.starting.connect(start); open_menu()
@@ -34,7 +35,7 @@ func start(c: Dictionary) -> void:
 	play.leave.connect(func(): Net.close(); open_menu()); play.quit.connect(func(): Net.close(); get_tree().quit()); play.again.connect(func(): start(c)); for i in 3: await get_tree().process_frame
 	if c.get("net", false):
 		if not Net.on: sh.queue_free(); open_menu(); return
-		(sh.get_child(0).get_child(0) as Label).text = "Waiting for the others"; Net.closed.connect(_lost, CONNECT_ONE_SHOT); Net.go.connect(func(): sh.queue_free(), CONNECT_ONE_SHOT); Net.loaded(here.w)
+		(sh.get_child(0).get_child(0) as Label).text = Lang.t("Waiting for the others"); Net.closed.connect(_lost, CONNECT_ONE_SHOT); Net.go.connect(func(): sh.queue_free(), CONNECT_ONE_SHOT); Net.loaded(here.w)
 	else: sh.queue_free()
 
 func _lost(why: String) -> void:

@@ -23,9 +23,9 @@ static func setup() -> void:
 	theme.set_stylebox("panel", "PanelContainer", box(Color(0.045, 0.045, 0.04, 0.80), Color(1, 1, 1, 0.07), 6, 14)); theme.set_stylebox("panel", "TooltipPanel", box(Color(0.04, 0.04, 0.035, 0.96), Color(1, 1, 1, 0.15), 4, 10)); theme.set_color("font_color", "Label", INK); theme.set_color("font_color", "TooltipLabel", INK)
 
 static func label(t: String, size := 20, c := INK, b := false) -> Label:
-	var l := Label.new(); l.text = t; l.add_theme_font_size_override("font_size", size); l.add_theme_color_override("font_color", c)
+	var l := Label.new(); l.text = Lang.t(t); l.add_theme_font_size_override("font_size", size); l.add_theme_color_override("font_color", c)
 	if b: l.add_theme_font_override("font", bold)
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE; return l
 
 static func button(t: String, f: Callable, size := 24, w := 320.0) -> Button:
-	var b := Button.new(); b.text = t; b.custom_minimum_size = Vector2(w, size * 2.1); b.add_theme_font_size_override("font_size", size); b.pressed.connect(f); b.focus_mode = Control.FOCUS_NONE; return b
+	var b := Button.new(); b.text = Lang.t(t); b.custom_minimum_size = Vector2(w, size * 2.1); b.add_theme_font_size_override("font_size", size); b.pressed.connect(f); b.focus_mode = Control.FOCUS_NONE; return b

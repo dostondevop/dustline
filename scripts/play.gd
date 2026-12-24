@@ -65,6 +65,7 @@ func select(list: Array, add := false) -> void:
 	if sel.size() > 1 and sel.any(func(e): return e is Unit):
 		for e in sel.duplicate(): if e is Building: e.select(false); sel.erase(e)
 	sel.sort_custom(func(a, b): return a.data.cost > b.data.cost); hud.sig = ""; insignia()
+	if not sel.is_empty() and sel[0] is Unit and own(sel[0]) and not add: var u: Unit = sel[0]; hud.radio.say("pick_d" if u.kind == "digger" else ("pick_a" if u.armor == "air" else ("pick" if u.inf else "pick_v")))
 
 func insignia() -> void:
 	for e in sel:
@@ -96,6 +97,7 @@ func order_at(p: Vector2, e: Ent, attack := false) -> void:
 		for b in sel: if b is Building and own(b): b.rally = p; w.cmd("rally", [b.id, p]); mark(p, UI.GREEN)
 		return
 	w.snd("order", Vector2.INF)
+	hud.radio.say("attack" if attack or (e and w.foe(e.team, w.me)) else ("enter" if e is Building and Shelter.may_enter(w, e, w.me) and u.any(func(x): return x.inf) else "move"))
 	if e is Building and Shelter.owner(e) >= 0 and w.foe(Shelter.owner(e), w.me): attack = true
 	if e and (w.foe(e.team, w.me) or (e.team == World.NOBODY and attack)): w.cmd("attack", [ids(u), e.id]); mark(e.p2, UI.RED); return
 	if e is Building and w.mine(e) and (not e.done or e.hp < e.maxhp):
@@ -146,7 +148,7 @@ func toggle_auto() -> void:
 func start_place(k: String) -> void:
 	var d: Dictionary = Data.BUILDINGS[k]
 	if me().money < d.cost: w.say(w.me, "Not enough money"); return
-	if d.has("needs") and not w.has(w.me, d.needs): w.say(w.me, "Build a %s first" % Data.BUILDINGS[d.needs].name.to_lower()); return
+	if d.has("needs") and not w.has(w.me, d.needs): w.say(w.me, "Build this first: %s" % Data.BUILDINGS[d.needs].name); return
 	cancel(); place_kind = k; ghost = Node3D.new(); w.add_child(ghost); ghost_mat = StandardMaterial3D.new(); ghost_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; ghost_mat.emission_enabled = true; var m := Art.get_model(k, 1)
 	var h := MeshInstance3D.new(); h.mesh = m.hull; h.material_override = ghost_mat; ghost.add_child(h); ghost.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; ghost.position.y = -90
 
@@ -167,7 +169,7 @@ func _piloted(d: Drone) -> void:
 	ship = d; ship.body.visible = false; flying = true; dead_t = -1.0
 	cam.locked = true; cam.fov = 92.0; cam.near = 0.12; hud.root.visible = false; hud.feed.visible = true; hud.osd_show(true)
 	if not autotest: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-	fly_snd = AudioStreamPlayer.new(); fly_snd.stream = Snd.loop("fly"); fly_snd.volume_db = -14; add_child(fly_snd); fly_snd.play()
+	hud.radio.say("fly"); fly_snd = AudioStreamPlayer.new(); fly_snd.stream = Snd.loop("fly"); fly_snd.volume_db = -14; add_child(fly_snd); fly_snd.play()
 
 func land_view() -> void:
 	flying = false; dead_t = -1.0; cam.locked = false; cam.fov = 26.0; cam.near = 0.5; hud.root.visible = true; hud.feed.visible = false; hud.osd_show(false); Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -178,7 +180,7 @@ func _fly(dt: float) -> void:
 	var m: ShaderMaterial = hud.feed.material; w.look.follow(0, true)
 	if not is_instance_valid(ship) or ship.dead:
 		if dead_t < 0.0: dead_t = 0.0; w.snd("static", Vector2.INF); if fly_snd: fly_snd.stop()
-		dead_t += dt; m.set_shader_parameter("dead", clampf(dead_t * 5.0, 0.0, 1.0)); m.set_shader_parameter("signal", 0.1); hud.osd_mid.text = ""; hud.osd.text = ""; hud.osd_low.text = "NO SIGNAL"; hud.cross.visible = false
+		dead_t += dt; m.set_shader_parameter("dead", clampf(dead_t * 5.0, 0.0, 1.0)); m.set_shader_parameter("signal", 0.1); hud.osd_mid.text = ""; hud.osd.text = ""; hud.osd_low.text = Lang.t("NO SIGNAL"); hud.cross.visible = false
 		if dead_t > 0.9: land_view()
 		return
 	var tr := ship.get_global_transform_interpolated(); var s := ship.signal_q(); cam.position = tr.origin + Vector3(0, 0.05, 0); cam.rotation = Vector3(ship.tilt, ship.yaw, clampf(-ship.vel.rotated(Vector3.UP, -ship.yaw).x * 0.02, -0.4, 0.4)); cam.at = ship.p2; cam.dist = 60.0; cam.want = 60.0
@@ -191,7 +193,7 @@ func _fly(dt: float) -> void:
 	var fl := int(ship.age); var alt := maxf(0.0, ship.position.y - w.land.ground(ship.p2.x, ship.p2.y)); var volt := 25.2 * (0.84 + 0.16 * ship.life / 45.0)
 	hud.osd.text = "DUST-%02d\nLQ %d\nRSSI -%d" % [ship.id % 90 + 10, int(s * 99), int(48 + (1.0 - s) * 52)]
 	hud.osd_mid.text = "%03d\nALT %.1f M\n%d KM/H" % [int(fposmod(-rad_to_deg(ship.yaw), 360.0)), alt, int(ship.vel.length() * 3.6)]
-	hud.osd_low.text = "%.1f V    %d M    %02d:%02d%s" % [volt, int(dist), fl / 60, fl % 60, "\nLOW BATTERY" if ship.life < 10.0 and fmod(w.time, 0.8) < 0.5 else ("\nWEAK SIGNAL" if s < 0.3 and fmod(w.time, 0.8) < 0.5 else ("\nMouse steers   W S speed   Click explodes   Esc autopilot" if ship.age < 7.0 else ""))]
+	hud.osd_low.text = "%.1f V    %d M    %02d:%02d%s" % [volt, int(dist), fl / 60, fl % 60, "\n" + Lang.t("LOW BATTERY") if ship.life < 10.0 and fmod(w.time, 0.8) < 0.5 else ("\n" + Lang.t("WEAK SIGNAL") if s < 0.3 and fmod(w.time, 0.8) < 0.5 else ("\n" + Lang.t("Mouse steers   W S speed   Click explodes   Esc autopilot") if ship.age < 7.0 else ""))]
 	hud.cross.rotation = clampf(-ship.vel.rotated(Vector3.UP, -ship.yaw).x * 0.02, -0.4, 0.4); hud.cross.queue_redraw()
 
 # --- input ---------------------------------------------------------------------------------------------
@@ -248,7 +250,7 @@ func _place(keep: bool) -> void:
 	for u in w.ents: if u.team == w.me and u.kind == "digger" and (u.sel or not units().any(func(x): return x.kind == "digger")): var d: float = u.p2.distance_to(p) + (60.0 if u.order == "build" else 0.0); if d < bd: bd = d; dg = u
 	if dg == null: cancel(); return
 	if not w.can_place(place_kind, p, place_yaw, w.me): w.say(w.me, "Can't build there" if place_kind != "yard" else "A shipyard needs deep water next to it"); return
-	w.cmd("place", [place_kind, p, place_yaw, dg.id]); w.snd("order", Vector2.INF)
+	w.cmd("place", [place_kind, p, place_yaw, dg.id]); w.snd("order", Vector2.INF); hud.radio.say("build")
 	if not keep: cancel()
 
 func _key(e: InputEventKey) -> void:
@@ -285,7 +287,7 @@ func _process(dt: float) -> void:
 	if sel.size() != n: hud.sig = ""
 	if flying: _fly(dt); return
 	w.look.follow(cam.dist)
-	hud.hint.text = "Attack where?" if aim == "amove" else ("%s: click the target" % Data.POWERS[aim].name if aim != "" else ("Click to build    Tab turns it    Shift keeps building" if place_kind != "" else ""))
+	hud.hint.text = Lang.t("Attack where?") if aim == "amove" else (Lang.f("%s: click the target", Lang.t(Data.POWERS[aim].name)) if aim != "" else (Lang.t("Click to build    Tab turns it    Shift keeps building") if place_kind != "" else ""))
 	if ended or paused: return
 	var vs := get_viewport().get_visible_rect().size; var m := mouse(); var v := Vector2(Input.get_axis("ui_left", "ui_right"), Input.get_axis("ui_up", "ui_down"))
 	if Cfg.on("mod_edge") and get_window().has_focus() and not pressing and Rect2(-2, -2, vs.x + 4, vs.y + 4).has_point(m) and not autotest:
@@ -321,13 +323,14 @@ func _no() -> void:
 	else: pause(true)
 
 func _settings() -> void:
-	var s := SettingsUI.new(); var c := CenterContainer.new(); c.theme = UI.theme; c.set_anchors_preset(Control.PRESET_FULL_RECT); c.add_child(s); hud.add_child(c); pause_ui.visible = false; s.closed.connect(func(): c.queue_free(); if pause_ui: pause_ui.visible = true)
+	var s := SettingsUI.new(); var c := CenterContainer.new(); c.theme = UI.theme; c.set_anchors_preset(Control.PRESET_FULL_RECT); c.add_child(s); hud.add_child(c); pause_ui.visible = false; s.closed.connect(func(): c.queue_free(); if pause_ui: pause_ui.visible = true); s.relang.connect(func(): c.queue_free(); hud.relang(); pause(true); _settings())
 
-func _sheet(title: String, text: String, bs: Array) -> Control:
+func _sheet(title: String, text: String, bs: Array, table: Control = null) -> Control:
 	var bg := ColorRect.new(); bg.color = Color(0, 0, 0, 0.45); bg.set_anchors_preset(Control.PRESET_FULL_RECT); bg.theme = UI.theme; var c := CenterContainer.new(); c.set_anchors_preset(Control.PRESET_FULL_RECT); bg.add_child(c); var p := PanelContainer.new(); c.add_child(p); var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 10); p.add_child(v)
 	var t := UI.label(title, 40); t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(t)
 	if text != "": v.add_child(UI.label(text, 20, UI.DIM))
-	for b in bs: v.add_child(UI.button(b[0], b[1]))
+	for b in bs: var q := UI.button(b[0], b[1]); q.size_flags_horizontal = Control.SIZE_SHRINK_CENTER; v.add_child(q)
+	if table: v.add_child(table); v.move_child(table, 1)
 	hud.add_child(bg); return bg
 
 func _ended(win: bool) -> void:
@@ -335,10 +338,22 @@ func _ended(win: bool) -> void:
 	if flying: land_view()
 	cancel()
 	if pause_ui: pause(false)
-	ended = true; won = win; w.snd("rank" if win else "alarm", Vector2.INF); await get_tree().create_timer(2.5).timeout; _score()
+	ended = true; won = win; w.snd("rank" if win else "alarm", Vector2.INF); hud.radio.free_at = 0.0; hud.radio.say("win" if win else "lose", true); await get_tree().create_timer(2.5).timeout; _score()
 
 func _score() -> void:
-	var p := me(); var l := []
+	var l := []
 	if not w.net_on: l.append(["Play again", func(): again.emit()])
 	l.append(["Main menu", func(): leave.emit()]); l.append(["Exit game", _sure.bind("Exit to Windows?", func(): quit.emit())])
-	pause_ui = _sheet("Victory" if won else "Defeat", "Time  %d:%02d\nEnemies destroyed  %d\nLosses  %d\nMoney earned  $%d" % [int(w.time) / 60, int(w.time) % 60, p.killed, p.lost, p.earned], l)
+	pause_ui = _sheet("Victory" if won else "Defeat", "", l, _table())
+
+## Everyone's numbers after the battle, best army first.
+func _table() -> Control:
+	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 12); var tl := UI.label(Lang.f("Battle time  %s", "%d:%02d" % [int(w.time) / 60, int(w.time) % 60]), 20, UI.DIM); tl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(tl)
+	var g := GridContainer.new(); g.columns = 7; g.add_theme_constant_override("h_separation", 34); g.add_theme_constant_override("v_separation", 8); v.add_child(g)
+	for h in ["", "Trained", "Destroyed", "Lost", "Buildings", "Towns taken", "Earned"]: g.add_child(UI.label(h, 17, UI.DIM))
+	var ps := w.players.filter(func(q): return q.on); ps.sort_custom(func(a, b): return int(w.side[a.id] == w.winner) * 1000000 + _sum(a)[1] > int(w.side[b.id] == w.winner) * 1000000 + _sum(b)[1])
+	for q in ps:
+		var n := UI.label("", 21, w.colors[q.id].lightened(0.45)); n.text = Lang.t(q.name); g.add_child(n); var s := _sum(q)
+		for i in 6: var x := UI.label("$%d" % s[i] if i == 5 else str(s[i]), 21, UI.INK); x.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; g.add_child(x)
+	return v
+func _sum(q: P) -> Array: return q.tally if q.tally.size() == 6 else q.sums()
