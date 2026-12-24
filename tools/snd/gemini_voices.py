@@ -2,7 +2,7 @@
 Run from the project folder: python3 tools/snd/gemini_voices.py tank en,ru,uz [--put]
 The key is never kept here: in the cloud the network adds it, elsewhere set GEMINI_API_KEY.
 Raw recordings go to build/voices (kept, so nothing is asked twice). --put cuts them and writes audio/voice."""
-import base64, json, os, re, sys, time, urllib.error, urllib.request, wave
+import base64, difflib, io, json, os, re, sys, time, urllib.error, urllib.request, wave
 import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 URL = "https://generativelanguage.googleapis.com/v1beta/interactions"; RAW = os.environ.get("VOICE_RAW", "build/voices")
@@ -10,6 +10,7 @@ MODELS = ["gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts"]        # the free
 VOICE = {"rifle": "Orus", "rpg": "Sadachbia", "droneop": "Leda", "digger": "Algenib", "truck": "Achird", "gun": "Fenrir", "tank": "Charon", "arty": "Rasalgethi",
          "aa": "Kore", "heli": "Algieba", "jet": "Erinome", "sea": "Alnilam", "hq": "Despina", "field": "Puck"}
 LANG = {"en": ("English", 0), "ru": ("Russian", 1), "uz": ("Uzbek", 2)}
+EARS = ["gemini-3.5-flash", "gemini-2.5-flash", "gemini-3.6-flash", "gemini-3.8-flash", "gemini-3.5-flash-lite"]
 RATE = 22050
 
 def sheet():
@@ -50,25 +51,63 @@ def find(o):
 def load(p):
     with wave.open(p) as w: assert w.getsampwidth() == 2; x = np.frombuffer(w.readframes(w.getnframes()), "<i2").astype(float).reshape(-1, w.getnchannels()).mean(1) / 32768; return x, w.getframerate()
 
-def cut(x, rate, n):
-    """n sentences: the n-1 longest silences part them. Refuses when a pause inside a sentence is nearly as long."""
-    h = rate // 100; e = np.sqrt(np.mean(x[:len(x) // h * h].reshape(-1, h) ** 2, 1)); loud = np.nonzero(e > max(e.max() * 0.03, 0.002))[0]
-    gaps = sorted(((b - a, a, b) for a, b in zip(loud, loud[1:]) if b - a > 12), reverse=True)
-    if len(gaps) < n - 1: raise ValueError(f"only {len(gaps) + 1} parts for {n} sentences")
-    if len(gaps) >= n and n > 1 and gaps[n - 1][0] > gaps[n - 2][0] * 0.75: raise ValueError(f"unclear pauses: {[g[0] / 100 for g in gaps[:n + 2]]} s")
-    at = sorted(gaps[:n - 1], key=lambda g: g[1]); a = [loud[0]] + [g[2] for g in at]; b = [g[1] for g in at] + [loud[-1]]
-    return [x[max(s - 4, 0) * h:(t + 10) * h] for s, t in zip(a, b)]
+def pieces(x, rate):
+    """The recording parted at every pause: (start, end) in hundredths of a second."""
+    h = rate // 100; e = np.sqrt(np.mean(x[:len(x) // h * h].reshape(-1, h) ** 2, 1)); loud = np.nonzero(e > max(e.max() * 0.03, 0.002))[0]; out = [[loud[0], loud[0]]]
+    for i in loud:
+        if i - out[-1][1] > 18: out.append([i, i])
+        out[-1][1] = i
+    out = [(int(p), int(q)) for p, q in out if q - p > 6]; power = [np.sqrt(np.mean(e[p:q] ** 2)) for p, q in out]; mid = np.median([v for v, (p, q) in zip(power, out) if q - p > 40])
+    alone = lambda i: (i == 0 or out[i][0] - out[i - 1][1] > 30) and (i == len(out) - 1 or out[i + 1][0] - out[i][1] > 30)
+    return [o for i, o in enumerate(out) if not (o[1] - o[0] < 26 and alone(i) and power[i] < mid * 0.5)]      # short quiet sounds on their own are breaths
+
+def ask_ears(sound, lang):
+    parts = [{"inline_data": {"mime_type": "audio/wav", "data": base64.b64encode(sound).decode()}}, {"text": f"Write down every {LANG[lang][0]} word that is spoken in this recording, one sentence on each line" + (", in Latin letters" if lang == "uz" else "") + ". Write numbers as words. Nothing else."}]
+    body = json.dumps({"contents": [{"parts": parts}], "generationConfig": {"temperature": 0}}).encode(); err = ""
+    for model in EARS:
+        try:
+            q = urllib.request.Request(URL.replace("interactions", f"models/{model}:generateContent"), body, {"Content-Type": "application/json", "x-goog-api-key": os.environ.get("GEMINI_API_KEY", "added-by-the-network")})
+            with urllib.request.urlopen(q, timeout=60) as f: return "".join(t.get("text", "") for t in json.load(f)["candidates"][0]["content"]["parts"])
+        except urllib.error.HTTPError as e: err = f"{model} {e.code} {e.read().decode(errors='replace')[:200]}"
+        except (TimeoutError, urllib.error.URLError, KeyError, ValueError) as e: err = f"{model} {e!r}"
+    raise ValueError("nobody could listen: " + err)
+
+def listen(who, lang):
+    """A listening model writes down the whole recording. It is not told what should be said, so this checks the words."""
+    p = f"{RAW}/{who}_{lang}.txt"
+    if not os.path.exists(p): t = ask_ears(open(f"{RAW}/{who}_{lang}.wav", "rb").read(), lang); open(p, "w", encoding="utf8").write(t)
+    return open(p, encoding="utf8").read()
+
+def same(a, b):
+    f = lambda t: re.sub(r"[\W_]", "", re.sub("[\u2018\u2019\u02bb\u02bc'`]", "", t.lower().replace("\u0451", "\u0435")))
+    return difflib.SequenceMatcher(None, f(a), f(b), False).ratio()
+
+def match(lines, at):
+    """Joins the pieces to sentences: long pauses part sentences, and every sentence should last as long as its letters need."""
+    n, m = len(lines), len(at); size = [len(re.sub(r"\W", "", t)) + 5 for t in lines]; dur = [(b - a) / 100 for a, b in at]; k = sum(dur) / sum(size); best = {(0, 0): (0.0, None)}
+    if m < n: raise ValueError(f"only {m} pieces for {n} sentences")
+    for i in range(1, n + 1):
+        for j in range(i, m - (n - i) + 1):
+            gap = min((at[j][0] - at[j - 1][1]) / 100, 1.5) if j < m else 0
+            c = [(best[(i - 1, q)][0] + gap * 1.5 - np.log(sum(dur[q:j]) / (k * size[i - 1])) ** 2 * 1.5, q) for q in range(i - 1, j) if (i - 1, q) in best]
+            if c: best[(i, j)] = max(c)
+    out = []; j = m
+    for i in range(n, 0, -1): q = best[(i, j)][1]; out.append((q, j)); j = q
+    out = out[::-1]; inside = [(at[q + 1][0] - at[q][1]) / 100 for i, j in out for q in range(i, j - 1)]; between = [(at[j][0] - at[j - 1][1]) / 100 for _, j in out[:-1]]
+    odd = [round(sum(dur[i:j]) / (k * z), 2) for (i, j), z in zip(out, size)]
+    return out, min(between), max(inside, default=0), odd
 
 def finish(x, rate):
     n = int(len(x) * RATE / rate); f = np.fft.rfft(x); k = n // 2 + 1; y = np.fft.irfft(f[:k] if len(f) >= k else np.pad(f, (0, k - len(f))), n) * n / len(x)
     y = np.tanh(y * 0.16 / np.sqrt(np.mean(y ** 2))); y *= 0.9 / max(np.abs(y).max(), 0.9); r = np.linspace(0, 1, 200); y[:200] *= r; y[-200:] *= r[::-1]; return y
 
 def put(who, lang):
-    names = sheet()[2][who][0]; x, rate = load(f"{RAW}/{who}_{lang}.wav"); parts = cut(x, rate, len(names))
-    for n, p in zip(names, parts):
-        y = finish(p, rate)
+    names = sheet()[2][who][0]; text = sheet()[1][who][LANG[lang][1]][1]; lines = text.split("\n"); x, rate = load(f"{RAW}/{who}_{lang}.wav"); at = pieces(x, rate); cuts, between, inside, odd = match(lines, at); h = rate // 100
+    heard = listen(who, lang); fit = same(text, heard); print(f"{who} {lang}: words {fit:.2f}, shortest pause between sentences {between:.2f} s, longest inside {inside:.2f} s, lengths {odd}")
+    if fit < 0.9 or max(odd) > 2.2 or min(odd) < 0.45 or between < 0.3: print("   NOT PUT. heard:", heard.replace("\n", " / ")); return
+    for n, (i, j) in zip(names, cuts):
+        y = finish(x[max(at[i][0] - 4, 0) * h:(at[j - 1][1] + 10) * h], rate)
         with wave.open(f"audio/voice/{lang}/{n}.wav", "wb") as w: w.setnchannels(1); w.setsampwidth(2); w.setframerate(RATE); w.writeframes((y * 32767).astype("<i2").tobytes())
-    print(who, lang, "put", len(parts), "seconds", [round(len(p) / rate, 1) for p in parts])
 
 if __name__ == "__main__":
     os.makedirs(RAW, exist_ok=True)
