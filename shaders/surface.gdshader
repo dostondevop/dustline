@@ -56,6 +56,8 @@ void vertex() {
 		mat3 m = rx(-pose.z * 1.65); float g = 1.0 - smoothstep(0.92, 1.0, pose.z); VERTEX = m * (VERTEX - CUSTOM0.xyz) * g + CUSTOM0.xyz; NORMAL = m * NORMAL;
 	} else if (k < 5.5) {                      // rudder
 		float a = pose.y * 0.8; mat3 m = mat3(vec3(cos(a), 0.0, -sin(a)), vec3(0.0, 1.0, 0.0), vec3(sin(a), 0.0, cos(a))); VERTEX = m * (VERTEX - CUSTOM0.xyz) + CUSTOM0.xyz; NORMAL = m * NORMAL;
+	} else if (k > 13.5) {                     // wind turbine
+		float a = -TIME * 1.1; mat3 m = mat3(vec3(cos(a), sin(a), 0.0), vec3(-sin(a), cos(a), 0.0), vec3(0.0, 0.0, 1.0)); VERTEX = m * (VERTEX - CUSTOM0.xyz) + CUSTOM0.xyz; NORMAL = m * NORMAL;
 	} else if (k > 12.5) {                     // legs of a robot dog trot in pairs
 		float ph = roll + ((CUSTOM0.x * CUSTOM0.z > 0.0) ? 0.0 : PI); mat3 m = rx(sin(ph) * 0.52 * pose.x); float low = clamp((CUSTOM0.y - VERTEX.y) / 0.6, 0.0, 1.0);
 		VERTEX = m * (VERTEX - CUSTOM0.xyz) + CUSTOM0.xyz; VERTEX.y += max(0.0, cos(ph)) * 0.13 * low * pose.x; NORMAL = m * NORMAL;

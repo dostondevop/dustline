@@ -755,7 +755,7 @@ func _kit(u: Unit, n: String) -> void:
 func convert(b: Building, t: int) -> void:
 	var old := b.team; Shelter.empty(self, b); b.queue.clear(); b.team = t; b.cap = 0.0; b.target = null; b.fit(); b.tint(0.0); ev(["own", b.id, t]); ev(["q", b.id, b.queue, 0.0])
 	players[old].recount(self); players[t].recount(self); players[t].add_xp(b.data.cost * 0.4, self); say(t, "%s captured" % b.data.name, b.p2); say(old, "The enemy took your %s" % b.data.name, b.p2, true); ring_bell(old, "alarm")
-func announce(b: Building) -> void: say(-1, "%s has a %s" % [players[b.team].name, b.data.name], b.p2, foe(b.team, me))
+func announce(b: Building) -> void: say(-1, ("%s: %s is ready" if b.team == me else "%s has built: %s") % [players[b.team].name, b.data.name], b.p2, foe(b.team, me))
 func cry(u: Unit) -> void: snd("hurt", u.p2, -6.0)
 
 ## People jump out of a burning vehicle, some of them hurt.

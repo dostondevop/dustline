@@ -2,7 +2,7 @@ extends Node
 ## Pictures of the real game. args: map= season= time= q= pre= list=base,close,town,fight,...  cap=max fps while waiting
 var main: Node
 var P0: Play
-var a := {"map": "river", "season": "summer", "time": "day", "q": "1", "pre": "", "list": "base,close,town,fight", "scale": "1.0", "out": "D:/zero-hour/shots/"}
+var a := {"nat": "usa", "map": "river", "season": "summer", "time": "day", "q": "1", "pre": "", "list": "base,close,town,fight", "scale": "1.0", "out": "D:/zero-hour/shots/"}
 func snap(n: String) -> void:
 	await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_jpg("%s%s%s.jpg" % [a.out, a.pre, n], 0.9)
 func wait(s: float) -> void:                             # nothing is drawn while time passes, so slow machines still see the whole battle
@@ -11,7 +11,9 @@ func fps(n: String) -> void:
 	Engine.max_fps = 0; var t := Time.get_ticks_usec(); var k := 0
 	while Time.get_ticks_usec() - t < 1000000: await get_tree().process_frame; k += 1
 	print(n, " fps %.1f draws %d ktris %d" % [k * 1e6 / (Time.get_ticks_usec() - t), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1000]); Engine.max_fps = 25
-func view(n: String, p: Vector2, d: float, s := 1.2, yaw := 0.0) -> void: var c := P0.cam; c.at = p; c.dist = d; c.want = d; c.yaw = yaw; await wait(s); P0.w._seen(); await wait(0.1); if not "fast" in a.list: await fps(n)
+func view(n: String, p: Vector2, d: float, s := 1.2, yaw := 0.0) -> void:
+	var c := P0.cam; c.at = p; c.dist = d; c.want = d; c.yaw = yaw; await wait(s); P0.w._seen(); await wait(0.1); 
+	if not "fast" in a.list: await fps(n)
 	await snap(n)
 func spot(p: Vector2) -> Vector2: return P0.w.land.cell_mid(P0.w.land.free_cell(P0.w.land.cell(P0.w.land.clamp_in(p, 8))))
 func army(t: int, p: Vector2, yaw: float, kinds: Array, step := 7.0) -> Array:
@@ -25,7 +27,7 @@ func _ready() -> void:
 		await main.open_menu(); await wait(2.5); await snap("menu"); if "menu1" in list: get_tree().quit(); return
 		for n in ["solo", "net", "settings"]: main.menu.show_page(n); await wait(0.6); await snap("menu_" + n)
 		main.menu.show_page("net"); Net.open("ring", "autumn", "night", 47802); main.menu.show_page("lobby"); await wait(0.6); await snap("menu_lobby"); Net.close(); main.menu.show_page(""); main.menu.ask_quit(); await wait(0.3); await snap("menu_quit"); get_tree().quit(); return
-	var t0 := Time.get_ticks_msec(); await main.start(World.duel(a.map, a.season, a.time, 1, 0)); print("start ms ", Time.get_ticks_msec() - t0, " renderer ", RenderingServer.get_current_rendering_method()); P0 = main.play; P0.autotest = true; var w := P0.w; var c := P0.cam; w.players[0].money = 30000; var b: Vector2 = w.players[0].home; var tn: Vector2 = w.land.towns_at[0]
+	var t0 := Time.get_ticks_msec(); var dl := World.duel(a.map, a.season, a.time, 1, 0); dl.players[0]["army"] = a.nat; await main.start(dl); print("start ms ", Time.get_ticks_msec() - t0, " renderer ", RenderingServer.get_current_rendering_method()); P0 = main.play; P0.autotest = true; var w := P0.w; var c := P0.cam; w.players[0].money = 30000; var b: Vector2 = w.players[0].home; var tn: Vector2 = w.land.towns_at[0]
 	if "base" in list or "close" in list or "air" in list:
 		for k in ["generator", "depot", "barracks", "factory", "dronepost", "tower", "sam", "airfield"]:
 			for i in 400:
@@ -58,6 +60,17 @@ func _ready() -> void:
 		for e in w.ents: if e is Building and e.civ and not e.kind.begins_with("works") and e.p2.distance_to(tn) < 38.0: e.hide()
 		await view("works", tn, 62.0, 1.5)
 	if "water" in list: var q := Vector2.ZERO; await view("water", q, 80.0)
+	if "nation" in list:                                   # one country: its whole base, then its whole army
+		var ad: Dictionary = Army.KIT[a.nat]; var fr := b + Vector2(0, 46)
+		for k in ad.buildings:
+			for i in 400:
+				var p := b + Vector2.from_angle(i * 2.4) * (17 + i * 0.09)
+				if w.can_place(k, p, 0.0, 0): w.add_building(k, 0, p.snapped(Vector2.ONE), 0.0, true); break
+		w.refresh(); w._zones(); await view("nation_base", b + Vector2(0, 0), 135.0, 2.0); await view("nation_low", b + Vector2(0, 20), 62.0, 1.0, 0.6)
+		var ks: Array = ad.units.filter(func(u): return Data.UNITS[u].get("layer", "") != "sea"); var big := ks.filter(func(u): return not Data.UNITS[u].has("inf")); var men := ks.filter(func(u): return Data.UNITS[u].has("inf"))
+		for i in big.size(): var u := w.add_unit(big[i], 0, fr + Vector2((i % 5 - 2) * 11, (i / 5) * -11 - 4), PI + 0.5); u.weap = {}
+		for i in men.size(): w.add_unit(men[i], 0, fr + Vector2((i - men.size() * 0.5) * 5.0, 9), PI + 0.3)
+		w.refresh(); await view("nation_army", fr + Vector2(0, -6), 62.0, 2.5); await view("nation_men", fr + Vector2(-4, 9), 17.0, 0.8); P0.select([w.ents.back()]); await view("nation_mach", fr + Vector2(4, -8), 32.0, 0.8)
 	if "far" in list: await view("far", Vector2.ZERO, 200.0)
 	if "sea" in list:
 		var s := w.land.cell_mid(w.land.free_cell(w.land.cell(Vector2(60, 10)), w.land.sea)); for i in 3: w.add_unit(["ship", "boat", "boat"][i], 0, w.land.cell_mid(w.land.free_cell(w.land.cell(s + Vector2(i * 16 - 10, i * 7 - 8)), w.land.sea)), 1.4 + i * 0.2).give("move", s + Vector2(-90, 0)); await view("sea", s + Vector2(0, 2), 70.0, 2.5)

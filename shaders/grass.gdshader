@@ -17,6 +17,8 @@ uniform vec4 c2 : source_color;
 uniform float amount = 1.0;
 uniform float green = 0.0;
 uniform float stone = 0.0;
+uniform vec3 ground_a; uniform vec3 ground_b; uniform float snow = 0.0;      // average colours of the two ground photos of this map
+varying float up;
 varying vec3 col;
 varying vec3 wpos;
 varying vec3 nn;
@@ -35,20 +37,27 @@ void vertex() {
 	dens *= 1.0 - smoothstep(0.3, 0.6, m2.a) * smoothstep(3.2, 3.4, m2.b * 8.0) * smoothstep(5.3, 5.0, m2.b * 8.0); dens = max(dens, 0.0);
 	if (stone > 0.5) dens = amount * (0.25 + 1.3 * smoothstep(0.42, 0.7, n)) * (1.0 - 0.55 * m.r) * (1.0 - m2.r * 0.8);
 	float edge = 1.0 - smoothstep(size * 0.72, size * 0.98, length(p - at));
-	float s = step(r.x, dens) * edge * mix(0.65 + 0.7 * r.y, 0.25 + 1.5 * r.y * r.y * r.y, stone) * mix(0.8, 1.05, green) * smoothstep(210.0, 120.0, cam_at.z);
+	float s = step(r.x, dens) * edge * mix(0.65 + 0.7 * r.y, 0.25 + 1.5 * r.y * r.y * r.y, stone) * mix(0.72, 0.82, green) * mix(1.0, smoothstep(190.0, 95.0, cam_at.z), 1.0 - stone * 0.5);
 	if (y < -0.5 || max(abs(p.x), abs(p.y)) > map_half + 20.0) s = 0.0;
-	float an = r.z * 6.283; float c = cos(an); float q = sin(an); vec3 v = VERTEX * s;
+	float VERTEX_UP = VERTEX.y / 0.5; float an = r.z * 6.283; float c = cos(an); float q = sin(an); vec3 v = VERTEX * s;
 	v.xz = vec2(c * v.x - q * v.z, q * v.x + c * v.z);
 	float sway = VERTEX.y * VERTEX.y * 0.16 * s * (1.0 - stone); v.x += sin(TIME * 1.7 + p.x * 0.35 + p.y * 0.2) * sway; v.z += cos(TIME * 1.3 + p.y * 0.3) * sway;
 	wpos = vec3(p.x, y, p.y) + v;
 	VERTEX = (inverse(MODEL_MATRIX) * vec4(wpos, 1.0)).xyz; NORMAL = normalize(vec3(0.0, 1.0, 0.0) + vec3(c, 0.0, q) * 0.18);
 	if (stone < 0.5) { float tall = smoothstep(0.50, 0.68, textureLod(noise_tex, p * 0.012 + 0.31, 0.0).r); v.y *= 0.72 + 0.75 * tall; wpos = vec3(p.x, y, p.y) + v; VERTEX = (inverse(MODEL_MATRIX) * vec4(wpos, 1.0)).xyz; UV = vec2((step(r.w, 0.25 + 0.6 * tall) * 0.25) + 0.003 + UV.x * 0.244, 0.503 + UV.y * 0.494); }
 	col = mix(c1.rgb, c2.rgb, clamp(r.w * 0.7 + (n - 0.5) * 1.4 + 0.15, 0.0, 1.0)) * mix(0.85, 0.8 + 0.4 * r.w, stone); nn = mix(vec3(0.0, 1.0, 0.0), vec3(c * NORMAL.x - q * NORMAL.z, NORMAL.y, q * NORMAL.x + c * NORMAL.z), stone);
+	up = 1.0;
+	if (stone < 0.5) {                          // take the colour of the ground below, so a tuft grows out of it and does not lie on it
+		vec4 big = textureLod(noise_tex, p * 0.006, 0.0); vec4 mid = textureLod(noise_tex, p * 0.047, 0.0); float veg = clamp(m.b * 1.25 + (mid.r - 0.5) * 0.7, 0.0, 1.0);
+		float k = smoothstep(0.15, 0.85, mix(smoothstep(0.30, 0.66, big.r * 0.55 + mid.r * 0.45), smoothstep(0.25, 0.60, veg), green));
+		vec3 g = mix(ground_b, ground_a, k) * (0.80 + 0.64 * big.g * mid.r); float lu = dot(g, vec3(0.3, 0.59, 0.11)); vec3 dry = mix(vec3(1.13, 0.985, 0.79), vec3(1.07, 1.0, 0.86), big.g); g = mix(lu * dry, g, mix(0.30, 0.85, max(green, snow)));
+		col = mix(g * mix(0.92, 1.18, r.w), col * (0.35 + 0.65 * lu / max(dot(col, vec3(0.3, 0.59, 0.11)), 0.02)), 0.38); up = clamp(VERTEX_UP, 0.0, 1.0);
+	}
 	if (s <= 0.0) VERTEX = vec3(0.0, -400.0, 0.0);
 }
 void fragment() {
 	vec3 c = col;
-	if (stone < 0.5) { vec4 t = texture(tex, UV); vec2 px = fwidth(UV) * vec2(2048.0, 1024.0); ALPHA = t.a * (1.0 + 0.3 * max(0.0, log2(max(px.x, px.y)))); ALPHA_SCISSOR_THRESHOLD = 0.40; c *= 0.62 + 1.25 * t.r; BACKLIGHT = c * 0.4; }
+	if (stone < 0.5) { vec4 t = texture(tex, UV); vec2 px = fwidth(UV) * vec2(2048.0, 1024.0); ALPHA = t.a * (1.0 + 0.16 * max(0.0, log2(max(px.x, px.y)))); ALPHA_SCISSOR_THRESHOLD = 0.40; c *= (0.72 + 1.0 * t.r) * mix(0.74, 1.12, up); BACKLIGHT = c * 0.35; }
 	c *= mix(0.62, 1.0, mix(1.0, texture(fog_tex, wpos.xz / (2.0 * map_half) + 0.5).r, fog_on));
 	ALBEDO = c; ROUGHNESS = 0.95; NORMAL = normalize((VIEW_MATRIX * vec4(nn, 0.0)).xyz);
 	if (light_rect.w > 0.01) EMISSION = c * lamp_light(wpos, 0.0, vec3(0.0, 1.0, 0.0));

@@ -18,7 +18,7 @@ Updated 2026-12-24.
 - `LEAVER=3 bash lan.sh 8 25 100 front` eight separate copies on this PC, player 3 leaves.
 - `LINES_MAX=300 T=60 bash p.sh test=input` real clicks and keys, off the screen. run.sh cuts output after LINES_MAX (45) lines and that ends the game.
 - `bash p.sh test=shots list=base,town,fight,fpv,air,sea,menu map= season= time= q=0..3` (`R=forward_plus` for High/Ultra). `test=big n=60 q=0` drawn 8-army battle.
-- After changing a model: `bash models.sh`. After changing map generation: `bash bake.sh <maps>`. Sounds: `python -I tools_snd/sounds.py guns cannons booms launches engines small`.
+- After changing a model: for each look (green_summer desert_summer green_winter) run `tools/cloud.sh models LOOK` and then `tools/cloud.sh icons LOOK`. The files in models/green, models/desert and models/winter are not kept in git (180 MB): make them once after cloning and before building the app. After changing map generation: `bash bake.sh <maps>`. Sounds: `python -I tools_snd/sounds.py guns cannons booms launches engines small`.
 
 - Cloud (Linux): `tools/cloud.sh` has check, test, lan, pic and models. Click test: `T=130 LINES_MAX=120 tools/cloud.sh pic OUT test=input`. Texts: `test=lang lang=ru`. Invented maps: `test=gen part=0/4 count=48`.
 

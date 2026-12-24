@@ -109,5 +109,20 @@ static func store(n: String, lod: int) -> int:
 	for k in d:
 		if not d[k] is ArrayMesh: o[k] = d[k]; continue
 		if d[k].get_surface_count() == 0: o[k] = []; continue
-		var st := SurfaceTool.new(); st.create_from(d[k], 0); st.index(); st.optimize_indices_for_cache(); o[k] = st.commit_to_arrays(); tris += o[k][Mesh.ARRAY_INDEX].size() / 3
+		var st := SurfaceTool.new(); st.create_from(_round(d[k]), 0); st.index(); st.optimize_indices_for_cache(); o[k] = st.commit_to_arrays(); tris += o[k][Mesh.ARRAY_INDEX].size() / 3
 	var dir := "res://models/%s" % look_key(n); DirAccess.make_dir_recursive_absolute(dir); var h := FileAccess.open_compressed("%s/%s_%d.mdl" % [dir, n, lod], FileAccess.WRITE, FileAccess.COMPRESSION_ZSTD); h.store_var(o); h.close(); return tris
+## Rounds everything to what the eye can still tell apart. Files get three times smaller and more corners can be shared.
+static func _round(m: ArrayMesh) -> ArrayMesh:
+	var a := m.surface_get_arrays(0); var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var n: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
+	for i in v.size(): v[i] = (v[i] * 1024.0).round() / 1024.0
+	for i in n.size(): n[i] = (n[i] * 64.0).round() / 64.0
+	a[Mesh.ARRAY_VERTEX] = v; a[Mesh.ARRAY_NORMAL] = n
+	if a[Mesh.ARRAY_COLOR] != null:
+		var c: PackedColorArray = a[Mesh.ARRAY_COLOR]
+		for i in c.size(): c[i] = Color(roundf(c[i].r * 128.0) / 128.0, roundf(c[i].g * 128.0) / 128.0, roundf(c[i].b * 128.0) / 128.0, roundf(c[i].a * 128.0) / 128.0)
+		a[Mesh.ARRAY_COLOR] = c
+	if a[Mesh.ARRAY_CUSTOM0] is PackedFloat32Array:
+		var q: PackedFloat32Array = a[Mesh.ARRAY_CUSTOM0]
+		for i in q.size(): q[i] = roundf(q[i] * 1024.0) / 1024.0
+		a[Mesh.ARRAY_CUSTOM0] = q
+	var o := ArrayMesh.new(); o.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, 0 if a[Mesh.ARRAY_CUSTOM0] == null else Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT); return o

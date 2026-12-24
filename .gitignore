@@ -3,3 +3,6 @@
 override.cfg
 build/
 __pycache__/
+models/green/
+models/desert/
+models/winter/

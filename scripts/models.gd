@@ -13,7 +13,7 @@ static func body() -> Color: return Color(0.44, 0.46, 0.43) if Art.winter else (
 static func cam_kit(l: int) -> MeshKit: var m := MeshKit.new(l); m.camo = true; m.base = body(); return m
 
 ## Shared buildings look different in every country: "hq" of the USA is "hq_usa". Those without an own look use the common one.
-const OWN := ["hq_usa", "barracks_usa", "factory_usa", "depot_usa", "airfield_usa", "generator_usa", "dronepost_usa", "hq_china", "barracks_china", "factory_china", "depot_china", "airfield_china", "generator_china", "dronepost_china", "hq_nordic", "barracks_nordic", "factory_nordic", "depot_nordic", "airfield_nordic", "generator_nordic", "dronepost_nordic", "yard_china"]
+const OWN := ["hq_usa", "barracks_usa", "factory_usa", "depot_usa", "airfield_usa", "generator_usa", "dronepost_usa", "hq_china", "barracks_china", "factory_china", "depot_china", "airfield_china", "generator_china", "dronepost_china", "hq_nordic", "barracks_nordic", "factory_nordic", "depot_nordic", "airfield_nordic", "generator_nordic", "dronepost_nordic", "yard_china", "hq_uz", "barracks_uz", "factory_uz", "depot_uz", "airfield_uz", "generator_uz", "dronepost_uz"]
 static func look_of(k: String, country: String) -> String:
 	var n := k + "_" + country; return n if OWN.has(n) else k
 const LIKE := {}                 # models still borrowed from another unit

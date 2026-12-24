@@ -336,7 +336,25 @@ static func flavour(m: MeshKit, n: String, ct: String, s: Vector2) -> void:
 				"barracks": for s2 in [-1.0, 1.0]: logs(m, Vector3(s2 * 6.4, y, 3.2))
 				"factory": logs(m, Vector3(6.9, y, -5.4)); solar(m, Vector3(6.2, y + 5.4, 0.2))
 				"depot": logs(m, Vector3(-6.6, y, -3.6)); logs(m, Vector3(-6.6, y, -2.0))
-				"generator": solar(m, Vector3(-4.4, y + 2.6, 1.4))
+				"generator": turbine(m, Vector3(-hx + 0.9, y, -hz + 0.9), 15.0)
 				"dronepost": solar(m, Vector3(-1.4, y + 2.6, 2.8))
+		"uz":
+			match n:
+				"generator": for i in 4: solar(m, Vector3(-4.6 + (i % 2) * 2.6, y + 2.6, 1.6 - (i / 2) * 2.9))
+				"hq":
+					m.paint(BRICK, 0.92).box(Vector3(0.6, y + 2.1, -6.0), Vector3(3.6, 4.2, 0.8), 0.04); arch(m, Vector3(0.6, y, -6.42), 2.0, 3.4); girih(m, Vector3(-1.0, y + 3.85, -6.42), Vector3(2.2, y + 3.85, -6.42), 0.42); for s2 in [-1.0, 1.0]: minaret(m, Vector3(0.6 + s2 * 2.3, y, -6.0), 0.34, 5.2)
+				"depot": for i in 2: stall(m, Vector3(-6.0 + i * 2.6, y, -hz + 1.0), Color(0.05, 0.22, 0.26), Color(0.42, 0.40, 0.34), i)
+				"barracks": m.paint(BRICK, 0.92).box(Vector3(0, y + 1.7, -hz + 0.7), Vector3(2.4, 3.4, 0.6), 0.04); arch(m, Vector3(0, y, -hz + 0.38), 1.3, 2.7); girih(m, Vector3(-1.1, y + 3.1, -hz + 0.38), Vector3(1.1, y + 3.1, -hz + 0.38), 0.32)
+				"factory": girih(m, Vector3(-5.8, y + 4.3, -4.85), Vector3(2.2, y + 4.3, -4.85), 0.5); ribbed(m, Vector3(6.2, y + 5.35, 5.3), 0.9, 1.1, TILE, 12)
+				"airfield": girih(m, Vector3(10.4, y + 7.45, 4.0), Vector3(13.0, y + 7.45, 4.0), 0.3)
+				"dronepost": girih(m, Vector3(-4.6, y + 2.45, -1.16), Vector3(1.0, y + 2.45, -1.16), 0.26)
+## Wind turbine, the blades turn with time.
+static func turbine(m: MeshKit, p: Vector3, h: float) -> void:
+	m.paint(Color(0.62, 0.62, 0.60), 0.5).lathe(p, Vector3.UP, [[0, 0.55], [0.3, 0.5], [h, 0.26]], 20); m.box(p + Vector3(0, h + 0.25, 0.3), Vector3(0.65, 0.65, 1.9), 0.18); var hub := p + Vector3(0, h + 0.25, -0.85); m.turn(14, hub); m.lathe(hub + Vector3(0, 0, 0.1), Vector3.FORWARD, [[0, 0.3], [0.3, 0.3], [0.6, 0.0]], 16)
+	for i in 3:
+		var u := Vector3(cos(TAU * i / 3 + 0.4), sin(TAU * i / 3 + 0.4), 0); var v := u.cross(Vector3(0, 0, 1)); var q := []
+		for k in 5: var f := k / 4.0; var c := hub + u * (0.25 + f * 6.6) + Vector3(0, 0, -0.18); var w: float = [0.16, 0.42, 0.34, 0.22, 0.06][k]; var tw := Vector3(0, 0, 1) * w * (0.55 - f * 0.45); q.append([c - v * w - tw, c + Vector3(0, 0, -0.08) * (1.0 - f * 0.7), c + v * w * 0.6 + tw, c + Vector3(0, 0, 0.08) * (1.0 - f * 0.7)])
+		m.loft(q)
+	m.still()
 static func logs(m: MeshKit, p: Vector3) -> void:
 	for r in [4, 3, 2]: for i in r: m.paint(Color(0.16, 0.11, 0.07).lightened(0.03 * (i % 3)), 0.95).cyl(p + Vector3((i - (r - 1) * 0.5) * 0.34, 0.17 + (4 - r) * 0.30, -1.0), p + Vector3((i - (r - 1) * 0.5) * 0.34, 0.17 + (4 - r) * 0.30, 1.0), 0.17, 0.16, 9); m.paint(Color(0.50, 0.35, 0.20), 0.9).cyl(p + Vector3((i - (r - 1) * 0.5) * 0.34, 0.17 + (4 - r) * 0.30, -1.01), p + Vector3((i - (r - 1) * 0.5) * 0.34, 0.17 + (4 - r) * 0.30, -1.02), 0.155, 0.155, 9)

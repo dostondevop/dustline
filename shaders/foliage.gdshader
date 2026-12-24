@@ -26,7 +26,8 @@ void fragment() {
 	c = mix(c, vec3(0.66, 0.70, 0.77), snow * smoothstep(0.25, 0.75, up) * (COLOR.a > 0.5 ? 0.62 : 0.5));
 	float vis = mix(1.0, texture(fog_tex, wp.xz / (2.0 * map_half) + 0.5).r, fog_on); c = mix(mix(vec3(dot(c, vec3(0.33))), c, 0.6) * 0.62, c, vis);
 	ALBEDO = c; ROUGHNESS = 0.82; SPECULAR = 0.22; ALPHA = al; ALPHA_SCISSOR_THRESHOLD = 0.42;
-	BACKLIGHT = c * 0.55 * step(0.5, COLOR.a);
+	BACKLIGHT = c * 0.8 * step(0.5, COLOR.a); if (!FRONT_FACING) c *= 1.25;
 	NORMAL = normalize((VIEW_MATRIX * vec4(vn, 0.0)).xyz);
+	if (vn.y < 0.0) NORMAL = normalize((VIEW_MATRIX * vec4(vn.x, vn.y * 0.25, vn.z, 0.0)).xyz);      // under the crown light comes through the leaves
 	if (light_rect.w > 0.01) EMISSION = c * lamp_light(wp, wp.y - base_y, vn) * mix(0.3, 1.0, vis);
 }

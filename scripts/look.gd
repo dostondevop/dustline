@@ -9,10 +9,10 @@ var biome := "desert"
 var dark := -1.0
 var am_now := 0.0
 var fogd := 0.0006
-const DAY := {"spring": [Color(1.0, 0.95, 0.86), 1.42, Color(0.50, 0.62, 0.80), 1.05, Color(0.70, 0.78, 0.84), 0.0008, -44.0],
-	"summer": [Color(1.0, 0.91, 0.76), 1.62, Color(0.50, 0.61, 0.80), 1.0, Color(0.80, 0.76, 0.68), 0.0005, -40.0],
-	"autumn": [Color(1.0, 0.86, 0.66), 1.45, Color(0.52, 0.59, 0.76), 1.05, Color(0.72, 0.71, 0.70), 0.0006, -30.0],
-	"winter": [Color(1.0, 0.94, 0.88), 1.30, Color(0.52, 0.63, 0.84), 0.95, Color(0.78, 0.83, 0.90), 0.0010, -28.0]}
+const DAY := {"spring": [Color(1.0, 0.95, 0.86), 1.38, Color(0.50, 0.61, 0.76), 1.34, Color(0.70, 0.78, 0.84), 0.0008, -44.0],
+	"summer": [Color(1.0, 0.91, 0.76), 1.56, Color(0.52, 0.60, 0.74), 1.34, Color(0.80, 0.76, 0.68), 0.0005, -40.0],
+	"autumn": [Color(1.0, 0.86, 0.66), 1.42, Color(0.52, 0.58, 0.72), 1.34, Color(0.72, 0.71, 0.70), 0.0006, -30.0],
+	"winter": [Color(1.0, 0.94, 0.88), 1.28, Color(0.52, 0.62, 0.80), 1.10, Color(0.78, 0.83, 0.90), 0.0010, -28.0]}
 
 func setup(bio: String, sea_son: String) -> void:
 	var q: int = Cfg.v.quality; season = sea_son; biome = bio; var fwd := Cfg.forward()

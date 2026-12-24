@@ -3,6 +3,7 @@ extends Node
 ## Takes a small picture of every unit and building for the buttons.
 static var tex := {}
 func make(list: Array) -> void:
+	if not MeshKit.baking: stored(list)
 	list = list.filter(func(q): return not tex.has(q)); if list.is_empty(): return
 	var vps := {}; RenderingServer.global_shader_parameter_set("fog_on", 0.0)
 	for k in list:
@@ -20,3 +21,12 @@ func make(list: Array) -> void:
 	for i in 3: await get_tree().process_frame
 	RenderingServer.global_shader_parameter_set("fog_on", 1.0)
 	for k in vps: tex[k] = ImageTexture.create_from_image(vps[k].get_texture().get_image()); vps[k].queue_free()
+
+## The pictures are taken once by tests/icon_tool.gd and kept beside the models.
+static func file() -> String: return "res://models/%s/icons.pics" % Art.look_key("")
+static func stored(list: Array) -> void:
+	if not FileAccess.file_exists(file()): return
+	var h := FileAccess.open(file(), FileAccess.READ); var o: Dictionary = h.get_var()
+	for k in list:
+		if tex.has(k) or not o.has(k): continue
+		var im := Image.new(); im.load_png_from_buffer(o[k]); tex[k] = ImageTexture.create_from_image(im)

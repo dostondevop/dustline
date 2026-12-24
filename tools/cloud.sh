@@ -5,6 +5,7 @@
 #   cloud.sh lan [people] [secs] [units] [map]
 #   cloud.sh pic OUTDIR test=shots ...    pictures on a virtual screen (software drawing, slow)
 #   cloud.sh models look [names,...]      build model files
+#   cloud.sh icons look                   take the button pictures (after the models)
 cd "$(dirname "$0")/.." || exit 1; O=${TMPDIR:-/tmp}/dustline; mkdir -p "$O"
 quiet() { grep -vE '^$|^Godot|^OpenGL|^Vulkan|BUG|unref|leaked|Paged|V-Sync|set_use_vsync' | awk '!s[$0]++' | cut -c1-240 | head -"${LINES_MAX:-45}"; }
 check() {
@@ -20,6 +21,7 @@ test) shift; check || exit 1; rm -f "$O"/t_*; i=0
 lan) P=${2:-8}; S=${3:-25}; N=${4:-100}; M=${5:-front}; rm -f ~/.local/share/Dustline/lan_[0-9].var
 	for i in $(seq 0 $((P-1))); do r=join; [ $i = 0 ] && r=host; (timeout $((S+50)) godot --headless --path . -- test=lan role=$r id=$i people=$P secs=$S n=$N map=$M ${EXTRA:-} $([ "$i" = "${LEAVER:-x}" ] && echo quit=10) 2>&1 | quiet > "$O/l_$i") & done; wait; cat "$O"/l_[0-7] ;;
 pic) D=$2; shift 2; mkdir -p "$D"; timeout "${T:-110}" xvfb-run -a -s "-screen 0 1920x1080x24" godot --path . --windowed --resolution 1920x1080 --audio-driver Dummy --disable-vsync -- "$@" "out=$D/" 2>&1 | quiet ;;
-models) timeout "${T:-110}" godot --headless --path . -- test=model_tool look=$2 ${3:+only=$3} 2>&1 | quiet ;;
-*) sed -n 2,8p "$0" ;;
+models) for k in 0 1 2 3; do timeout "${T:-110}" godot --headless --path . -- test=model_tool look=$2 part=$k/4 ${3:+only=$3} 2>&1 | quiet & done; wait ;;
+icons) timeout "${T:-170}" xvfb-run -a -s "-screen 0 640x360x24" godot --path . --windowed --resolution 640x360 --audio-driver Dummy --disable-vsync -- test=icon_tool look=$2 2>&1 | quiet ;;
+*) sed -n 2,9p "$0" ;;
 esac
