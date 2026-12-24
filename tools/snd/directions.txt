@@ -1,0 +1,114 @@
+pick_rifle1|Friendly, dry|Normal speed, normal voice|Serious first half, small smile on "boots".
+pick_rifle2|Confident|Slow, normal voice|Pause at the comma. Make "one plan" the strong part.
+pick_rifle3|Attentive|Quick, normal voice|Short and professional, voice goes down at the end.
+move_rifle1|Businesslike|Quick, normal voice|Like telling the squad to stand up. Already moving.
+move_rifle2|Careful|Slow, quiet|Almost a whisper to the soldiers beside you.
+move_rifle3|Tired joke|Slow, quiet|Small sigh first, then flat humour.
+attack_rifle1|Commanding|Fast, shouting|Biggest stress on "fire".
+attack_rifle2|Tense|Fast, shouting|Shout over gunfire, one breath.
+attack_rifle3|Determined|Normal speed, shouting|Push hard on the first word, encourage the others.
+pick_rpg1|Proud|Normal speed, loud|Report the first part, then a friendly warning.
+pick_rpg2|Eager|Normal speed, normal voice|A real question, voice goes up. Sounds hungry for work.
+pick_rpg3|Cheerful|Slow, normal voice|Slight groan on "heavy", smile on "light".
+move_rpg1|Careful|Slow, quiet|Speak to a friend who is not careful enough.
+move_rpg2|Working hard|Normal speed, normal voice|A little out of breath, as if lifting something.
+move_rpg3|Patient|Slow, normal voice|Heavy breath after "slow", then sure of it.
+attack_rpg1|Excited|Very fast, shouting|Explode on the first word.
+attack_rpg2|Urgent|Fast, shouting|Order to the partner. Stress "side".
+attack_rpg3|Playful, aggressive|Fast, loud|Laugh a little on "tin can".
+pick_droneop1|Surprised|Fast, quiet|Start unsure on "uh, yes?", then hurry through the rest.
+pick_droneop2|Nervous, polite|Normal speed, very quiet|Almost a whisper. Beg a little on "please".
+pick_droneop3|Doubtful|Fast then slow, quiet|Say the first part proudly, pause, then doubt it.
+move_droneop1|Worried|Fast, quiet|The question goes up and sounds truly worried.
+move_droneop2|Busy|Fast, quiet|Talking to yourself while packing.
+move_droneop3|Relieved|Normal speed, quiet|Soft, happy to get away from the noise.
+attack_droneop1|Excited|Fast, loud|Suddenly brave, voice jumps up.
+attack_droneop2|Concentrated, polite|Slow, quiet|Speak to the target like a photographer.
+attack_droneop3|Thrilled|Fast, loud|Voice falls quickly, like the drone.
+pick_digger1|Annoyed|Slow, normal voice|Long sigh first. Stress "this time".
+pick_digger2|Hurt, grumpy|Slow, quiet|Sad about the tea, not angry.
+pick_digger3|Resigned|Slow, normal voice|Flat, like asked a thousand times before.
+move_digger1|Giving in|Slow, low voice|Second "fine" is heavier than the first.
+move_digger2|Offended|Slow, normal voice|Defend the machine. Stress "race car".
+move_digger3|Warning|Slow, loud|Call out to people standing too close.
+pick_truck1|Cheerful|Normal speed, normal voice|Like a shop slogan, with a smile.
+pick_truck2|Helpful|Quick, normal voice|Happy question, voice goes up at the end.
+pick_truck3|Slightly worried|Slow, quiet|Careful, as if the boxes could hear.
+move_truck1|Clever, playful|Normal speed, quiet|Tell it like a secret, with a grin.
+move_truck2|Easy-going|Normal speed, normal voice|Sing it a little. Not in a hurry.
+move_truck3|Uneasy|Slow, quiet|Half to yourself, trailing off.
+pick_gun1|Ready to go|Fast, loud|Speak over a running engine.
+pick_gun2|Showing off|Fast, loud|Short pause before the second sentence, then proud.
+pick_gun3|Mischievous|Fast, loud|Grin. Something wild will happen.
+move_gun1|Thrilled|Very fast, shouting|Two hard beats, like pressing the pedal.
+move_gun2|Teasing|Fast, normal voice|Throw it over your shoulder.
+move_gun3|Boastful|Fast, loud|Stretch "dust" a little.
+attack_gun1|Wild|Very fast, shouting|Say the first part quickly, shout "firing".
+attack_gun2|Commanding|Fast, shouting|Order to the driver while turning hard.
+attack_gun3|Laughing|Fast, shouting|As if throwing something heavy.
+pick_tank1|Proud|Slow, normal voice|No boasting, simply a fact. Stress "best".
+pick_tank2|Dry humour|Slow, low voice|Fully serious voice. Small pause before "good manners".
+pick_tank3|Calm|Slow, normal voice|A report, then slightly warmer on "hungry".
+move_tank1|Steady|Slow, low voice|Heavy, like the tank starting to roll.
+move_tank2|Superior|Slow, low voice|Quiet pride. Stress "others".
+move_tank3|Commanding|Slow, loud|Polite words, but clearly an order.
+attack_tank1|Focused|Fast, loud|Two clear beats: "shell in" and "target ahead".
+attack_tank2|Grim joke|Slow, loud|Low, with a dangerous smile.
+attack_tank3|Powerful|Normal speed, shouting|Deep shout from the chest. Stress "scrap".
+pick_arty1|Exact|Slow, normal voice|Clean pause after the first word.
+pick_arty2|Polite|Slow, quiet|Kind advice, like a doctor.
+pick_arty3|Dry humour|Slow, normal voice|Thoughtful. Stress "close".
+move_arty1|Methodical|Slow, normal voice|One step of a well-known procedure.
+move_arty2|Content|Normal speed, normal voice|Both halves in the same calm rhythm.
+move_arty3|Strict|Slow, normal voice|A teacher to a pupil. Stress "not".
+attack_arty1|Controlled|Normal speed, loud|Firm, not wild. Stretch "over" slightly.
+attack_arty2|Dark humour|Slow, quiet|Cheerful postman voice, almost innocent.
+attack_arty3|Cold|Slow, quiet|Very calm. Leave the threat unsaid.
+pick_aa1|Alert|Slow, normal voice|Eyes on the screen, almost no feeling.
+pick_aa2|Certain|Slow, normal voice|Stress "nothing". Voice goes down at the end.
+pick_aa3|Cool|Normal speed, quiet|Short and flat.
+move_aa1|Light humour|Normal speed, normal voice|Keep a straight face on "umbrella".
+move_aa2|Efficient|Quick, normal voice|Two items from a checklist.
+move_aa3|Unhurried|Slow, normal voice|As if the sky were a person kept waiting.
+attack_aa1|Sharp|Fast, loud|First half flat, then strike on "launching".
+attack_aa2|Commanding|Fast, loud|A clear order, cold rather than angry.
+attack_aa3|Icy|Slow, quiet|Pause at the comma. Low on "fall".
+pick_heli1|Relaxed|Slow, quiet|Like late-night radio.
+pick_heli2|Pleased|Slow, quiet|Truly enjoying the view, tiny smile.
+pick_heli3|Calm|Normal speed, normal voice|Standard radio answer, smooth.
+move_heli1|Easy|Slow, quiet|Long, soft vowels. Voice glides down.
+move_heli2|Assured|Slow, normal voice|Simple report, no effort.
+move_heli3|Soothing|Slow, quiet|Calm someone down with the first word.
+attack_heli1|Concentrated|Slow, very quiet|Nearly a whisper, danger underneath.
+attack_heli2|Matter of fact|Normal speed, quiet|Like ordering coffee.
+attack_heli3|Quiet satisfaction|Slow, quiet|Pause before "too late".
+pick_jet1|Impatient|Fast, normal voice|Clipped. Second sentence is a hint to hurry.
+pick_jet2|Impatient|Very fast, normal voice|Stress "quick".
+pick_jet3|Cool|Quick, quiet|Two short, even beats.
+move_jet1|Arrogant|Fast, normal voice|Said before the order is finished.
+move_jet2|Strained|Fast, tight voice|Teeth together, body pressed into the seat.
+move_jet3|Teasing|Fast, normal voice|A small challenge to the others.
+attack_jet1|Superior|Normal speed, normal voice|Stress "one". No doubt at all.
+attack_jet2|Focused|Fast, loud|Checklist first, then energy on "going in".
+attack_jet3|Cold|Slow, quiet|Long pause between the two sentences.
+pick_sea1|Dignified|Slow, normal voice|Full, deep voice. Stress "captain".
+pick_sea2|Wise|Slow, low voice|An old sailor judging the weather.
+pick_sea3|Solemn|Slow, normal voice|As if hundreds stand silent behind you.
+move_sea1|Commanding|Slow, loud|Shout across the deck, long last vowel.
+move_sea2|Official|Slow, normal voice|Confirm an order from the logbook.
+move_sea3|Peaceful|Slow, quiet|Rocking rhythm, like the waves.
+attack_sea1|Mighty|Normal speed, shouting|A great deck command. Stress "all".
+attack_sea2|Fierce joke|Normal speed, shouting|Rough laugh behind the words.
+attack_sea3|Decisive|Fast, loud|Report first, then a hard "firing".
+base1|Alarmed, controlled|Fast, loud|Urgent but no panic. Stress "base".
+town1|Proud|Normal speed, normal voice|Warm good news. Stress "ours".
+built1|Neutral|Normal speed, normal voice|Clean announcement, small lift of satisfaction.
+win1|Joyful, warm|Slow, loud|Bright "victory", pause, then sincere praise.
+lose1|Heavy|Slow, quiet|Sad but dignified. Voice drops at the end.
+hit1|Frightened|Very fast, shouting|Shout over explosions, short of breath.
+hit2|Desperate|Fast, shouting|Voice nearly breaks on "help".
+fell1|Shocked|Slow, quiet|Stop for a moment after the first word.
+enter1|Tense|Quick, quiet|Low, moving through a doorway.
+enter2|Relieved, tense|Quick, quiet|Breathe out before speaking.
+build1|Practical|Normal speed, normal voice|Rolling up the sleeves.
+fly1|Focused|Normal speed, quiet|Calm check, eyes on the screen.
