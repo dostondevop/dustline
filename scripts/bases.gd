@@ -1,0 +1,105 @@
+class_name Bases
+## Player buildings.
+static func build(n: String, l: int) -> Dictionary:
+	var m := MeshKit.new(l); var c := Models.body(); var conc := Models.CONC; var steel := Models.STEEL
+	var s: Vector2 = Data.BUILDINGS[n].size
+	m.paint(conc, 0.95).box(Vector3(0, 0.08, 0), Vector3(s.x, 0.36, s.y), 0.06)
+	if l == 0:
+		m.paint(conc.darkened(0.3), 0.95)
+		for i in range(1, int(s.x / 3)): m.box(Vector3(-s.x * 0.5 + i * 3.0, 0.262, 0), Vector3(0.05, 0.01, s.y))
+	var out := {}
+	match n:
+		"hq":
+			hall(m, Vector3(-2.5, 0.25, 0.8), 10.5, 9.5, 4.4, c)
+			m.paint(c, 0.8, 0.1).box(Vector3(5.2, 2.0, 1.5), Vector3(5.2, 3.6, 7.0), 0.08); m.box(Vector3(5.2, 4.9, 2.5), Vector3(4.2, 2.3, 4.2), 0.08)
+			m.paint(Models.GLASS, 0.06, 0.3).box(Vector3(5.2, 5.1, 2.5), Vector3(4.3, 0.8, 4.3), 0.03)
+			m.paint(steel, 0.6, 0.5); mast(m, Vector3(7.0, 6.0, 4.0), 6.5)
+			m.paint(Color(0.72, 0.72, 0.68), 0.5, 0.1); m.xf = Transform3D(Basis(Vector3.RIGHT, -0.8), Vector3(4.6, 7.0, 2.4)); m.cyl(Vector3.ZERO, Vector3(0, 0.5, 0), 0.3, 1.5, 20); m.cyl(Vector3(0, 0.45, 0), Vector3(0, 1.4, 0), 0.04, 0.04, 6); m.xf = Transform3D.IDENTITY
+			m.paint(steel, 0.7, 0.4).cyl(Vector3(4.6, 6.0, 2.4), Vector3(4.6, 7.0, 2.4), 0.16, 0.12, 10)
+			bags(m, Vector3(-7.5, 0.25, -5.8), Vector3(-2.0, 0.25, -5.8), 3); bags(m, Vector3(2.5, 0.25, -5.8), Vector3(7.8, 0.25, -5.8), 3)
+			m.team().box(Vector3(5.2, 3.0, -2.03), Vector3(2.4, 1.0, 0.06)); m.box(Vector3(-2.5, 5.0, -4.02), Vector3(2.6, 0.8, 0.06))
+			for i in 3: Models.crate(m, Vector3(7.2 - i * 1.1, 0.7, -3.4), 1.0)
+		"generator":
+			m.paint(c, 0.7, 0.2).box(Vector3(-1.2, 1.6, 0), Vector3(5.5, 2.7, 3.4), 0.1); m.paint(steel, 0.6, 0.5)
+			for i in (12 if l == 0 else 4): m.box(Vector3(-3.6 + i * (0.42 if l == 0 else 1.3), 1.6, -1.74), Vector3(0.1, 1.9, 0.08), 0.02)
+			for x in [-2.6, 0.2]: m.paint(steel, 0.6, 0.5).cyl(Vector3(x, 2.9, 0), Vector3(x, 3.2, 0), 0.95, 0.95, 20); m.paint(Color(0.05, 0.05, 0.05), 0.8).cyl(Vector3(x, 3.2, 0), Vector3(x, 3.22, 0), 0.8, 0.8, 20)
+			m.paint(steel, 0.7, 0.5).cyl(Vector3(2.4, 0.3, 1.2), Vector3(2.4, 6.2, 1.2), 0.28, 0.24, 14); m.cyl(Vector3(2.4, 5.9, 1.2), Vector3(2.4, 6.3, 1.2), 0.34, 0.34, 14)
+			m.paint(Color(0.70, 0.68, 0.62), 0.5, 0.2).cyl(Vector3(3.6, 1.2, -2.2), Vector3(3.6, 1.2, 1.4), 0.85, 0.85, 18)
+			for i in 3: m.paint(Color(0.45, 0.42, 0.36), 0.7, 0.2).box(Vector3(-3.0 + i * 1.7, 1.0, 2.9), Vector3(1.2, 1.5, 0.9), 0.05); m.paint(Color(0.4, 0.2, 0.12), 0.4).cyl(Vector3(-3.0 + i * 1.7, 1.7, 2.9), Vector3(-3.0 + i * 1.7, 2.4, 2.9), 0.09, 0.05, 8)
+			m.team().box(Vector3(-1.2, 2.3, -1.79), Vector3(1.6, 0.5, 0.04))
+		"depot":
+			hall(m, Vector3(-2.6, 0.25, 1.0), 7.5, 8.5, 4.2, c.lerp(Color(0.5, 0.5, 0.5), 0.3))
+			m.paint(conc.lightened(0.05), 0.9).box(Vector3(4.2, 0.5, 0.5), Vector3(4.6, 0.6, 8.0), 0.06)
+			for i in 9: Models.crate(m, Vector3(3.0 + (i % 3) * 1.25, 1.25 + (0.9 if i > 6 else 0.0), -2.0 + (i / 3) * 1.7), 1.05)
+			m.paint(Color(0.66, 0.45, 0.12), 0.5, 0.3)      # gantry crane
+			for x in [2.0, 6.4]:
+				for z in [-3.6, 4.4]: m.box(Vector3(x, 2.9, z), Vector3(0.28, 5.4, 0.28), 0.04)
+				m.box(Vector3(x, 5.6, 0.4), Vector3(0.32, 0.4, 8.6), 0.04)
+			m.box(Vector3(4.2, 5.95, 0.8), Vector3(5.0, 0.4, 0.6), 0.04); m.paint(steel, 0.5, 0.6).cyl(Vector3(4.2, 5.7, 0.8), Vector3(4.2, 3.4, 0.8), 0.03, 0.03, 6); m.box(Vector3(4.2, 3.3, 0.8), Vector3(0.3, 0.3, 0.3), 0.05)
+			m.team().box(Vector3(-2.6, 4.9, -3.32), Vector3(2.2, 0.7, 0.06))
+		"barracks":
+			for i in 2: hall(m, Vector3(-3.4 + i * 6.8, 0.25, 0.6), 5.6, 7.0, 2.9, Color(0.42, 0.42, 0.30).lerp(c, 0.4))
+			bags(m, Vector3(-6.5, 0.25, -3.7), Vector3(-1.2, 0.25, -3.7), 2); bags(m, Vector3(1.2, 0.25, -3.7), Vector3(6.5, 0.25, -3.7), 2)
+			m.team(); for i in 2: m.box(Vector3(-3.4 + i * 6.8, 3.35, -2.97), Vector3(1.4, 0.5, 0.06))
+		"factory":
+			hall(m, Vector3(-1.8, 0.25, 0.8), 12.5, 11.0, 6.0, c.lerp(Color(0.42, 0.43, 0.44), 0.35), 6.5)
+			m.paint(c.darkened(0.1), 0.8, 0.1).box(Vector3(6.6, 1.9, 2.5), Vector3(3.6, 3.4, 6.0), 0.08); m.paint(Models.GLASS, 0.06, 0.3).box(Vector3(6.6, 2.4, -0.52), Vector3(2.4, 0.9, 0.05))
+			for z in [1.0, 4.0]: m.paint(steel, 0.7, 0.5).cyl(Vector3(6.6, 3.5, z), Vector3(6.6, 7.6, z), 0.35, 0.3, 14)
+			m.team().box(Vector3(-1.8, 6.6, -4.72), Vector3(4.0, 0.9, 0.06)); m.paint(Color(0.75, 0.6, 0.12), 0.7)
+			for s2 in [-1.0, 1.0]: m.box(Vector3(-1.8 + s2 * 3.5, 1.4, -5.0), Vector3(0.25, 2.4, 0.25), 0.03)
+			for i in 4: m.paint(Color(0.3, 0.12, 0.08), 0.6, 0.2).cyl(Vector3(5.4 + (i % 2) * 0.8, 0.25, -4.6 + (i / 2) * 0.8), Vector3(5.4 + (i % 2) * 0.8, 1.35, -4.6 + (i / 2) * 0.8), 0.36, 0.36, 14)
+		"dronepost":
+			m.paint(c, 0.8, 0.1).box(Vector3(-1.8, 1.7, 1.2), Vector3(4.6, 3.0, 4.6), 0.08); m.paint(Models.GLASS, 0.06, 0.3).box(Vector3(-1.8, 2.2, -1.13), Vector3(3.4, 0.9, 0.05))
+			m.paint(steel, 0.6, 0.5); mast(m, Vector3(-3.0, 3.2, 2.6), 7.0)
+			for i in 6:                                    # launch racks with drones ready
+				var p := Vector3(1.7 + (i % 2) * 2.0, 1.15, -2.8 + (i / 2) * 2.1)
+				m.paint(steel, 0.7, 0.4).box(p - Vector3(0, 0.45, 0), Vector3(1.3, 0.9, 1.3), 0.04); m.paint(Color(0.06, 0.06, 0.07), 0.5, 0.2).box(p + Vector3(0, 0.12, 0), Vector3(0.24, 0.12, 0.5), 0.02)
+				for q in 4: m.cyl(p + Vector3((q % 2) * 0.8 - 0.4, 0.18, (q / 2) * 0.8 - 0.4), p + Vector3((q % 2) * 0.8 - 0.4, 0.2, (q / 2) * 0.8 - 0.4), 0.25, 0.25, 12)
+			m.team().box(Vector3(-1.8, 1.1, -1.13), Vector3(2.0, 0.5, 0.05))
+		"tower":
+			m.still(1); m.paint(conc, 0.95).box(Vector3(0, 2.7, 0), Vector3(3.6, 5.0, 3.6), 0.0, Vector2(0.86, 0.86)); m.still(0)
+			m.paint(conc.lightened(0.05), 0.9).box(Vector3(0, 5.3, 0), Vector3(4.4, 0.35, 4.4), 0.05); m.paint(Color(0.03, 0.03, 0.03), 0.9)
+			for i in 4: m.xf = Transform3D(Basis(Vector3.UP, i * PI * 0.5), Vector3.ZERO); m.box(Vector3(0, 3.6, -1.62), Vector3(1.6, 0.3, 0.1)); bags(m, Vector3(-1.9, 5.45, -1.95), Vector3(1.9, 5.45, -1.95), 2); m.paint(Color(0.03, 0.03, 0.03), 0.9)
+			m.xf = Transform3D.IDENTITY; m.team().box(Vector3(0, 4.7, -1.62), Vector3(1.3, 0.4, 0.06))
+			var p2 := Models.pickup(l); out["turret"] = p2.turret; out["barrel"] = p2.barrel; out["tp"] = Vector3(0, 6.35, 0); out["bp"] = p2.bp; out["muzzle"] = p2.muzzle
+	out["hull"] = m.done()
+	return out
+
+## Arched steel hall with ribs, end walls and a roller door facing -Z.
+static func hall(m: MeshKit, p: Vector3, w: float, d: float, h: float, c: Color, door := 0.0) -> void:
+	m.xf = Transform3D(Basis(), p); var n := 14 if m.lod == 0 else 7; var pts := PackedVector2Array()
+	for i in n + 1: pts.append(Vector2(-w * 0.5 * cos(PI * i / n), h * pow(sin(PI * i / n), 0.72)))
+	var ribs := int(d / 0.55) if m.lod == 0 else 1
+	for k in ribs:
+		var z0 := -d * 0.5 + d * k / ribs; var z1 := z0 + d / ribs; var zm := (z0 + z1) * 0.5; var f := 1.0 if m.lod > 0 else 0.982
+		for i in n:
+			var a := pts[i]; var b := pts[i + 1]; var na := Vector3(a.x / w * 2.0, a.y / h + 0.05, 0).normalized(); var nb := Vector3(b.x / w * 2.0, b.y / h + 0.05, 0).normalized()
+			m.paint(c.lightened(0.05), 0.55, 0.25)
+			var A := Vector3(a.x, a.y, z0); var B := Vector3(b.x, b.y, z0); var Am := Vector3(a.x * f, a.y * f, zm); var Bm := Vector3(b.x * f, b.y * f, zm); var A1 := Vector3(a.x, a.y, z1); var B1 := Vector3(b.x, b.y, z1)
+			var t0 := Vector3(0, 0, 0.45); var t1 := Vector3(0, 0, -0.45)
+			m.tri3(A, B, Bm, na + t0, nb + t0, nb + t0, m.col); m.tri3(A, Bm, Am, na + t0, nb + t0, na + t0, m.col); m.tri3(Am, Bm, B1, na + t1, nb + t1, nb + t1, m.col); m.tri3(Am, B1, A1, na + t1, nb + t1, na + t1, m.col)
+	for s in [-1.0, 1.0]:
+		m.paint(c.darkened(0.08), 0.7, 0.15)
+		for i in n: m.tri(Vector3(0, 0, s * d * 0.49), Vector3(pts[i].x, pts[i].y, s * d * 0.49), Vector3(pts[i + 1].x, pts[i + 1].y, s * d * 0.49), Vector3(0, 0, s))
+	var dw := door if door > 0.0 else w * 0.42; var dh := h * 0.66
+	m.paint(Color(0.16, 0.16, 0.15), 0.7, 0.3).box(Vector3(0, dh * 0.5, -d * 0.5), Vector3(dw, dh, 0.12)); m.paint(Color(0.24, 0.24, 0.23), 0.6, 0.35)
+	for i in (int(dh / 0.35) if m.lod == 0 else 0): m.box(Vector3(0, 0.2 + i * 0.35, -d * 0.5 - 0.07), Vector3(dw, 0.05, 0.05))
+	m.paint(c.lightened(0.1), 0.7, 0.2).box(Vector3(0, dh + 0.12, -d * 0.5 - 0.05), Vector3(dw + 0.5, 0.25, 0.3), 0.03)
+	for s in [-1.0, 1.0]: m.box(Vector3(s * (dw * 0.5 + 0.12), dh * 0.5, -d * 0.5 - 0.05), Vector3(0.25, dh, 0.3), 0.03)
+	m.xf = Transform3D.IDENTITY
+
+static func bags(m: MeshKit, a: Vector3, b: Vector3, rows: int) -> void:
+	var d := b - a; var n := int(d.length() / 0.62); d = d.normalized(); var old := m.xf
+	for r in rows:
+		for i in n:
+			m.xf = old * Transform3D(Basis(Vector3.UP, atan2(-d.z, d.x) + sin(i * 7.3 + r) * 0.08), a + d * (i + 0.5 + 0.5 * (r % 2)) * 0.62 + Vector3(0, 0.15 + r * 0.25, 0))
+			m.paint(Color(0.52, 0.44, 0.30).darkened(0.06 * ((i + r) % 3)), 0.98).box(Vector3.ZERO, Vector3(0.64, 0.27, 0.38), 0.09)
+	m.xf = old
+
+static func mast(m: MeshKit, p: Vector3, h: float) -> void:
+	for i in 3:
+		var a := TAU * i / 3; m.cyl(p + Vector3(cos(a), 0, sin(a)) * 0.35, p + Vector3(cos(a) * 0.1, h, sin(a) * 0.1), 0.035, 0.03, 6, false)
+	for k in (int(h / 0.7) if m.lod == 0 else 0):
+		var f := k * 0.7 / h; var r := lerpf(0.35, 0.1, f)
+		for i in 3: m.cyl(p + Vector3(cos(TAU * i / 3) * r, k * 0.7, sin(TAU * i / 3) * r), p + Vector3(cos(TAU * (i + 1) / 3) * r, k * 0.7 + 0.35, sin(TAU * (i + 1) / 3) * r), 0.015, 0.015, 4, false)
+	m.cyl(p + Vector3(0, h, 0), p + Vector3(0, h + 1.6, 0), 0.02, 0.01, 5)
