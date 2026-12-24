@@ -228,7 +228,8 @@ func _place(keep: bool) -> void:
 
 func _key(e: InputEventKey) -> void:
 	var k := e.keycode
-	if k == KEY_ESCAPE: if not cancel(): pause(true)
+	if k == KEY_ESCAPE:
+		if not cancel(): pause(true)
 	elif k == KEY_TAB: place_yaw = wrapf(place_yaw + PI * 0.25, 0, TAU)
 	elif k == KEY_SPACE: cam.at = w.last_alert; cam.want = minf(cam.want, 90.0)
 	elif k == KEY_DELETE: sell()

@@ -49,6 +49,7 @@ func give(o: String, p := Vector2.INF, j: Variant = null) -> void:
 	elif p != Vector2.INF: go(p)
 
 func tick(dt: float) -> void:
+	if not is_instance_valid(drone): drone = null
 	scan -= dt
 	match order:
 		"attack":
@@ -82,7 +83,7 @@ func tick(dt: float) -> void:
 
 func _operator(dt: float) -> void:
 	drone_cd -= dt
-	if drone and drone.dead: drone = null
+	if not is_instance_valid(drone) or drone.dead: drone = null
 	if drone_cd <= 0.0 and auto_drone and drone == null and scan > 0.33:
 		var best: Ent = null; var bs := 0.0
 		for e: Ent in w.near(p2, Data.DRONE.range):
@@ -173,7 +174,7 @@ func _move(dt: float) -> bool:
 			if w.wet(p2): tgt *= 0.55
 	elif arrived and not want_path: arrived = true
 	var old := speed; speed = move_toward(speed, tgt, maxs * (4.0 if inf else (0.9 if tgt > speed else 2.0)) * dt)
-	pitch_v += (speed - old) / dt * 0.012 * dt * 9.0
+	pitch_v += (speed - old) * 0.108
 	var np := p2 + fwd() * speed * dt; var push := Vector2.ZERO
 	for e: Ent in w.near(p2, r + 3.6):
 		if e == self or e.is_b or e.armor == "drone": continue
@@ -210,7 +211,7 @@ func _pose(dt: float, moving: bool, fighting: bool) -> void:
 		return
 	# vehicles lean on the ground under them and rock on springs
 	up = up.lerp(w.land.normal(p2.x, p2.y, r * 0.75), 1.0 - exp(-dt * 7.0)).normalized()
-	pitch_v += (-pitch * 70.0 - pitch_v * 6.0) * dt; pitch += pitch_v * dt; bank_v += (-bank * 60.0 - bank_v * 5.0) * dt; bank += bank_v * dt
+	dt = minf(dt, 0.04); pitch_v += (-pitch * 70.0 - pitch_v * 6.0) * dt; pitch += pitch_v * dt; bank_v += (-bank * 60.0 - bank_v * 5.0) * dt; bank += bank_v * dt
 	var l := up * Basis(Vector3.UP, rotation.y)
 	body.rotation = Vector3(atan2(l.z, l.y) + clampf(pitch, -0.2, 0.2), 0, -atan2(l.x, l.y) + clampf(bank, -0.2, 0.2))
 	roll_n += speed * dt / 0.42

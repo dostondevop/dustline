@@ -49,6 +49,12 @@ func _ready() -> void:
 	t("howitzer hits far target", b3.dead if is_instance_valid(b3) else true); t("craters change the ground", hh != w.land.hgt)
 	# drone
 	clear_units(); var op := w.add_unit("droneop", 0, Vector2(-60, 90)); w.add_unit("rifle", 0, Vector2(-112, 50)); var b4 := w.add_unit("arty", 1, Vector2(-112, 14)); b4.weap = {}; run(16); t("drone kills howitzer", not is_instance_valid(b4) or b4.dead, b4.hp if is_instance_valid(b4) else 0); t("drone reloads", op.drone_cd > 5)
+	# a drone steered by hand
+	clear_units(); op = w.add_unit("droneop", 0, Vector2(-112, 50)); op.drone_cd = 0; var b5 := w.add_unit("tank", 1, Vector2(-112, 10)); b5.weap = {}; b5.hp = 400; var sh := op.launch(null); sh.pilot = true; sh.throttle = 0.6; sh.tilt = 0.3; run(1.0)
+	for i in 200:
+		if not is_instance_valid(sh) or sh.dead: break
+		var q := b5.mid() - sh.position; sh.yaw = atan2(-q.x, -q.z); sh.tilt = atan2(q.y, Vector2(q.x, q.z).length()); w.step(1.0 / 30)
+	t("hand-flown drone kills tank", not is_instance_valid(b5) or b5.dead, b5.hp if is_instance_valid(b5) else 0)
 	# town
 	clear_units(); var rf := w.add_unit("rifle", 0, w.towns[0].p + Vector2(3, 3)); run(10); t("town captured", w.towns[0].owner == 0); m0 = pl.earned; run(11); t("town pays", pl.earned > m0)
 	# powers

@@ -81,7 +81,7 @@ void fragment() {
 	float low = smoothstep(1.7, 0.0, op.y) * 0.7 + 0.3 * max(0.0, on.y);
 	c = mix(c, dust * (0.75 + 0.5 * f.r), clamp(low * dust_amount * smoothstep(0.25, 0.75, n.r + 0.2 * low), 0.0, 0.8) * (1.0 - team * 0.6));
 	vec3 wn = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
-	c = mix(c, vec3(0.62, 0.66, 0.73), snow * smoothstep(0.55, 0.8, wn.y + 0.35 * (n.r - 0.5)) * (1.0 - tint.a));
+	c = mix(c, vec3(0.62, 0.66, 0.73), snow * smoothstep(0.55, 0.8, wn.y + 0.35 * (n.r - 0.5)) * (1.0 - tint.a) * (1.0 - team * 0.85));
 	c = mix(c, vec3(0.028, 0.024, 0.021) * (0.6 + 1.2 * n.r), tint.a * 0.93);
 	float vis = mix(1.0, texture(fog_tex, wp.xz / (2.0 * map_half) + 0.5).r, fog_on);
 	c *= mix(0.42, 1.0, vis);

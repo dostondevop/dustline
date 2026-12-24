@@ -52,6 +52,7 @@ func _build() -> void:
 	if k == "tower": ctr = home + (-home).normalized().rotated(randf_range(-0.9, 0.9)) * 34.0; rmin = 0.0
 	for i in 26:
 		var a := randf() * TAU; var q := ctr + Vector2(cos(a), sin(a)) * (rmin + i * 1.1)
+		if w.near(q, Data.BUILDINGS[k].size.length() * 0.5 + 4.5).any(func(e): return e.is_b): continue   # leave room to drive
 		if w.can_place(k, q, 0.0 if p.id == 0 else PI, p.id):
 			if w.place(k, q, 0.0 if p.id == 0 else PI, idle[0]): return
 

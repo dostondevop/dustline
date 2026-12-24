@@ -28,10 +28,10 @@ func start(winter: bool, diff: int) -> void:
 	c.queue_free()
 
 func open_menu() -> void:
-	clear(); var c := cover("Dustline"); for i in 3: await get_tree().process_frame
+	clear(); Cfg.changed.emit(); var c := cover("Dustline"); for i in 3: await get_tree().process_frame
 	demo = World.new(); add_child(demo); demo.setup(Cfg.v.theme == "winter" and Cfg.on("mod_winter"), 0); demo.look = Look.new(); demo.add_child(demo.look); demo.look.setup(demo.land.winter)
-	RenderingServer.global_shader_parameter_set("fog_on", 0.0); var cam := CameraRig.new(); cam.land = demo.land; demo.add_child(cam); demo.cam = cam; cam.at = demo.land.towns_at[0] + Vector2(16, 14); cam.dist = 70.0; cam.want = 62.0
-	var tn := demo.land.towns_at[0]
+	RenderingServer.global_shader_parameter_set("fog_on", 0.0); var cam := CameraRig.new(); cam.land = demo.land; demo.add_child(cam); demo.cam = cam; cam.at = Vector2(-72, 58); cam.dist = 60.0; cam.want = 44.0
+	var tn := Vector2(-68, 50)
 	for i in 9: demo.add_unit("rifle", 0, tn + Vector2(-6 + (i % 3) * 3.4, 20 + (i / 3) * 3.0)).give("amove", tn + Vector2(4 + i, -4), tn + Vector2(4 + i, -4))
 	for i in 2: demo.add_unit("tank", 0, tn + Vector2(-8 + i * 9, 40), 0.0).give("move", tn + Vector2(-2 + i * 8, 12), tn + Vector2(-2 + i * 8, 12))
 	menu = CanvasLayer.new(); menu.layer = 10; add_child(menu); var root := Control.new(); root.theme = UI.theme; root.set_anchors_preset(Control.PRESET_FULL_RECT); menu.add_child(root)

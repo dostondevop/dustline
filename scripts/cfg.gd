@@ -21,6 +21,9 @@ var headless := false
 
 func _ready() -> void:
 	headless = DisplayServer.get_name() == "headless"
+	var gpu := RenderingServer.get_video_adapter_name().to_lower()   # first start: match the graphics chip
+	if gpu.contains("intel") and not gpu.contains("arc"): v.scale = 0.85
+	elif gpu.contains("geforce") or gpu.contains("radeon rx") or gpu.contains("arc"): v.quality = 2
 	var c := ConfigFile.new()
 	if c.load(PATH) == OK:
 		for k in v:

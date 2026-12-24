@@ -26,14 +26,12 @@ void vertex() {
 	wp = VERTEX; wn = NORMAL;
 }
 
-float dh(vec2 p, vec4 m, float near) {
-	float rip = texture(noise_tex, p * vec2(0.012, 0.03)).r;
+float dh(vec2 p, vec4 m, float near, float rip) {
 	float r = sin((p.x * 0.55 + p.y * 1.25) * 2.1 + rip * 13.0) * 0.5 + 0.5;
 	float d = r * mix(0.10, 0.03, snow) * (1.0 - m.r) * (1.0 - m.g) * smoothstep(0.35, 0.6, rip);
 	d += texture(noise_tex, p * 0.09).r * 0.55;
-	d += texture(noise_tex, p * 0.55).g * 0.07 * near;
+	if (near > 0.0) d += texture(noise_tex, p * 0.55).g * 0.07 * near;
 	d += sin((p.x * 0.35 + p.y) * 4.2) * 0.07 * m.a;
-	d -= m.r * 0.10 * texture(noise_tex, p * vec2(0.4, 0.4)).r;
 	return d;
 }
 
@@ -48,13 +46,14 @@ void fragment() {
 	vec4 mid = texture(noise_tex, p * 0.045);
 	vec4 fine = texture(noise_tex, p * 0.42);
 	float e = 0.22;
-	float d0 = dh(p, m, near);
-	vec3 dn = vec3(d0 - dh(p + vec2(e, 0), m, near), 0.0, d0 - dh(p + vec2(0, e), m, near)) / e;
+	float rip = texture(noise_tex, p * vec2(0.012, 0.03)).r;
+	float d0 = dh(p, m, near, rip);
+	vec3 dn = vec3(d0 - dh(p + vec2(e, 0), m, near, rip), 0.0, d0 - dh(p + vec2(0, e), m, near, rip)) / e;
 	vec3 n = normalize(normalize(wn) + dn * 0.85);
 	vec3 c = mix(col_b, col_a, smoothstep(0.25, 0.75, big.r * 0.6 + mid.r * 0.4));
 	c *= 0.86 + 0.28 * fine.g;
 	c = mix(c, c * 0.80, smoothstep(0.62, 0.8, mid.a) * 0.6);
-	float pebble = smoothstep(0.70, 0.76, texture(noise_tex, p * 0.8).a) * near;
+	float pebble = near > 0.0 ? smoothstep(0.70, 0.76, texture(noise_tex, p * 0.8).a) * near : 0.0;
 	c = mix(c, col_b * (0.7 + 0.8 * fine.r), pebble * 0.55 * (1.0 - snow * 0.6));
 	c = mix(c, col_veg * (0.7 + 0.6 * fine.r), m.b * smoothstep(0.30, 0.62, fine.r * 0.5 + mid.r * 0.5));
 	c = mix(c, col_road * (0.8 + 0.4 * fine.r), clamp(m.r, 0.0, 1.0) * 0.85);

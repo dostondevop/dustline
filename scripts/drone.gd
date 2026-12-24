@@ -22,11 +22,12 @@ func steer(m: Vector2) -> void:
 	yaw -= m.x * 0.0022; tilt = clampf(tilt - m.y * 0.0022, -1.45, 0.9)
 
 func signal_q() -> float:
-	if op == null or op.dead: return clampf(1.0 - age / 60.0, 0.0, 0.7)
+	if not is_instance_valid(op) or op.dead: return clampf(1.0 - age / 60.0, 0.0, 0.7)
 	var d := position.distance_to(op.position); return clampf(1.15 - d / 190.0 - (0.12 if position.y - w.land.ground(p2.x, p2.y) < 2.0 else 0.0), 0.0, 1.0)
 
 func tick(dt: float) -> void:
 	age += dt; life -= dt
+	if not is_instance_valid(op): op = null
 	var g := w.land.ground(p2.x, p2.y); var want: Vector3
 	if pilot:
 		var f := Basis.from_euler(Vector3(tilt, yaw, 0)) * Vector3.FORWARD; want = f * lerpf(9.0, 34.0, throttle)

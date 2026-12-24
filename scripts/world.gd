@@ -82,8 +82,8 @@ func near(p: Vector2, rad: float) -> Array[Ent]:
 		for i in range(a.x, b.x + 1):
 			var l: Variant = grid.get(Vector2i(i, j))
 			if l == null: continue
-			for e: Ent in l:
-				if not e.dead and e.p2.distance_squared_to(p) < (rad + e.r) * (rad + e.r): out.append(e)
+			for e in l:
+				if is_instance_valid(e) and not e.dead and e.p2.distance_squared_to(p) < (rad + e.r) * (rad + e.r): out.append(e)
 	return out
 
 func refresh() -> void:
@@ -100,7 +100,9 @@ func step(dt: float) -> void:
 	time += dt; paths_left = 8; refresh()
 	for p in players: p.clock = time
 	for e in ents.duplicate():
-		if not e.dead: e.call("tick", dt)
+		if e.dead: continue
+		if not is_instance_valid(e.target): e.target = null       # it may have been removed since last step
+		e.call("tick", dt)
 	_shots(dt); _air(dt); _crates(dt)
 	fog_t -= dt
 	if fog_t <= 0.0: fog_t = 0.25; _sight()
@@ -299,7 +301,7 @@ func _remains(dt: float) -> void:
 	for i in range(wrecks.size() - 1, -1, -1):
 		var k: Dictionary = wrecks[i]; k.t -= dt; k.s -= dt
 		if k.s < 0.0 and k.t > 18.0 and eye(k.p):
-			k.s = 0.2; var q: Vector3 = k.node.position + Vector3(0, 1.3, 0); fx.puff(q + fx.rnd(0.6), Vector3(0.7, 3.4, 0.2), 0.7, 4.2, 3.4, Color(0.09, 0.085, 0.08, 0.7), 0, 0.2)
+			k.s = 0.2; var q: Vector3 = k.node.position + Vector3(0, 1.3, 0); fx.puff(q + fx.rnd(0.6), Vector3(0.7, 3.4, 0.2), 0.7, 4.2, 3.4, Color(0.17, 0.16, 0.15, 0.6), 0, 0.2)
 			if k.t > 45.0: fx.puff(q + fx.rnd(0.7), Vector3(0, 2.6, 0), 0.9, 0.4, 0.6, Color(1.0, 0.45, 0.12, 0.9), 3.2)
 		if k.t < 0.0: k.node.position.y -= dt * 0.5
 		if k.t < -5.0: k.node.queue_free(); wrecks.remove_at(i)
