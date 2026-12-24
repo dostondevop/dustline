@@ -8,11 +8,13 @@ func no(a: String, b: String) -> void: bad += 1; print("FAIL ", a, ": ", b)
 func _ready() -> void:
 	var r := Radio.new(); add_child(r); r.add_child(r.line); await get_tree().process_frame
 	var rec := AudioEffectRecord.new(); var b := AudioServer.get_bus_index("Radio"); AudioServer.add_bus_effect(b, rec); Cfg.v.voices = true
-	if arg("who", "") != "":                              # who=tank: every line of one unit in all languages, one after another
+	if arg("who", "") != "":                              # who=tank: every line of one unit; who=pick_tank2,win1: these lines. lang=en: one language only
+		var want := arg("who", "").split(",")
 		for c in Lang.CODES:
+			if arg("lang", c) != c: continue
 			rec.set_recording_active(true)
 			for k in Radio.SAY: for i in Radio.SAY[k].size():
-				if not k.ends_with("_" + arg("who", "")): continue
+				if not (k + str(i + 1)) in want and not k.get_slice("_", 1) in want: continue
 				r.voice.stream = r.grab(k, i, c); r.voice.play(); await r.voice.finished; await get_tree().create_timer(0.35).timeout
 			rec.set_recording_active(false); rec.get_recording().save_to_wav(arg("out", "user://") + c + ".wav")
 		print("RADIO played"); get_tree().quit(); return

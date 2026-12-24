@@ -59,10 +59,11 @@ var cache := {}                   # a line is read from disk once, then kept
 
 func _ready() -> void:
 	process_mode = PROCESS_MODE_ALWAYS; voice.volume_db = -5.0
-	if AudioServer.get_bus_index("Radio") < 0:                # a small loudspeaker: no lows, no highs, a little rough
-		var b := AudioServer.bus_count; AudioServer.add_bus(); AudioServer.set_bus_name(b, "Radio"); var h := AudioEffectHighPassFilter.new(); h.cutoff_hz = 420.0; h.db = AudioEffectFilter.FILTER_12DB; var l := AudioEffectLowPassFilter.new(); l.cutoff_hz = 2900.0; l.db = AudioEffectFilter.FILTER_18DB; var d := AudioEffectDistortion.new(); d.mode = AudioEffectDistortion.MODE_OVERDRIVE; d.drive = 0.22; d.post_gain = -3.0
+	if AudioServer.get_bus_index("Radio") < 0:                # a small loudspeaker: no lows, no highs, slightly rough, but every word clear
+		var b := AudioServer.bus_count; AudioServer.add_bus(); AudioServer.set_bus_name(b, "Radio"); var h := AudioEffectHighPassFilter.new(); h.cutoff_hz = 330.0; h.db = AudioEffectFilter.FILTER_12DB; var l := AudioEffectLowPassFilter.new(); l.cutoff_hz = 4300.0; l.db = AudioEffectFilter.FILTER_18DB; var d := AudioEffectDistortion.new(); d.mode = AudioEffectDistortion.MODE_OVERDRIVE; d.drive = 0.06; d.post_gain = -3.0
 		var c := AudioEffectCompressor.new(); c.threshold = -20.0; c.ratio = 5.0; c.gain = 13.0
-		for e in [h, l, d, c]: AudioServer.add_bus_effect(b, e)
+		var q := AudioEffectEQ6.new(); q.set_band_gain_db(3, 1.0); q.set_band_gain_db(4, 5.0)      # lift the consonants (3 kHz), they carry the words
+		for e in [h, d, l, q, c]: AudioServer.add_bus_effect(b, e)
 	voice.bus = "Radio"; add_child(voice)
 
 static func file(n: String, i: int, lang: String) -> String: return "res://audio/voice/%s/%s%d.wav" % [lang, n, i + 1]

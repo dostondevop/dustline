@@ -26,18 +26,20 @@ def ask(who, lang):
         style = f"{name} military radio. {age}, {char.lower()}. {n[0]}; {n[1].lower()}. {n[2]}"
         items.append({"type": "text", "text": line + (" <long pause>" if i < len(lines) - 1 else ""), "annotations": [{"type": "speech_metadata", "style": style}]})
     for model in MODELS:
+        for i, t in enumerate(items): t["text"] = lines[i] + (" <long pause>" if i < len(lines) - 1 and "lite" not in model else "")      # the small model reads the mark aloud
         body = {"model": model, "input": [{"type": "user_input", "content": items}], "response_format": {"type": "audio"}, "generation_config": {"speech_config": [{"voice": VOICE[who]}]}}
         head = {"Content-Type": "application/json", "x-goog-api-key": os.environ.get("GEMINI_API_KEY", "added-by-the-network")}
-        for _ in range(3):
+        for _ in range(5):
             try:
                 with urllib.request.urlopen(urllib.request.Request(URL, json.dumps(body).encode(), head), timeout=280) as r: return find(json.load(r)), model
             except urllib.error.HTTPError as e:
                 msg = e.read().decode(errors="replace"); wait = re.search(r"retry in (?:(\d+)h)?(?:(\d+)m)?([\d.]+)s", msg)
+                if e.code == 503: time.sleep(20); continue              # busy, not refused
                 if e.code != 429: raise SystemExit(f"{who} {lang}: error {e.code}: {msg[:600]}")
                 sec = sum(float(x or 0) * k for x, k in zip(wait.groups(), (3600, 60, 1))) if wait else 9e9
                 if sec > 65: print(model, "has no free requests left today"); break
                 time.sleep(sec + 1)
-    raise SystemExit("no free requests left today")
+    raise SystemExit(f"{who} {lang}: no free requests left today, or the service is busy")
 
 def find(o):
     if isinstance(o, dict):
@@ -104,7 +106,8 @@ def finish(x, rate):
 def put(who, lang):
     names = sheet()[2][who][0]; text = sheet()[1][who][LANG[lang][1]][1]; lines = text.split("\n"); x, rate = load(f"{RAW}/{who}_{lang}.wav"); at = pieces(x, rate); cuts, between, inside, odd = match(lines, at); h = rate // 100
     heard = listen(who, lang); fit = same(text, heard); print(f"{who} {lang}: words {fit:.2f}, shortest pause between sentences {between:.2f} s, longest inside {inside:.2f} s, lengths {odd}")
-    if fit < 0.9 or max(odd) > 2.2 or min(odd) < 0.45 or between < 0.3: print("   NOT PUT. heard:", heard.replace("\n", " / ")); return
+    aloud = re.search("pause|пауз|pauza", heard.lower())
+    if aloud or fit < 0.93 or max(odd) > 2.2 or min(odd) < 0.45 or between < 0.3: print("   NOT PUT. heard:", heard.replace("\n", " / ")); return
     for n, (i, j) in zip(names, cuts):
         y = finish(x[max(at[i][0] - 4, 0) * h:(at[j - 1][1] + 10) * h], rate)
         with wave.open(f"audio/voice/{lang}/{n}.wav", "wb") as w: w.setnchannels(1); w.setsampwidth(2); w.setframerate(RATE); w.writeframes((y * 32767).astype("<i2").tobytes())

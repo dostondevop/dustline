@@ -10,7 +10,7 @@ The game sounds are mixed from these recordings; engines, rotors, drones and int
 
 ## Voices
 - Custom voices: the game can also play sound files the player puts in a "voices" folder next to the program. Those files are the player’s own; they are not part of the game and are not distributed with it.
-- Tank commander: computer voice made with Google Gemini text to speech (gemini-3.8-flash-tts, voice "Charon"), saying lines written for this game.
+- Most characters: computer voices made with Google Gemini text to speech (gemini-3.8-flash-tts and gemini-3.8-flash-lite-tts), saying lines written for this game.
 - The other radio voices are test voices made with the free speech program eSpeak NG, https://github.com/espeak-ng/espeak-ng (GPL-3.0). The program itself is not part of the game.
 
 ## Software
