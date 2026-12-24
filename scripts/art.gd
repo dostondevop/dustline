@@ -29,6 +29,7 @@ static func setup(is_winter: bool, bio := "desert", sea := "summer") -> void:
 	surface.set_shader_parameter("dust", Color(0.72, 0.74, 0.78) if winter else (Color(0.62, 0.47, 0.30) if bio == "desert" else Color(0.34, 0.27, 0.19)))
 	surface.set_shader_parameter("dust_amount", 0.4 if winter else (0.55 if bio == "desert" else 0.45))
 	var k := bio + sea; if k != made: made = k; cache.clear()
+	Men.ready()
 
 static func _noise() -> void:
 	var n := 256

@@ -15,7 +15,16 @@ global uniform float fog_on;
 global uniform float gfx;
 instance uniform vec4 tint = vec4(0.25, 0.5, 0.9, 0.0); // team rgb, burnt
 instance uniform float roll = 0.0;   // wheels / stride
-instance uniform vec4 pose = vec4(0.0); // run, crouch, prone, -
+instance uniform vec4 pose = vec4(0.0); // soldiers: picture now, picture before, how much of before, kick. machines: w = lamps on
+uniform sampler2D moves : filter_linear, repeat_disable;
+uniform float moves_n = 1.0;
+
+mat4 bone(float b, float r) {          // where a body part is in this moment of a recorded movement
+	vec3 u = (vec3(0.5, 1.5, 2.5) + floor(b + 0.5) * 3.0) / 66.0; float v = (r + 0.5) / moves_n;
+	vec4 x = textureLod(moves, vec2(u.x, v), 0.0), y = textureLod(moves, vec2(u.y, v), 0.0), z = textureLod(moves, vec2(u.z, v), 0.0);
+	return mat4(vec4(x.x, y.x, z.x, 0.0), vec4(x.y, y.y, z.y, 0.0), vec4(x.z, y.z, z.z, 0.0), vec4(x.w, y.w, z.w, 1.0));
+}
+mat4 limb(vec4 c, float r) { mat4 m = bone(c.x, r); return c.z > 0.99 ? m : m * c.z + bone(c.y, r) * (1.0 - c.z); }
 varying vec3 op;
 varying vec3 on;
 varying vec3 wp;
@@ -48,6 +57,13 @@ void vertex() {
 		mat3 t = rx(thigh);
 		VERTEX = t * (VERTEX - hip) + hip; NORMAL = t * NORMAL;
 		VERTEX.y += abs(cos(roll)) * 0.05 * pose.x - 0.42 * pose.y;
+	} else if (k > 9.5) {                      // track links run along the belt
+		VERTEX.yz += CUSTOM0.xy * CUSTOM0.z * fract(roll * 0.42 / CUSTOM0.z);
+	} else if (k > 8.5) {                      // soldiers
+		mat4 m = limb(CUSTOM0, pose.x); if (pose.z > 0.01) m = m * (1.0 - pose.z) + limb(CUSTOM0, pose.y) * pose.z;
+		VERTEX = (m * vec4(VERTEX, 1.0)).xyz; NORMAL = normalize(mat3(m) * NORMAL);
+		if (CUSTOM0.x > 4.5 && (CUSTOM0.x < 12.5 || CUSTOM0.x > 20.5)) VERTEX.z += pose.w * 0.035;
+		if (CUSTOM0.x > 20.5) op.y += 1.3;
 	} else if (k > 7.5) {                      // rotor
 		float a = roll; mat3 m = mat3(vec3(cos(a), 0.0, -sin(a)), vec3(0.0, 1.0, 0.0), vec3(sin(a), 0.0, cos(a)));
 		VERTEX = m * (VERTEX - CUSTOM0.xyz) + CUSTOM0.xyz; NORMAL = m * NORMAL;
@@ -74,8 +90,9 @@ void fragment() {
 	c = mix(c, tint.rgb, team);
 	float ro = UV2.x; float me = UV2.y;
 	if (bk.y > 0.5) {                            // camouflage, soft-edged like sprayed paint
-		vec3 cp = op * 0.21 + vec3(seed * 3.0, 0.0, seed); float ca = texture(noise_tex, cp.xz * 1.0).a * 0.5 + texture(noise_tex, cp.zy * 1.1 + 0.4).a * 0.5; float cb = texture(noise_tex, cp.xz * 1.2 + 0.61).a * 0.5 + texture(noise_tex, cp.yx * 1.1 + 0.13).a * 0.5;
-		c = mix(c, camo_a.rgb, smoothstep(0.515, 0.535, ca) * 0.85); c = mix(c, camo_b.rgb, smoothstep(0.545, 0.565, cb) * 0.85);
+		vec3 cp = op * (bk.y > 1.5 ? 1.35 : 0.21); float ca = texture(noise_tex, cp.xz * 1.0).a * 0.5 + texture(noise_tex, cp.zy * 1.1 + 0.4).a * 0.5; float cb = texture(noise_tex, cp.xz * 1.2 + 0.61).a * 0.5 + texture(noise_tex, cp.yx * 1.1 + 0.13).a * 0.5;
+		float cs = bk.y > 1.5 ? 0.62 : 0.20, ce = bk.y > 1.5 ? 0.02 : 0.05;      // men wear a pattern, machines are nearly plain
+		c = mix(c, camo_a.rgb, smoothstep(0.515, 0.515 + ce, ca) * cs); c = mix(c, camo_b.rgb, smoothstep(0.545, 0.545 + ce, cb) * cs);
 	}
 	c *= 0.92 + 0.16 * n.r;                       // broad stains
 	c *= 0.90 + 0.20 * f.g;                       // fine grain
@@ -107,6 +124,10 @@ void fragment() {
 		float chip = smoothstep(0.71, 0.76, f.a) * smoothstep(0.45, 0.7, n.r);
 		c = mix(c, vec3(0.16, 0.12, 0.10), chip * 0.6);
 		ro = mix(ro, 0.45, chip);
+	}
+	if (bk.y > 0.5 && bk.y < 1.5) {              // machines: rain streaks, worn edges and splashed mud
+		c *= 1.0 - 0.22 * smoothstep(0.50, 0.85, texture(noise_tex, vec2((op.x + op.z) * 0.9, op.y * 0.10)).r) * (1.0 - b.y); c = mix(c, c * 1.35 + 0.02, smoothstep(0.62, 0.78, f.a) * 0.35 * b.y);
+		c = mix(c, dust * 0.55, smoothstep(0.52, 0.66, f.r * 0.55 + n.a * 0.45) * smoothstep(1.5, 0.35, op.y) * dust_amount * 0.9);
 	}
 	float low = smoothstep(1.7, 0.0, op.y) * 0.7 + 0.3 * max(0.0, on.y);
 	c = mix(c, dust * (0.75 + 0.5 * f.r), clamp(low * dust_amount * smoothstep(0.25, 0.75, n.r + 0.2 * low), 0.0, 0.8) * (1.0 - team * 0.6));

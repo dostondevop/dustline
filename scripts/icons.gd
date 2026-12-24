@@ -11,6 +11,7 @@ func make() -> void:
 		if d.has("turret"):
 			var t := MeshInstance3D.new(); t.mesh = d.turret; t.position = d.tp; root.add_child(t); var g := MeshInstance3D.new(); g.mesh = d.barrel; g.position = d.bp; t.add_child(g); all.append(t); all.append(g); bb = bb.merge(AABB(d.tp - Vector3(1, 0, 1), Vector3(2, 1.4, 2)))
 		for x in all: x.set_instance_shader_parameter("tint", Color(0.10, 0.32, 0.72, 0))
+		if Data.UNITS.has(k) and Data.UNITS[k].has("inf"): h.set_instance_shader_parameter("pose", Vector4(Men.row(Men.clip(k, "idle" if k == "droneop" else "aim"), 0.5), 0, 0, 0))
 		var sun := DirectionalLight3D.new(); sun.rotation = Vector3(-0.8, 2.6, 0); sun.light_energy = 1.7; vp.add_child(sun)
 		var e := Environment.new(); e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; e.ambient_light_color = Color(0.6, 0.66, 0.75); e.ambient_light_energy = 0.7; e.tonemap_mode = Environment.TONE_MAPPER_ACES; var we := WorldEnvironment.new(); we.environment = e; vp.add_child(we)
 		var c := Camera3D.new(); vp.add_child(c); c.fov = 26; var inf: bool = Data.UNITS.has(k) and Data.UNITS[k].has("inf"); var r := bb.size.length() * (0.5 if not inf else 0.30); var m := bb.get_center() + (Vector3(0, 0.35, 0) if inf else Vector3.ZERO)

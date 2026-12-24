@@ -19,6 +19,15 @@ var bank_v := 0.0
 var roll_n := 0.0
 var run_n := 0.0
 var crouch := 0.0
+var act := []                 # soldiers: the recorded movement we play now, the one before, how far each is
+var act_n := ""
+var was := []
+var at := 0.0
+var was_at := 0.0
+var melt := 0.0
+var alert := 0.0
+var kick := 0.0
+var calm := 0.0
 var track_d := 0.0
 var ticks_road := 0
 var on_road := false
@@ -41,6 +50,7 @@ func setup(world: World, k: String, t: int, p: Vector2, yaw := 0.0) -> void:
 	data = Data.UNITS[k]; hp = data.hp; maxhp = hp; armor = data.armor; r = data.r; sight = data.sight; inf = data.has("inf"); layer = data.get("layer", ""); g = world.land.sea if layer == "sea" else world.land.nav
 	if data.has("weapon"): weap = Data.WEAPONS[data.weapon]
 	init_ent(world, k, t, p); rotation.y = yaw; dest = p; scan = randf() * 0.45
+	if inf and not w.headless: body.scale = Vector3.ONE * (0.965 + 0.085 * fposmod(id * 0.618, 1.0)); _act(0.0, false, false)      # people differ in height
 
 func fwd() -> Vector2: return Vector2(-sin(rotation.y), -cos(rotation.y))
 
@@ -130,7 +140,7 @@ func _inside(dt: float) -> void:
 		if not weap.is_empty() and not forced and (target == null or not in_range(target) or randf() < 0.3): var t := find_target(reach()); if t: target = t
 	if kind == "droneop": _operator(dt)
 	var f := fight(dt)
-	if not hid: speed = 0.0; run_n = 0.0; crouch = move_toward(crouch, 0.0 if f else 0.35, dt * 2.0); position = w.land.pos3(p2)
+	if not hid: speed = 0.0; run_n = 0.0; crouch = move_toward(crouch, 0.0 if f else 0.35, dt * 2.0); position = w.land.pos3(p2); if not w.headless: _act(dt, false, f)
 
 func _operator(dt: float) -> void:
 	drone_cd -= dt
@@ -295,6 +305,7 @@ func _pose(dt: float, moving: bool, fighting: bool) -> void:
 			guard_t -= dt
 			if guard_t <= 0.0: guard_t = 2.5; Shelter.look_round(w, self)
 		roll_n += speed * dt * 2.1; run_n = move_toward(run_n, clampf(speed / 3.0, 0, 1), dt * 5.0); crouch = move_toward(crouch, 1.0 if (fighting and not moving) or (kind == "droneop" and drone) or (not moving and not guards.is_empty()) else 0.0, dt * 3.5)
+		if not w.headless: _act(dt, moving, fighting)
 		if track_d > 3.0: track_d = 0.0; if w.eye(p2) and randf() < 0.3: w.fx.puff(position, Vector3(0, 0.4, 0), 0.2, 0.9, 0.8, Color(w.fx.dust, 0.25))
 		return
 	# vehicles lean on the ground under them and rock on springs
@@ -318,9 +329,29 @@ func _pose(dt: float, moving: bool, fighting: bool) -> void:
 
 func _process(_dt: float) -> void:
 	if dead or not visible or lod > 0 and not inf: return
+	if inf: if not act.is_empty(): hull.set_instance_shader_parameter("pose", Vector4(Men.row(act, at), Men.row(was, was_at), smoothstep(0.0, 1.0, melt), kick)); return
 	hull.set_instance_shader_parameter("roll", roll_n)
-	if inf: hull.set_instance_shader_parameter("pose", Vector4(run_n, crouch, 0, 0))
-	elif lit != was_lit: was_lit = lit; for x in parts(): x.set_instance_shader_parameter("pose", Vector4(0, 0, 0, 1.0 if lit else 0.0))
+	if lit != was_lit: was_lit = lit; for x in parts(): x.set_instance_shader_parameter("pose", Vector4(0, 0, 0, 1.0 if lit else 0.0))
+
+## Chooses the movement of a soldier: what a person would do here. Only for the eye, the rules do not use it.
+func _act(dt: float, moving: bool, fighting: bool) -> void:
+	alert = 9.0 if fighting or (target and not moving) or w.time - last_hit < 0.5 else maxf(0.0, alert - dt); calm -= dt; kick = move_toward(kick, 0.0, dt * 9.0); melt = maxf(0.0, melt - dt / (0.20 if moving else 0.32)); var n := act_n; var k := id % 5
+	if moving and speed > 0.3:
+		n = "run2" if speed > 3.3 else ("run" if speed > 2.4 else ("sneak" if alert > 0.0 else "walk"))
+	elif kind == "droneop": n = "kneel" if drone else "idle"
+	elif alert > 0.0:
+		if inside: n = "aim"
+		elif act_n not in ["kneel", "aim", "prone"]: n = "aim" if k == 3 and guards.is_empty() else "kneel"
+		if w.time - last_hit < 2.0 and guards.is_empty() and k != 0 and kind == "rifle" and not inside: n = "prone"       # under fire in the open: down
+	elif calm <= 0.0 or not n.begins_with("idle"): n = "idle2" if randf() < 0.4 else "idle"; calm = randf_range(6.0, 15.0)
+	if n != act_n:
+		was = act if not act.is_empty() else Men.clip(kind, n); was_at = at; act = Men.clip(kind, n); melt = 1.0
+		if not (act[2] > 0.0 and was[2] > 0.0): at = randf() if act[2] > 0.0 else randf() * 6.0
+		act_n = n
+	if act[2] > 0.0: at += speed * dt / act[2]
+	else: at += dt * (0.9 + 0.05 * k)
+	if was[2] <= 0.0: was_at += dt
+	else: was_at += dt * 1.2
 
 ## Shove from an explosion.
 func rock(from: Vector2, f: float) -> void:

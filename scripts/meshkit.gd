@@ -14,6 +14,7 @@ var xf := Transform3D.IDENTITY
 var lod := 0
 var camo := false              # painted hull colour gets a camouflage pattern
 var base := Color.BLACK
+var men := false
 var X := PackedVector2Array()  # soft shadow, camouflage
 
 func _init(l := 0) -> void: lod = l
@@ -41,7 +42,7 @@ func tri3(a: Vector3, b: Vector3, c: Vector3, na: Vector3, nb: Vector3, nc: Vect
 	var cm := 0.0
 	if camo and cl.a > 0.5 and cl.g > 0.05 and absf(cl.r / cl.g - base.r / base.g) < 0.07 and absf(cl.b / cl.g - base.b / base.g) < 0.09: cm = 1.0
 	for i in 3:
-		C.append(cl); U.append(Vector2(ro, me)); X.append(Vector2(1.0, cm))
+		C.append(cl); U.append(Vector2(ro, me)); X.append(Vector2(1.0, cm if not men else 0.0))
 		K.append(piv.x); K.append(piv.y); K.append(piv.z); K.append(kind)
 
 func tri(a: Vector3, b: Vector3, c: Vector3, n: Vector3, cl := col) -> void: tri3(a, b, c, n, n, n, cl)
@@ -145,6 +146,72 @@ func prism(poly: PackedVector2Array, x0: float, x1: float) -> void:
 		var n := Vector3(0, -e.x, e.y).normalized() * (-1.0 if cw else 1.0)
 		quad(Vector3(x0, a.y, a.x), Vector3(x1, a.y, a.x), Vector3(x1, b.y, b.x), Vector3(x0, b.y, b.x), n)
 
+## Turned part: profile = [along the axis, radius] pairs around the line from p in direction ax.
+func lathe(p: Vector3, ax: Vector3, prof: Array, seg := 20) -> void:
+	if lod > 0: seg = maxi(6, seg / 2)
+	ax = ax.normalized(); var u := ax.cross(Vector3.UP if absf(ax.y) < 0.9 else Vector3.RIGHT).normalized(); var w := ax.cross(u)
+	for j in prof.size() - 1:
+		var a: Array = prof[j]; var b: Array = prof[j + 1]; var sl := Vector2(b[1] - a[1], b[0] - a[0]); if sl.length() < 1e-5: continue
+		sl = sl.normalized()
+		for i in seg:
+			var t0 := TAU * i / seg; var t1 := TAU * (i + 1) / seg; var d0 := u * cos(t0) + w * sin(t0); var d1 := u * cos(t1) + w * sin(t1); var n0 := d0 * sl.y - ax * sl.x; var n1 := d1 * sl.y - ax * sl.x; var pa: Vector3 = p + ax * a[0]; var pb: Vector3 = p + ax * b[0]
+			if a[1] > 0.0005: tri3(pa + d0 * a[1], pa + d1 * a[1], pb + d1 * b[1], n0, n1, n1, col)
+			if b[1] > 0.0005: tri3(pa + d0 * a[1], pb + d1 * b[1], pb + d0 * b[1], n0, n1, n0, col)
+
+## Skin over a row of rings with the same number of points. Edges sharper than about 35 degrees stay sharp.
+func loft(rings: Array, closed := true, caps := true) -> void:
+	var from := V.size(); var n: int = rings[0].size(); var mid := Vector3.ZERO; var cnt := 0
+	for r in rings: for q in r: mid += q; cnt += 1
+	mid /= cnt
+	for j in rings.size() - 1:
+		var ca := Vector3.ZERO; for i in n: ca += rings[j][i] + rings[j + 1][i]
+		ca /= n * 2.0
+		for i in (n if closed else n - 1):
+			var k := (i + 1) % n; var a: Vector3 = rings[j][i]; var b: Vector3 = rings[j][k]; var c: Vector3 = rings[j + 1][k]; var d: Vector3 = rings[j + 1][i]
+			for t in [[a, b, c], [a, c, d]]:
+				var nn: Vector3 = (t[1] - t[0]).cross(t[2] - t[0]); if nn.length_squared() < 1e-12: continue
+				nn = nn.normalized(); if nn.dot((t[0] + t[1] + t[2]) / 3.0 - ca) < 0.0: nn = -nn
+				tri(t[0], t[1], t[2], nn)
+	if caps:
+		for e in [[rings[0], rings[1]], [rings[-1], rings[-2]]]:
+			var c := Vector3.ZERO; var c2 := Vector3.ZERO; for i in n: c += e[0][i] / n; c2 += e[1][i] / n
+			for i in n: var nn: Vector3 = (e[0][i] - c).cross(e[0][(i + 1) % n] - c); if nn.length_squared() > 1e-12: nn = nn.normalized(); tri(c, e[0][i], e[0][(i + 1) % n], nn if nn.dot(c - c2) > 0.0 else -nn)
+	smooth(from)
+
+func smooth(from: int, lim := 0.80) -> void:
+	var at := {}
+	for i in range(from, V.size()): var k := Vector3i((V[i] * 2000.0).round()); if not at.has(k): at[k] = []
+	for i in range(from, V.size()): at[Vector3i((V[i] * 2000.0).round())].append(i)
+	var old := N.duplicate()
+	for k in at:
+		for i in at[k]:
+			var s := Vector3.ZERO; for j in at[k]: if old[i].dot(old[j]) > lim: s += old[j]
+			N[i] = s.normalized()
+
+## Flat plate: outline (2D) laid on xf's x-y plane, thickness along its z, chamfered front edge.
+func slab(poly: PackedVector2Array, t: Transform3D, th: float, bev := 0.015) -> void:
+	var o := xf; xf = o * t; var n := poly.size(); if Geometry2D.is_polygon_clockwise(poly): poly.reverse()
+	if lod > 0: bev = 0.0
+	var ins := poly
+	if bev > 0.0: var r := Geometry2D.offset_polygon(poly, -bev, Geometry2D.JOIN_MITER); if r.size() == 1 and r[0].size() == n: ins = _match(poly, r[0])
+	var h := th * 0.5; var idx := Geometry2D.triangulate_polygon(ins); var v := func(q: Vector2, z: float) -> Vector3: return Vector3(q.x, q.y, z)
+	for i in range(0, idx.size(), 3): tri(v.call(ins[idx[i]], h), v.call(ins[idx[i + 1]], h), v.call(ins[idx[i + 2]], h), Vector3.BACK); tri(v.call(poly[idx[i]], -h), v.call(poly[idx[i + 1]], -h), v.call(poly[idx[i + 2]], -h), Vector3.FORWARD)
+	var ec := Color(minf(col.r * 1.18 + 0.015, 1), minf(col.g * 1.18 + 0.015, 1), minf(col.b * 1.18 + 0.015, 1), col.a)
+	for i in n:
+		var k := (i + 1) % n; var e := poly[k] - poly[i]; var nn := Vector3(e.y, -e.x, 0).normalized(); quad(v.call(poly[i], -h), v.call(poly[k], -h), v.call(poly[k], h - bev), v.call(poly[i], h - bev), nn)
+		if bev > 0.0: quad(v.call(poly[i], h - bev), v.call(poly[k], h - bev), v.call(ins[k], h), v.call(ins[i], h), (nn + Vector3.BACK).normalized(), ec)
+	xf = o
+static func _match(a: PackedVector2Array, b: PackedVector2Array) -> PackedVector2Array:
+	var o := PackedVector2Array()
+	for p in a:
+		var q := b[0]
+		for r in b: if r.distance_squared_to(p) < q.distance_squared_to(p): q = r
+		o.append(q)
+	return o
+
+func pipe(pts: Array, r: float, seg := 6) -> void:
+	for i in pts.size() - 1: cyl(pts[i], pts[i + 1], r, r, seg, i == 0 or i == pts.size() - 2)
+
 ## Soft shadows baked into the corners: marks which small cubes of space are filled, then looks around from every corner.
 static var baking := false
 func soft() -> void:
@@ -153,7 +220,7 @@ func soft() -> void:
 	var s := clampf(maxf(box.size.x, maxf(box.size.y, box.size.z)) / 72.0, 0.05, 0.30); box = box.grow(s * 2.0); var nx := int(box.size.x / s) + 1; var ny := int(box.size.y / s) + 1; var nz := int(box.size.z / s) + 1
 	var g := PackedByteArray(); g.resize(nx * ny * nz); var o := box.position
 	for i in range(0, V.size(), 3):
-		if K[i * 4 + 3] > 6.5: continue                       # leaves and rotors cast none
+		if K[i * 4 + 3] > 6.5 and (K[i * 4 + 3] < 8.5 or K[i * 4] > 20.5): continue                       # leaves and rotors cast none
 		var a := V[i]; var b := V[i + 1] - a; var c := V[i + 2] - a; var nu := ceili(b.length() / s * 1.1) + 1; var nv := ceili(c.length() / s * 1.1) + 1
 		for u in nu + 1:
 			for v in nv + 1:
@@ -164,7 +231,7 @@ func soft() -> void:
 	for i in 20: var y := 1.0 - (i + 0.5) / 10.0; var r := sqrt(maxf(0.0, 1.0 - y * y)); dirs.append(Vector3(cos(i * 2.39996) * r, y, sin(i * 2.39996) * r))
 	var far := [1.7, 3.0, 4.8, 7.4, 11.0]
 	for i in V.size():
-		if K[i * 4 + 3] > 6.5: continue
+		if K[i * 4 + 3] > 6.5 and (K[i * 4 + 3] < 8.5 or K[i * 4] > 20.5): continue
 		var n := N[i]; var t := i - i % 3; var mid := (V[t] + V[t + 1] + V[t + 2]) / 3.0; var p := V[i] + (mid - V[i]).limit_length(0.30) + n * s * 0.9; var sum := 0.0; var tot := 0.0
 		for d in dirs:
 			var w := d.dot(n)

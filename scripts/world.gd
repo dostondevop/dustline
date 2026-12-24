@@ -261,12 +261,12 @@ func _fog_side(s: int) -> void:
 
 func _seen() -> void:
 	if headless: return
-	var full: float = [55.0, 100.0, 150.0, 240.0][Cfg.v.quality]
+	var full: float = [24.0, 60.0, 110.0, 190.0][Cfg.v.quality]
 	for e in ents:
 		var v := mine(e) or (land.visible_to(me, e.p2) and not e.net_hidden)
 		if e.is_b: e.known = e.known or v or e.civ; e.visible = e.known
 		else: e.visible = v and not e.hid
-		if cam and v: e.set_lod(0 if cam.position.distance_to(e.position) - e.r * 1.5 < (full if not e.armor == "infantry" else full * 0.75) else 1)
+		if cam and v: e.set_lod(0 if cam.position.distance_to(e.position) - e.r * 1.5 < (full * 1.4 if e.is_b else full) else 1)
 	if cam: land.plant_lod(cam.position)
 
 ## Squares of ground that belong to a side: lights are on there and off everywhere else.
@@ -376,6 +376,7 @@ func fire(by: Ent, tg: Ent, wp: Dictionary, from: Vector3, to: Vector3, ok: bool
 	var dist := from.distance_to(to); var dir := (to - from).normalized()
 	shots.append({"a": from, "b": to, "t": 0.0, "d": maxf(dist / wp.speed, 0.02), "w": wp, "by": by, "team": by.team, "tg": tg, "ok": ok, "arc": dist * (0.30 if wp.has("arc") else 0.012), "dmg": dmg, "p": from, "smoke": 0.0})
 	if eye(by.p2):
+		if by is Unit and by.inf: by.kick = 1.0; if not by.hid and not by.act.is_empty(): from = by.body.global_transform * (Men.bone(int(Men.row(by.act, by.at)), Men.GUN) * Vector3(0, 0.1, -0.78 if by.kind == "rifle" else -0.9))
 		fx.muzzle(from, dir if not wp.has("arc") else (dir + Vector3(0, 0.9, 0)).normalized(), 1.5 if wp.has("recoil") else (0.8 if wp.has("trail") else 0.38)); snd(wp.snd, by.p2)
 		if lamps and dark > 0.1: lamps.flash(by.p2 + Vector2(dir.x, dir.z) * by.r, 16.0 if wp.has("recoil") else 6.0, Color(1.0, 0.7, 0.35) * (1.0 if wp.has("recoil") else 0.5), 0.12)
 	if wp.has("recoil") and by is Unit:
@@ -444,7 +445,7 @@ func kill(e: Ent, team: int, by: Ent, dir := Vector2.ZERO) -> void:
 	if e.armor == "infantry":
 		if show: snd("hurt", e.p2, -8.0)
 		var u: Unit = e; var f: float = u.boom; var dr := Vector3(dir.x, 0, dir.y).normalized()
-		corpses.append({"n": e, "v": dr * (1.2 + f * randf_range(3, 6)) + Vector3(0, f * randf_range(5, 9), 0), "t": 0.0, "a": 0.0, "side": 1.0 if randf() < 0.5 else -1.0, "spin": f * randf_range(-6, 6)})
+		corpses.append({"n": e, "v": dr * (1.2 + f * randf_range(3, 6)) + Vector3(0, f * randf_range(5, 9), 0), "t": 0.0, "a": 0.0, "side": 1.0 if randf() < 0.5 else -1.0, "spin": f * randf_range(-6, 6), "die": Men.clip(e.kind, "die1" if randf() < 0.55 else "die2") if not headless else [], "pace": randf_range(1.0, 1.25)})
 		if corpses.size() > 60: corpses[0].n.queue_free(); corpses.pop_front()
 		return
 	e.tint(1.0)
@@ -527,7 +528,7 @@ func _remains(dt: float) -> void:
 		if c.t < 3.0:
 			var g := land.height(n.position.x, n.position.z); c.v.y -= 14.0 * dt; n.position += c.v * dt
 			if n.position.y <= g: n.position.y = g; c.v = c.v * 0.6; c.v.y = 0.0; c.spin *= 0.8
-			c.a = move_toward(c.a, 1.0, dt * 2.6); n.rotation.y += c.spin * dt * 0.5; var e := smoothstep(0.0, 1.0, c.a); n.body.rotation.x = -PI * 0.5 * e * c.side; n.body.position.y = 0.16 * e
+			n.rotation.y += c.spin * dt * 0.5; if not headless and n.visible: n.hull.set_instance_shader_parameter("pose", Vector4(Men.row(c.die, c.t * c.pace), Men.row(n.act, n.at), maxf(0.0, 1.0 - c.t * 6.0), 0))
 		elif c.t > 26.0: n.position.y -= dt * 0.12
 		if c.t > 30.0: n.queue_free(); corpses.remove_at(i)
 	for i in range(wrecks.size() - 1, -1, -1):
