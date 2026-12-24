@@ -18,6 +18,7 @@ func _ready() -> void:
 		w.refresh(); w.order_move(l, Vector2(randf_range(-30, 30), randf_range(-30, 30)), true)
 	var worst := 0; var sum := 0; var cnt := 0; var over33 := 0; t0 = Time.get_ticks_msec(); var hist := []
 	for i in int(mins * 1800):
+		if i % 8 == 0: for e in w.ents: if e is Unit: e.lod = 0 if e.p2.length() < 60.0 else 1      # as if the camera stood over the middle, where the fight is
 		var a := Time.get_ticks_usec(); w.step(1.0 / 30); var d := Time.get_ticks_usec() - a; w.events.clear(); w.shot_log.clear(); worst = maxi(worst, d); sum += d; cnt += 1; hist.append(d); if d > 33000: over33 += 1
 		if d > 60000: print("  spike %.0f ms at %.1fs, route finding %.0f ms, shots flying %d" % [d / 1000.0, w.time, w.path_us / 1000.0, w.shots.size()])
 		if i % 900 == 899: print("%ds  things %d  avg %.1f ms  worst %.0f  over 33 ms: %d%%  shots %d" % [int(w.time), w.ents.size(), sum / 1000.0 / cnt, worst / 1000.0, over33 * 100 / cnt, w.shot_count]); worst = 0; sum = 0; cnt = 0; over33 = 0

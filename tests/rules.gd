@@ -232,11 +232,11 @@ func care() -> void:
 	# a soldier falls, a medic brings him back
 	fresh(); w.wounded = true; clear_units(); var L := strip(Vector2(-100, 70), 40.0); seed(4); var men := []
 	for i in 12: men.append(w.add_unit("rifle", 0, L[0] + Vector2(i % 4, i / 4) * 2.0))
-	var md := w.add_unit("medic", 0, L[0] + Vector2(8, 0)); for u in men: w.hurt(u, 61.0, "bullet", 1, null)
+	var md := w.add_unit("medic", 0, L[0] + Vector2(8, 0)); for u in men: w.hurt(u, u.maxhp + 1.0, "bullet", 1, null)
 	var lie: Array = men.filter(func(u): return is_instance_valid(u) and not u.dead and u.down > 0.0); t("some soldiers are wounded, not dead", lie.size() >= 3, lie.size()); t("the wounded do not count as fighters", lie.all(func(u): return u.find_target(50.0) == null))
 	run(38); var up: int = lie.filter(func(u): return is_instance_valid(u) and not u.dead and u.down <= 0.0).size(); t("the medic brings men back", up >= 2, [up, md.order, md.p2])
 	clear_units(); men = []; for i in 12: men.append(w.add_unit("rifle", 0, L[0] + Vector2(i % 4, i / 4) * 2.0))
-	for u in men: w.hurt(u, 61.0, "bullet", 1, null)
+	for u in men: w.hurt(u, u.maxhp + 1.0, "bullet", 1, null)
 	run(60); t("without help they die", men.all(func(u): return not is_instance_valid(u) or u.dead or u.down <= 0.0), men.filter(func(u): return is_instance_valid(u) and u.down > 0.0).size())
 	# riding in vehicles
 	rich("usa"); clear_units(); var st := w.add_unit("us_stryker", 0, L[0]); men = []; for i in 4: men.append(w.add_unit("us_rifles", 0, L[0] + Vector2(6, i * 1.5)))

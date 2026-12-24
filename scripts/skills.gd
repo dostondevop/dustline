@@ -7,17 +7,20 @@ const FIELDS := {"fire": ["fire", 0.5]}                  # kind of damage, how o
 
 static func auras(w: World) -> void:
 	var now := w.time; w.guards.clear(); w.jammers.clear()
+	var dim: Array[Ent] = []; var bugs: Array[Ent] = []        # the few that can be found or jammed
 	for e in w.ents:
 		if e.team > 7 or e.dead: continue
 		e.spotted = 0; _cloak(w, e)
+		if e.cloaked: dim.append(e)
+		if e is Drone: bugs.append(e)
 	for e in w.ents.duplicate():
 		if e.team > 7 or e.dead or (e.is_b and not e.done) or (e is Unit and (e.down > 0.0 or e.stun > now)): continue
 		var d: Dictionary = e.data; var sd: int = w.side[e.team]
-		if d.has("detect"): for o in w.near(e.p2, d.detect): if o.cloaked and w.foe(o.team, e.team): o.spotted |= 1 << sd
+		if d.has("detect"): for o in dim: if w.foe(o.team, e.team) and o.p2.distance_squared_to(e.p2) < (d.detect + o.r) * (d.detect + o.r): o.spotted |= 1 << sd
 		if d.has("guard"): w.guards.append(e)
 		if d.has("jam"):
 			w.jammers.append(e)
-			for o in w.near(e.p2, d.jam): if o is Drone and w.foe(o.team, e.team): o.jam_t = now + 0.8
+			for o in bugs: if w.foe(o.team, e.team) and o.p2.distance_squared_to(e.p2) < (d.jam + 1.0) * (d.jam + 1.0): o.jam_t = now + 0.8
 		if d.has("aura"):
 			var rad := 28.0 * (2.0 if d.aura == "link" and w.players[e.team].flag("widelink") else 1.0)
 			for o in w.near(e.p2, rad):

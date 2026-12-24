@@ -173,7 +173,7 @@ func refresh() -> void:
 		var c := floori(e.p2.y * 0.1) * 1000 + floori(e.p2.x * 0.1); var l: Variant = grid.get(c)
 		if l == null: grid[c] = [e]
 		else: l.append(e)
-	pace = 1 if n < 260 else (2 if n < 700 else 3)
+	pace = (1 if n < 200 else (2 if n < 480 else 3)) + (1 if n > 120 and load_ms > 13.0 else 0)
 
 ## Enemies a side can see right now. Rebuilt together with its fog.
 func _foe_side(s: int) -> void:
@@ -212,7 +212,9 @@ func _pick_near(l: Array, p: Vector2, rad: float, out: Array[Ent]) -> void:
 	for e in l:
 		if is_instance_valid(e) and not e.dead and e.p2.distance_squared_to(p) < (rad + e.r) * (rad + e.r): out.append(e)
 
-func _physics_process(dt: float) -> void: step(dt)
+var load_ms := 0.0             # what a step has been costing lately; a slow processor lets far units think less often
+func _physics_process(dt: float) -> void:
+	var t := Time.get_ticks_usec(); step(dt); load_ms = lerpf(load_ms, (Time.get_ticks_usec() - t) / 1000.0, 0.04)
 
 func step(dt: float) -> void:
 	time += dt; ticks += 1; path_us = 0; refresh(); _hour(dt)
@@ -618,14 +620,19 @@ func best_depot(team: int, p: Vector2) -> Building:
 		if e.is_b and e.team == team and e.done and e.kind == "depot" and not e.dead and e.p2.distance_to(p) < bd: bd = e.p2.distance_to(p); best = e
 	return best
 
+var haulers: Array[Unit] = []
+var haul_n := -1
 func send_truck(u: Unit) -> void:
 	if u.load_n > 0: u.order = "gather"; u.phase = "home"; u.job = dumps[0]; return
 	var from := best_depot(u.team, u.p2); var c: Vector2 = from.p2 if from else u.p2; var best: Variant = null; var bs := 1e9
+	if haul_n != ticks:                                     # who works where: counted once a step, for all trucks
+		haul_n = ticks; haulers.clear()
+		for e in ents: if e.data.has("haul") and not e.dead and e.order == "gather": haulers.append(e)
 	for d in dumps:
 		if d.left <= 0: continue
-		var busy := 0
-		for e in ents: if e.data.has("haul") and e != u and e.team == u.team and e.order == "gather" and e.job == d: busy += 1
-		var s: float = c.distance_to(d.p) + busy * 9.0
+		var s: float = c.distance_to(d.p)
+		if s >= bs: continue
+		for e in haulers: if e != u and e.team == u.team and is_same(e.job, d): s += 9.0
 		if s < bs: bs = s; best = d
 	if best == null or from == null: u.order = "idle"; return
 	u.give("gather", best.p + (u.p2 - best.p).normalized() * 7.0, best)

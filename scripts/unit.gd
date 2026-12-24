@@ -157,7 +157,7 @@ func tick(dt: float) -> void:
 		if not weap.is_empty() and not forced and (target == null or not in_range(target) or (target.armor != "drone" and randf() < 0.3)):
 			var t := find_target(reach())
 			if t and not (order == "capture" and t == job): target = t
-		if data.has("haul") and order == "idle" and (not data.has("builder") or still_t > 4.0): w.send_truck(self)
+		if data.has("haul") and order == "idle" and w.ticks % 20 == id % 20 and (not data.has("builder") or still_t > 4.0): w.send_truck(self)
 	if kind == "droneop": _operator(dt)
 	var moving := _move(dt)
 	var fighting := false

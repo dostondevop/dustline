@@ -29,6 +29,7 @@ func _ready() -> void:
 		for n in ["solo", "net", "settings"]: main.menu.show_page(n); await wait(0.6); await snap("menu_" + n)
 		main.menu.show_page("net"); Net.open("ring", "autumn", "night", 47802); main.menu.show_page("lobby"); await wait(0.6); await snap("menu_lobby"); Net.close(); main.menu.show_page(""); main.menu.ask_quit(); await wait(0.3); await snap("menu_quit"); get_tree().quit(); return
 	var t0 := Time.get_ticks_msec(); var dl := World.duel(a.map, a.season, a.time, 1, 0); dl.players[0]["army"] = a.nat; await main.start(dl); print("start ms ", Time.get_ticks_msec() - t0, " renderer ", RenderingServer.get_current_rendering_method()); P0 = main.play; P0.autotest = true; var w := P0.w; var c := P0.cam; w.players[0].money = 30000; var b: Vector2 = w.players[0].home; var tn: Vector2 = w.land.towns_at[0]
+	if a.has("thrift"): var st := Steady.new(); st.look = P0.w.look; st.land = P0.w.land; P0.add_child(st); st.use(int(a.thrift)); print("thrift ", st.level)
 	if "base" in list or "close" in list or "air" in list:
 		for k in ["generator", "depot", "barracks", "factory", "dronepost", "tower", "sam", "airfield"]:
 			for i in 400:
