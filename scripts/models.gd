@@ -8,7 +8,7 @@ const GLASS := Color(0.05, 0.08, 0.10)
 const WOOD := Color(0.36, 0.25, 0.15)
 const CONC := Color(0.55, 0.52, 0.47)
 
-static func body() -> Color: return Color(0.42, 0.44, 0.40) if Art.winter else Color(0.47, 0.40, 0.27)
+static func body() -> Color: return Color(0.44, 0.46, 0.43) if Art.winter else (Color(0.47, 0.40, 0.27) if Art.biome == "desert" else Color(0.245, 0.27, 0.165))
 
 static func build(n: String, lod: int) -> Dictionary:
 	match n:
@@ -29,6 +29,7 @@ static func build(n: String, lod: int) -> Dictionary:
 		"flag": return {"hull": flag(lod)}
 		"bomb": return {"hull": bomb()}
 		"plane": return {"hull": plane(lod)}
+	if Models2.has(n) and not Data.BUILDINGS.has(n): return Models2.build(n, lod)
 	if n.begins_with("ruin"): return {"hull": ruin(n.trim_prefix("ruin_"), lod)}
 	if n.begins_with("house"): return {"hull": house(int(n.trim_prefix("house")), lod)}
 	if n.begins_with("block"): return {"hull": block(int(n.trim_prefix("block")), lod)}
@@ -101,7 +102,7 @@ static func tank(l: int) -> Dictionary:
 		if l == 0:
 			m.paint(STEEL, 0.5, 0.6)
 			for i in 12: m.cyl(Vector3(s * 1.78, 1.22, -2.65 + i * 0.46), Vector3(s * 1.81, 1.22, -2.65 + i * 0.46), 0.03, 0.03, 6)
-			m.paint(Color(0.5, 0.5, 0.45), 0.2, 0.3).cyl(Vector3(s * 1.15, 1.42, -2.75), Vector3(s * 1.15, 1.42, -2.92), 0.11, 0.13, 12)
+			m.still(3); m.paint(Color(0.5, 0.5, 0.45), 0.2, 0.3).cyl(Vector3(s * 1.15, 1.42, -2.75), Vector3(s * 1.15, 1.42, -2.92), 0.11, 0.13, 12); m.still()
 			m.paint(STEEL, 0.6, 0.5)
 			m.box(Vector3(s * 1.15, 1.45, -2.94), Vector3(0.34, 0.02, 0.02)); m.box(Vector3(s * 1.15, 1.35, -2.94), Vector3(0.34, 0.02, 0.02))
 			m.paint(WOOD, 0.9).cyl(Vector3(-0.9, 1.05, 3.2), Vector3(0.9, 1.05, 3.2), 0.14, 0.14, 10)
@@ -181,7 +182,7 @@ static func pickup(l: int) -> Dictionary:
 		m.cyl(Vector3(-0.85, 0.82, -2.68), Vector3(0.85, 0.82, -2.68), 0.05, 0.05, 8); m.cyl(Vector3(-0.7, 1.22, -2.68), Vector3(0.7, 1.22, -2.68), 0.04, 0.04, 8)
 		for s in [-1.0, 1.0]:
 			m.paint(STEEL, 0.6, 0.6).cyl(Vector3(s * 0.7, 0.75, -2.68), Vector3(s * 0.7, 1.22, -2.68), 0.04, 0.04, 8)
-			m.paint(Color(0.85, 0.85, 0.75), 0.1, 0.3).cyl(Vector3(s * 0.68, 1.06, -2.5), Vector3(s * 0.68, 1.06, -2.56), 0.12, 0.12, 12)
+			m.still(3); m.paint(Color(0.85, 0.85, 0.75), 0.1, 0.3).cyl(Vector3(s * 0.68, 1.06, -2.5), Vector3(s * 0.68, 1.06, -2.56), 0.12, 0.12, 12); m.still()
 			m.paint(Color(0.5, 0.05, 0.03), 0.3).box(Vector3(s * 0.8, 1.15, 2.53), Vector3(0.14, 0.2, 0.03), 0.01)
 			m.paint(STEEL, 0.5, 0.3).box(Vector3(s * 1.05, 1.42, -0.85), Vector3(0.2, 0.18, 0.08), 0.03)
 			m.paint(OLIVE, 0.95).box(Vector3(s * 0.55, 1.18, 0.95), Vector3(0.5, 0.34, 0.5), 0.05)
@@ -228,7 +229,7 @@ static func truck(l: int) -> Dictionary:
 	crate(m, Vector3(-0.5, 1.5, 2.5), 0.75); crate(m, Vector3(0.5, 1.45, 2.6), 0.62)
 	if l == 0:
 		for s in [-1.0, 1.0]:
-			m.paint(Color(0.85, 0.85, 0.75), 0.1, 0.3).cyl(Vector3(s * 0.88, 1.2, -3.4), Vector3(s * 0.88, 1.2, -3.45), 0.13, 0.13, 12)
+			m.still(3); m.paint(Color(0.85, 0.85, 0.75), 0.1, 0.3).cyl(Vector3(s * 0.88, 1.2, -3.4), Vector3(s * 0.88, 1.2, -3.45), 0.13, 0.13, 12); m.still()
 			m.paint(STEEL, 0.5, 0.4).box(Vector3(s * 1.3, 2.2, -3.1), Vector3(0.12, 0.4, 0.2), 0.03)
 			m.paint(STEEL, 0.6, 0.4).cyl(Vector3(s * 0.85, 0.85, -0.9), Vector3(s * 0.85, 0.85, 0.1), 0.26, 0.26, 14)
 		m.paint(STEEL, 0.8, 0.3).box(Vector3(0, 0.95, -3.45), Vector3(2.3, 0.28, 0.16), 0.04)
@@ -273,7 +274,7 @@ static func arty(l: int) -> Dictionary:
 		m.paint(STEEL, 0.8, 0.4)
 		for i in 8: m.box(Vector3(-0.75, 1.52, -2.2 + i * 0.1), Vector3(0.9, 0.02, 0.05))
 		for s in [-1.0, 1.0]:
-			m.paint(Color(0.8, 0.8, 0.7), 0.1, 0.3).cyl(Vector3(s * 1.1, 1.25, -2.98), Vector3(s * 1.1, 1.25, -3.05), 0.11, 0.11, 12)
+			m.still(3); m.paint(Color(0.8, 0.8, 0.7), 0.1, 0.3).cyl(Vector3(s * 1.1, 1.25, -2.98), Vector3(s * 1.1, 1.25, -3.05), 0.11, 0.11, 12); m.still()
 			m.paint(STEEL, 0.7, 0.4).box(Vector3(s * 0.8, 0.6, 3.2), Vector3(0.5, 0.7, 0.2), 0.04)
 	var t := MeshKit.new(l); t.paint(c, 0.72, 0.18)
 	t.box(Vector3(0, 0.62, 0.35), Vector3(2.75, 1.25, 3.0), 0.07, Vector2(0.86, 0.90), Vector2(0, 0.10))
@@ -300,7 +301,7 @@ static func soldier(n: String, l: int) -> ArrayMesh:
 	var m := MeshKit.new(l); figure(m, n, l); return m.done()
 
 static func figure(m: MeshKit, n: String, l: int) -> void:
-	var cloth := Color(0.60, 0.60, 0.58) if Art.winter else Color(0.40, 0.35, 0.24)
+	var cloth := Color(0.60, 0.60, 0.58) if Art.winter else (Color(0.40, 0.35, 0.24) if Art.biome == "desert" else Color(0.26, 0.27, 0.17))
 	var vest := Color(0.24, 0.25, 0.18); var skin := Color(0.50, 0.33, 0.23)
 	var g := n != "gunner"
 	for s in [-1.0, 1.0]:
@@ -323,7 +324,7 @@ static func figure(m: MeshKit, n: String, l: int) -> void:
 	m.box(Vector3(0, 1.27, 0.22), Vector3(0.32, 0.42, 0.17), 0.05)
 	m.paint(skin, 0.7).cyl(Vector3(0, 1.45, 0), Vector3(0, 1.55, 0), 0.06, 0.06, 8)
 	m.ball(Vector3(0, 1.64, -0.01), Vector3(0.095, 0.125, 0.11), 10)
-	var hel := Color(0.70, 0.70, 0.68) if Art.winter else Color(0.33, 0.30, 0.20)
+	var hel := Color(0.70, 0.70, 0.68) if Art.winter else (Color(0.33, 0.30, 0.20) if Art.biome == "desert" else Color(0.19, 0.21, 0.13))
 	m.paint(hel, 0.85).ball(Vector3(0, 1.665, 0.01), Vector3(0.145, 0.155, 0.165), 14, true)
 	if l == 0:
 		m.cyl(Vector3(0, 1.655, 0.01), Vector3(0, 1.675, 0.01), 0.155, 0.15, 14, false)
@@ -382,12 +383,12 @@ static func plane(l: int) -> ArrayMesh:
 		m.box(Vector3(s * 0.7, 1.3, 5.2), Vector3(0.1, 2.0, 1.8), 0.0, Vector2(1, 0.5), Vector2(s * 0.4, 0.5)); m.cyl(Vector3(s * 2.6, -0.4, 0), Vector3(s * 2.6, -0.4, 2.6), 0.16, 0.16, 10)
 	return m.done()
 
-static func palm(l: int) -> ArrayMesh:
-	var m := MeshKit.new(l); var rng := RandomNumberGenerator.new(); rng.seed = 5
+static func palm(l: int, sd := 5, tall := 7.0) -> ArrayMesh:
+	var m := MeshKit.new(l); var rng := RandomNumberGenerator.new(); rng.seed = sd
 	m.paint(Color(0.34, 0.25, 0.16), 0.95)
 	var p := Vector3.ZERO; var n := 9 if l == 0 else 3
 	for i in n:
-		var f := float(i + 1) / n; var q := Vector3(0.7 * f * f, 7.0 * f, 0.15 * sin(f * 3.0))
+		var f := float(i + 1) / n; var q := Vector3((0.7 if sd == 5 else -1.1) * f * f, tall * f, 0.15 * sin(f * 3.0))
 		m.cyl(p, q, 0.27 - 0.10 * f + 0.03, 0.22 - 0.10 * f, 9, false); p = q
 	m.turn(7, Vector3.ZERO)
 	var top := p
@@ -432,16 +433,16 @@ static func bush(l: int) -> ArrayMesh:
 	var m := MeshKit.new(l); var rng := RandomNumberGenerator.new(); rng.seed = 3
 	for i in (46 if l == 0 else 16):
 		var a := rng.randf() * TAU; var d := Vector3(cos(a), 0, sin(a)); var s := Vector3(-d.z, 0, d.x) * (0.05 if l == 0 else 0.12); var h := rng.randf_range(0.3, 0.8); var o := d * rng.randf() * 0.18
-		m.paint((Color(0.34, 0.33, 0.30) if Art.winter else Color(0.34, 0.33, 0.14)).lightened(rng.randf() * 0.12), 0.95)
+		m.paint((Color(0.34, 0.33, 0.30) if Art.winter else (Color(0.34, 0.33, 0.14) if Art.biome == "desert" else (Color(0.36, 0.25, 0.09) if Art.season == "autumn" else Color(0.16, 0.24, 0.07)))).lightened(rng.randf() * 0.12), 0.95)
 		var tip := o + d * h * 0.75 + Vector3(0, h, 0)
 		m.tri(o - s, o + s, tip, (d * 0.3 + Vector3.UP).normalized()); m.tri(o - s, o + s, tip, -(d * 0.3 + Vector3.UP).normalized())
 	return m.done()
 
-static func rock(l: int) -> ArrayMesh:
+static func rock(l: int, sd := 0.0) -> ArrayMesh:
 	var m := MeshKit.new(l); var f := FastNoiseLite.new(); f.frequency = 0.9
-	m.paint(Color(0.38, 0.37, 0.36) if Art.winter else Color(0.52, 0.41, 0.29), 0.95); m.ball(Vector3.ZERO, Vector3.ONE, 14 if l == 0 else 10)
+	m.paint(Color(0.38, 0.37, 0.36) if Art.winter or Art.biome == "green" else Color(0.52, 0.41, 0.29), 0.95); m.ball(Vector3.ZERO, Vector3.ONE, 14 if l == 0 else 10)
 	for i in range(0, m.V.size()):
-		var v := m.V[i]; var q := v.snapped(Vector3(0.01, 0.01, 0.01))
+		var v := m.V[i]; var q := v.snapped(Vector3(0.01, 0.01, 0.01)) + Vector3(sd, 0, 0)
 		m.V[i] = Vector3(v.x * 1.2, v.y * 0.75, v.z) * (0.85 + 0.5 * f.get_noise_3dv(q)) * (1.0 + 0.14 * signf(sin(q.x * 5.0 + q.z * 7.0)))
 	for i in range(0, m.V.size(), 3):
 		var n := (m.V[i + 2] - m.V[i]).cross(m.V[i + 1] - m.V[i]).normalized()
@@ -454,8 +455,8 @@ static func pole(l: int) -> ArrayMesh:
 	for x in [-0.9, -0.4, 0.4, 0.9]: m.cyl(Vector3(x, 7.36, 0), Vector3(x, 7.55, 0), 0.05, 0.03, 6)
 	return m.done()
 
-static func car(l: int) -> ArrayMesh:
-	var m := MeshKit.new(l); var c := Color(0.55, 0.53, 0.48)
+static func car(l: int, k := 0) -> ArrayMesh:
+	var m := MeshKit.new(l); var c: Color = [Color(0.55, 0.53, 0.48), Color(0.20, 0.10, 0.09), Color(0.13, 0.19, 0.25)][k]
 	for s in [-1.0, 1.0]: wheel(m, Vector3(s * 0.75, 0.33, -1.3), 0.33, 0.2); wheel(m, Vector3(s * 0.75, 0.33, 1.3), 0.33, 0.2)
 	m.paint(c, 0.4, 0.3).box(Vector3(0, 0.68, 0), Vector3(1.7, 0.5, 4.2), 0.1); m.box(Vector3(0, 1.17, 0.1), Vector3(1.5, 0.5, 2.3), 0.07, Vector2(0.84, 0.62))
 	m.paint(GLASS, 0.06, 0.3).box(Vector3(0, 1.16, 0.1), Vector3(1.53, 0.34, 1.7), 0.02, Vector2(0.88, 0.7)); m.box(Vector3(0, 1.16, 0.1), Vector3(1.2, 0.34, 2.34), 0.02, Vector2(0.9, 0.7))
@@ -496,7 +497,7 @@ static func wall(m: MeshKit, a: Vector3, b: Vector3, h: float, th: float, plaste
 				m.paint(Color(0.13, 0.17, 0.20), 0.6, 0.1).box(Vector3(x, 1.1, -th * 0.5), Vector3(1.2, 2.2, 0.08), 0.02); m.paint(plaster.lightened(0.1), 0.9).box(Vector3(x, 2.28, -th * 0.5 - 0.08), Vector3(1.6, 0.14, 0.3), 0.02); continue
 			var y := f * fh + fh * 0.55
 			if m.lod == 0: m.paint(plaster.lightened(0.12), 0.9).box(Vector3(x, y, -th * 0.5), Vector3(1.32, 1.42, 0.10), 0.02)
-			m.paint(Color(0.025, 0.03, 0.035), 0.15 if rng.randf() < 0.7 else 0.9, 0.0).box(Vector3(x, y, -th * 0.5 - 0.03), Vector3(1.05, 1.15, 0.07))
+			m.still(2); m.paint(Color(0.025, 0.03, 0.035), 0.15 if rng.randf() < 0.7 else 0.9, 0.0).box(Vector3(x, y, -th * 0.5 - 0.03), Vector3(1.05, 1.15, 0.07)); m.still(0)
 			if m.lod == 0:
 				m.paint(Color(0.20, 0.30, 0.36) if rng.randf() < 0.6 else Color(0.35, 0.27, 0.18), 0.7)
 				m.box(Vector3(x, y, -th * 0.5 - 0.07), Vector3(0.05, 1.15, 0.03)); m.box(Vector3(x, y + 0.1, -th * 0.5 - 0.07), Vector3(1.05, 0.05, 0.03))
@@ -517,13 +518,13 @@ static func house(sd: int, l: int) -> ArrayMesh:
 	var m := MeshKit.new(l); var rng := RandomNumberGenerator.new(); rng.seed = 100 + sd
 	var w := 9.0 + sd % 3 * 1.5; var d := 8.0 + sd % 2 * 1.5; var h := 3.6 if sd % 3 else 6.6; var fl := 1 if h < 5 else 2
 	var tones: Array[Color] = [Color(0.70, 0.56, 0.38), Color(0.62, 0.48, 0.32), Color(0.73, 0.64, 0.50), Color(0.66, 0.50, 0.33)]
-	if Art.winter: tones = [Color(0.62, 0.60, 0.54), Color(0.55, 0.44, 0.36), Color(0.48, 0.53, 0.52), Color(0.63, 0.56, 0.42)]
+	if Art.winter or Art.biome == "green": tones = [Color(0.62, 0.60, 0.54), Color(0.55, 0.44, 0.36), Color(0.48, 0.53, 0.52), Color(0.63, 0.56, 0.42)]
 	var c: Color = tones[sd % 4]; var x := w * 0.5; var z := d * 0.5
 	var pr := 0.8                                          # parapet
 	wall(m, Vector3(-x, 0, -z), Vector3(x, 0, -z), h + pr, 0.35, c, 3, fl, true, rng); wall(m, Vector3(x, 0, z), Vector3(-x, 0, z), h + pr, 0.35, c, 3, fl, false, rng)
 	wall(m, Vector3(x, 0, -z), Vector3(x, 0, z), h + pr, 0.35, c, 2, fl, false, rng); wall(m, Vector3(-x, 0, z), Vector3(-x, 0, -z), h + pr, 0.35, c, 2, fl, false, rng)
 	m.paint(CONC.darkened(0.08), 0.95).box(Vector3(0, h - 0.1, 0), Vector3(w, 0.2, d))
-	if Art.winter:                                         # pitched roof
+	if Art.winter or Art.biome == "green":                  # pitched roof
 		m.paint(Color(0.30, 0.13, 0.10) if sd % 2 else Color(0.17, 0.17, 0.19), 0.8)
 		var y := h + 0.75; m.prism(PackedVector2Array([Vector2(-z - 0.6, y), Vector2(0, y + z * 0.75), Vector2(z + 0.6, y), Vector2(z + 0.6, y + 0.15), Vector2(0, y + z * 0.75 + 0.2), Vector2(-z - 0.6, y + 0.15)]), -x - 0.4, x + 0.4)
 		m.still(1); m.paint(c, 0.95).prism(PackedVector2Array([Vector2(-z, y - 0.1), Vector2(0, y + z * 0.72), Vector2(z, y - 0.1)]), -x, x); m.still(0)
@@ -581,3 +582,10 @@ static func ruin(of: String, l: int) -> ArrayMesh:
 	for i in (10 if l == 0 else 0):
 		var p := Vector3(rng.randf_range(-x, x), 0.2, rng.randf_range(-z, z)); m.cyl(p, p + Vector3(rng.randf_range(-1, 1), rng.randf_range(0.8, 2.2), rng.randf_range(-1, 1)), 0.03, 0.03, 5, false)
 	return m.done()
+
+static func grass_clump(blades: int) -> ArrayMesh:
+	var v := PackedVector3Array(); var n := PackedVector3Array(); var u := PackedVector2Array(); var rng := RandomNumberGenerator.new(); rng.seed = 2
+	for i in blades:
+		var a := rng.randf() * TAU; var o := Vector3(cos(a), 0, sin(a)) * rng.randf() * 0.28; var s := Vector3(-sin(a * 1.7), 0, cos(a * 1.7)) * 0.035; var h := rng.randf_range(0.28, 0.62); var t := o + Vector3(cos(a) * 0.16, h, sin(a) * 0.16); var k := o.lerp(t, 0.55) + Vector3(0, h * 0.1, 0)
+		for q in [[o - s, 0.0], [o + s, 0.0], [k + s * 0.8, 0.6], [o - s, 0.0], [k + s * 0.8, 0.6], [k - s * 0.8, 0.6], [k - s * 0.8, 0.6], [k + s * 0.8, 0.6], [t, 1.0]]: v.append(q[0]); n.append(Vector3.UP); u.append(Vector2(0, q[1]))
+	var arr := []; arr.resize(Mesh.ARRAY_MAX); arr[Mesh.ARRAY_VERTEX] = v; arr[Mesh.ARRAY_NORMAL] = n; arr[Mesh.ARRAY_TEX_UV] = u; var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr); return m

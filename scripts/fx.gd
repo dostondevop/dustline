@@ -7,6 +7,8 @@ var mat := ShaderMaterial.new()
 var at := 0
 var now := 0.0
 var scale_n := 1.0
+var dust_n := 1.0
+const R := 420.0
 var dirt := Color(0.50, 0.36, 0.22)
 var dust := Color(0.72, 0.56, 0.38)
 var lights: Array[OmniLight3D] = []
@@ -17,13 +19,14 @@ var tmm := MultiMesh.new()
 var ti := 0
 var falls := []
 
-func setup(winter: bool) -> void:
-	scale_n = [0.55, 0.85, 1.2][Cfg.v.quality]
-	if winter: dirt = Color(0.36, 0.31, 0.28); dust = Color(0.86, 0.89, 0.94)
+func setup(land: Terrain) -> void:
+	scale_n = [0.55, 0.85, 1.2, 1.7][Cfg.v.quality]; dust_n = Seasons.RULES[land.season].dust
+	if land.winter: dirt = Color(0.36, 0.31, 0.28); dust = Color(0.86, 0.89, 0.94)
+	elif land.biome == "green": dirt = Color(0.27, 0.20, 0.14); dust = Color(0.52, 0.45, 0.35)
 	var q := QuadMesh.new(); mat.shader = load("res://shaders/puff.gdshader"); mat.set_shader_parameter("puff", Art.puff); mat.set_shader_parameter("glow", Art.glow); q.material = mat; mat.render_priority = 2
 	mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.use_custom_data = true; mm.mesh = q; mm.instance_count = MAX
 	for i in MAX: mm.set_instance_transform(i, Transform3D(Vector3.ZERO, Vector3.ZERO, Vector3(0, 0, -999), Vector3.ZERO)); mm.set_instance_custom_data(i, Color(0.1, 0, 0, 0))
-	var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.custom_aabb = AABB(Vector3(-300, -50, -300), Vector3(600, 200, 600)); mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.custom_aabb = AABB(Vector3(-R, -50, -R), Vector3(2 * R, 200, 2 * R)); mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; add_child(mi)
 	var tq := QuadMesh.new(); tq.size = Vector2(1, 1); var tm := ShaderMaterial.new(); tm.shader = load("res://shaders/tracer.gdshader"); tq.material = tm
 	tmm.transform_format = MultiMesh.TRANSFORM_3D; tmm.use_colors = true; tmm.mesh = tq; tmm.instance_count = 256; tmm.visible_instance_count = 0
@@ -72,7 +75,12 @@ func rnd(r: float) -> Vector3: return Vector3(randf_range(-r, r), randf_range(-r
 func light(p: Vector3, e: float, r: float) -> void:
 	li = (li + 1) % lights.size(); var l := lights[li]; l.position = p; l.light_energy = e; l.omni_range = r; l.visible = true
 
-func explosion(p: Vector3, s: float, fire := true) -> void:
+## Shell or bomb in water: a tall white column.
+func splash(p: Vector3, s: float) -> void:
+	for i in int(16 * scale_n): var a := randf() * TAU; var o := randf() * 0.35; puff(p, Vector3(cos(a) * o, randf_range(1.6, 3.4), sin(a) * o) * s * 3.6, s * 0.5, s * 2.0, randf_range(1.0, 1.9), Color(0.86, 0.91, 0.93, 0.8), 0, -9.0, 1.1)
+	for i in int(12 * scale_n): var a := TAU * i / (12.0 * scale_n); puff(p + Vector3(0, 0.1, 0), Vector3(cos(a), 0.05, sin(a)) * s * 4.0, s * 0.6, s * 2.4, 1.8, Color(0.85, 0.9, 0.92, 0.5), 0, 0, 2.0)
+
+func explosion(p: Vector3, s: float, fire := true, high := false) -> void:
 	var n := scale_n
 	light(p + Vector3(0, s, 0), 9.0, s * 9.0)
 	puff(p + Vector3(0, s * 0.5, 0), Vector3.ZERO, s * 3.0, s * 5.5, 0.13, Color(1.0, 0.9, 0.7), 3.0, 0, 1, 4)
@@ -80,6 +88,14 @@ func explosion(p: Vector3, s: float, fire := true) -> void:
 	if fire:
 		for i in int(9 * n): puff(p + rnd(s * 0.3) + Vector3(0, s * 0.4, 0), rnd(s * 2.6) + Vector3(0, s * 1.8, 0), s * 0.7, s * 2.2, randf_range(0.35, 0.75), Color(1.0, 0.42, 0.10, 0.95), 3.6, 0, 2.6)
 		for i in int(8 * n): puff(p + rnd(s * 0.4) + Vector3(0, s * 0.8, 0), rnd(s * 0.9) + Vector3(0, s * randf_range(1.6, 3.2), 0), s * 1.2, s * 4.2, randf_range(2.2, 4.4), Color(0.20, 0.18, 0.165, 0.72), 0.0, 0.25, 1.1)
+	if high:                                                # in the air: no earth, only smoke and sparks
+		for i in int(14 * n): puff(p + Vector3(0, 0.3, 0), rnd(1.0).normalized() * randf_range(8, 20) * sqrt(s), 0.7, 0.5, randf_range(0.4, 1.0), Color(1.0, 0.7, 0.3), 3.0, -14.0, 0.8, 6)
+		return
+	if s > 0.95:                                            # long spikes of dirt and a smoke column that stays
+		for i in int(11 * n):
+			var a := randf() * TAU; var o := randf_range(0.25, 1.1); var v := Vector3(cos(a) * o, randf_range(1.3, 2.3), sin(a) * o) * s * randf_range(4.5, 7.5)
+			for k in 4: puff(p + v * 0.03 * k, v * (1.0 - k * 0.2), s * (0.55 - k * 0.07), s * (1.25 - k * 0.12), randf_range(0.8, 1.5), Color(dirt.darkened(0.35), 0.92), 0.0, -12.0, 1.0)
+		for i in int(9 * n): puff(p + rnd(s * 0.5) + Vector3(0, s * (0.6 + i * 0.35), 0), Vector3(randf_range(0.4, 1.1), randf_range(1.2, 2.6), randf_range(-0.3, 0.3)) * sqrt(s), s * 1.3, s * 5.0, randf_range(4.0, 8.0), Color(Color(0.17, 0.155, 0.145).lerp(dust, randf() * 0.45), 0.62), 0.0, 0.18, 0.7)
 	for i in int(16 * n):                                  # thrown earth
 		var a := randf() * TAU; var o := randf_range(0.15, 0.75)
 		puff(p + Vector3(cos(a), 0.1, sin(a)) * s * 0.4, Vector3(cos(a) * o, randf_range(1.2, 3.0), sin(a) * o) * s * 2.9, s * 0.5, s * 2.5, randf_range(1.0, 2.1), Color(dirt.lerp(Color(0.2, 0.16, 0.13), randf() * 0.6), 0.88), 0.0, -7.0, 1.4)

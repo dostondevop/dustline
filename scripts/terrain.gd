@@ -1,239 +1,204 @@
 class_name Terrain
 extends Node3D
-## The battlefield: ground that can be blown up, river, bridges, trees, houses, path grid and fog of war.
-## The map is point-symmetric so both sides get the same start.
-const HALF := 160.0
-const GH := 200.0
+## The battlefield: ground that can be blown up, water, bridges, plants, path grids and fog of war.
+## Loads a ready map file made by Maps.bake.
 const CELL := 1.6
-const GN := 251
 const WATER := -0.8
-const NAV := 160
 const NC := 2.0
-const FN := 80
-const SN := 512
-const R2 := 0.70710678
-const BASES := [Vector2(-104, 104), Vector2(104, -104)]
-const BRIDGE_T := [-80.0, 80.0]
-
+static var HALF := 160.0
+var gh := 200.0
+var gn := 251
+var sn := 512
+var fn := 80
+var ncell := 160
+var id := ""
+var season := "summer"
+var biome := "desert"
+var winter := false
+var ice := false                 # rivers frozen: everyone may walk on them
+var mud := 1.0
+var BASES: Array[Vector2] = []
 var hgt := PackedFloat32Array()
 var himg: Image
 var htex: ImageTexture
 var splat: Image
 var stex: ImageTexture
-var fog: Array[PackedByteArray] = [PackedByteArray(), PackedByteArray()]
+var s2 := PackedByteArray()
+var stex2: ImageTexture
+var fog: Array[PackedByteArray] = []
+var side_of := PackedInt32Array([0, 1, 2, 3, 4, 5, 6, 7, 8])
+var eye_side := 0
 var seen := PackedByteArray()
 var ftex: ImageTexture
 var nav := AStarGrid2D.new()
+var sea := AStarGrid2D.new()
+var has_sea := false
 var mat: ShaderMaterial
 var col_shape: HeightMapShape3D
-var trees := []            # {p, mm:[near, far], i, r, alive}
+var trees := []                  # {p, mm, i, tr, alive, kind}
 var tree_grid := {}
+var plant_chunks := []           # {c, near, far}
 var dumps_at: Array[Vector2] = []
 var towns_at: Array[Vector2] = []
-var houses_at := []        # {p, kind, rot, town}
+var houses_at := []
+var bridges := []
+var brid := PackedByteArray()    # bridge number + 1 for each path cell
 var noise := FastNoiseLite.new()
 var hdirty := false
 var sdirty := false
 var cdirty := false
 var up_t := 0.0
-var winter := false
+var grass: MultiMeshInstance3D
 
-static func st(x: float, z: float) -> Vector2: return Vector2((x - z) * R2, (x + z) * R2)
-static func xz(s: float, t: float) -> Vector2: return Vector2((s + t) * R2, (t - s) * R2)
-static func river_mid(t: float) -> float: return 14.0 * sin(t * 0.03)
-static func river_w(t: float) -> float: return 9.0 + 1.5 * cos(t * 0.06)
-
-func setup(is_winter: bool) -> void:
-	winter = is_winter
+func setup(map_id: String, sea_son: String, look_only := false) -> void:
+	var d := Maps.load_map(map_id); id = map_id; season = sea_son; biome = d.biome; winter = season == "winter"
+	HALF = d.half; gh = HALF + 40.0; gn = d.gn; sn = d.sn; fn = int(HALF / 2.0); ncell = int(HALF)
+	hgt = d.hgt; s2 = d.s2; bridges = d.bridges; has_sea = d.sea; ice = winter and d.water and not has_sea; mud = Seasons.RULES[season].mud
+	BASES.assign(d.starts); dumps_at.assign(d.dumps); towns_at.assign(d.towns); houses_at = d.houses
 	noise.seed = 21; noise.frequency = 0.012; noise.fractal_octaves = 3
-	for sg in [1.0, -1.0]:
-		dumps_at.append(Vector2(-136, 78) * sg); dumps_at.append(Vector2(-78, 134) * sg); dumps_at.append(Vector2(-36, 82) * sg)
-		towns_at.append(xz(-44.0 * sg, -58.0 * sg))
-	_heights(); _splat(); _ground(); _river(); _bridges(); _houses(); _nav(); _plants(); _fog()
-
-func base_h(x: float, z: float) -> float:
-	var h := noise.get_noise_2d(x, z) * 4.2 + noise.get_noise_2d(x * 3.1, z * 3.1) * 0.9 + 0.7
-	for b in BASES: h = lerpf(h, 0.5, smoothstep(62.0, 40.0, Vector2(x, z).distance_to(b)))
-	for b in towns_at: h = lerpf(h, 0.6, smoothstep(44.0, 24.0, Vector2(x, z).distance_to(b)))
-	for b in dumps_at: h = lerpf(h, 0.6, smoothstep(20.0, 8.0, Vector2(x, z).distance_to(b)))
-	var q := st(x, z); var d := absf(q.x - river_mid(q.y)); var w := river_w(q.y)
-	h = lerpf(h, 0.5, smoothstep(34.0, 16.0, d) * 0.85)
-	for bt in BRIDGE_T: h = lerpf(h, 0.35, smoothstep(16.0, 7.0, absf(q.y - bt)) * smoothstep(34.0, 20.0, d))
-	var depth := lerpf(3.4, 1.62, smoothstep(15.0, 8.0, absf(q.y)))
-	h -= depth * smoothstep(w + 4.5, w - 3.5, d)
-	var e := maxf(absf(x), absf(z)) - HALF
-	if e > -6.0 and d > w + 3.0: h += smoothstep(-6.0, 40.0, e) * (7.0 + noise.get_noise_2d(x * 2.0, z * 2.0) * 9.0) * smoothstep(w + 3.0, w + 22.0, d)
-	return h
-
-func _heights() -> void:
-	hgt.resize(GN * GN)
-	for j in GN:
-		for i in GN: hgt[j * GN + i] = base_h(i * CELL - GH, j * CELL - GH)
-	himg = Image.create_from_data(GN, GN, false, Image.FORMAT_RF, hgt.to_byte_array())
-	htex = ImageTexture.create_from_image(himg)
+	himg = Image.create_from_data(gn, gn, false, Image.FORMAT_RF, hgt.to_byte_array()); htex = ImageTexture.create_from_image(himg)
+	splat = Image.create_from_data(sn, sn, false, Image.FORMAT_RGBA8, d.s1); stex = ImageTexture.create_from_image(splat)
+	var i2 := Image.create_from_data(sn, sn, false, Image.FORMAT_RGBA8, s2); i2.generate_mipmaps(); stex2 = ImageTexture.create_from_image(i2)
+	_ground(); if d.water: _water()
+	_bridges(); _nav(d.water); _plants(d.props); _fog()
+	if not Cfg.headless and Cfg.v.quality > 0: _grass()
 
 func ground(x: float, z: float) -> float:
-	var fx := clampf((x + GH) / CELL, 0.0, GN - 1.001); var fz := clampf((z + GH) / CELL, 0.0, GN - 1.001)
-	var i := int(fx); var j := int(fz); fx -= i; fz -= j; var k := j * GN + i
-	return lerpf(lerpf(hgt[k], hgt[k + 1], fx), lerpf(hgt[k + GN], hgt[k + GN + 1], fx), fz)
+	var fx := clampf((x + gh) / CELL, 0.0, gn - 1.001); var fz := clampf((z + gh) / CELL, 0.0, gn - 1.001)
+	var i := int(fx); var j := int(fz); fx -= i; fz -= j; var k := j * gn + i
+	return lerpf(lerpf(hgt[k], hgt[k + 1], fx), lerpf(hgt[k + gn], hgt[k + gn + 1], fx), fz)
 
-func on_bridge(x: float, z: float) -> bool:
-	var q := st(x, z)
-	for bt in BRIDGE_T:
-		if absf(q.y - bt) < 4.6 and absf(q.x - river_mid(bt)) < 18.0: return true
-	return false
+func _bridge(x: float, z: float) -> int:
+	var i := int((x + HALF) / NC); var j := int((z + HALF) / NC)
+	if i < 0 or j < 0 or i >= ncell or j >= ncell: return -1
+	var b := brid[j * ncell + i] - 1
+	if b < 0: return -1
+	var v: Vector2 = Vector2(x, z) - bridges[b].p; return b if absf(v.dot(bridges[b].along.orthogonal())) < bridges[b].wide * 0.5 and absf(v.dot(bridges[b].along)) < bridges[b].len * 0.5 + 5.0 else -1
+func on_bridge(x: float, z: float) -> bool: return _bridge(x, z) >= 0
 
-## Height a unit stands on (bridge decks included).
+## Height a unit stands on (bridge decks and ice included).
 func height(x: float, z: float) -> float:
 	var g := ground(x, z)
-	if absf(absf((x + z) * R2) - 80.0) < 4.6 and on_bridge(x, z):
-		var q := st(x, z); var e := absf(q.x - river_mid(80.0 if q.y > 0 else -80.0))
-		return maxf(g, lerpf(0.95, 0.30, smoothstep(12.0, 18.0, e)))
-	return g
+	var b := _bridge(x, z)
+	if b >= 0:
+		var u: float = absf((Vector2(x, z) - bridges[b].p).dot(bridges[b].along)); var l: float = bridges[b].len * 0.5
+		return maxf(g, lerpf(1.25, 0.35, smoothstep(l - 2.0, l + 5.0, u)))
+	return maxf(g, WATER + 0.06) if ice else g
 
 func normal(x: float, z: float, r := 1.5) -> Vector3:
 	return Vector3(height(x - r, z) - height(x + r, z), 2.0 * r, height(x, z - r) - height(x, z + r)).normalized()
-
 func pos3(p: Vector2) -> Vector3: return Vector3(p.x, height(p.x, p.y), p.y)
 
-func _splat() -> void:
-	var by := PackedByteArray(); by.resize(SN * SN * 4)
-	var roads: Array[PackedVector2Array] = []
-	for sg in [1.0, -1.0]:
-		var b: Vector2 = BASES[0] * sg; var tn := xz(-44.0 * sg, -58.0 * sg)
-		roads.append(PackedVector2Array([b, xz(-90.0 * sg, 8.0 * sg), xz(-45.0 * sg, -4.0 * sg), Vector2.ZERO]))
-		roads.append(PackedVector2Array([xz(-90.0 * sg, 8.0 * sg), tn, xz((river_mid(-80.0) - 22.0) * sg, -80.0 * sg), xz(river_mid(-80.0) * sg, -80.0 * sg)]))
-		roads.append(PackedVector2Array([xz(-90.0 * sg, 8.0 * sg), xz(-60.0 * sg, 66.0 * sg), xz((river_mid(80.0) - 22.0) * sg, 80.0 * sg), xz(river_mid(80.0) * sg, 80.0 * sg)]))
-	var px := 2.0 * HALF / SN
-	for j in SN:
-		for i in SN:
-			var x := (i + 0.5) * px - HALF; var z := (j + 0.5) * px - HALF
-			var q := st(x, z); var d := absf(q.x - river_mid(q.y)) - river_w(q.y)
-			var n := noise.get_noise_2d(x * 4.0 + 300.0, z * 4.0)
-			var veg := smoothstep(20.0, 3.0, d) * smoothstep(1.0, 4.0, d) * clampf(0.75 + n * 1.6, 0, 1)
-			veg = maxf(veg, smoothstep(0.16, 0.42, n) * 0.5)
-			if winter: veg *= 0.5
-			by[(j * SN + i) * 4 + 2] = int(veg * 255.0)
-	splat = Image.create_from_data(SN, SN, false, Image.FORMAT_RGBA8, by)
-	for r in roads:
-		for k in r.size() - 1:
-			var ln := r[k].distance_to(r[k + 1]); var dir := (r[k + 1] - r[k]) / ln
-			for s in int(ln / 1.2):
-				var p := r[k] + dir * s * 1.2 + Vector2(-dir.y, dir.x) * noise.get_noise_1d(s * 6.0 + k * 90.0) * 3.0
-				paint(p, 2.7, 0, 0.5)
-	for b in BASES: paint(b, 30.0, 0, 0.42)
-	for b in towns_at: paint(b, 24.0, 0, 0.45)
-	for b in dumps_at: paint(b, 9.0, 0, 0.55)
-	for sg in [1.0, -1.0]:                                # ploughed fields
-		for f in [Vector2(-90, -58), Vector2(-52, -52), Vector2(-20, 118)]:
-			var c: Vector2 = f * sg
-			for j in range(-22, 22):
-				for i in range(-26, 26):
-					var g := Vector2i(int((c.x + HALF) / px) + i, int((c.y + HALF) / px) + j)
-					if g.x < 0 or g.y < 0 or g.x >= SN or g.y >= SN: continue
-					var v := splat.get_pixelv(g); v.a = 1.0; v.b = maxf(v.b, 0.55); splat.set_pixelv(g, v)
-	stex = ImageTexture.create_from_image(splat)
+## True on roads and town streets, where mud and snow do not slow anyone.
+func on_road(p: Vector2) -> bool:
+	var i := int((p.x + HALF) / 0.625); var j := int((p.y + HALF) / 0.625)
+	if i < 0 or j < 0 or i >= sn or j >= sn: return false
+	return s2[(j * sn + i) * 4] > 120 or splat.get_pixel(i, j).r > 0.45
 
 ## Paint a soft spot. Channel 0 = tracks and dirt, 1 = scorch.
 func paint(p: Vector2, r: float, ch: int, amount: float) -> void:
-	var px := 2.0 * HALF / SN; var c := (p + Vector2(HALF, HALF)) / px; var rr := r / px; var n := int(ceil(rr))
-	for j in range(maxi(0, int(c.y) - n), mini(SN, int(c.y) + n + 1)):
-		for i in range(maxi(0, int(c.x) - n), mini(SN, int(c.x) + n + 1)):
+	if Cfg.headless: return
+	var px := 2.0 * HALF / sn; var c := (p + Vector2(HALF, HALF)) / px; var rr := r / px; var n := int(ceil(rr))
+	for j in range(maxi(0, int(c.y) - n), mini(sn, int(c.y) + n + 1)):
+		for i in range(maxi(0, int(c.x) - n), mini(sn, int(c.x) + n + 1)):
 			var d := Vector2(i + 0.5, j + 0.5).distance_to(c) / rr
 			if d >= 1.0: continue
 			var v := splat.get_pixel(i, j); var a := amount * (1.0 - d * d)
-			v[ch] = minf(1.0, v[ch] + a * (1.0 - v[ch] * 0.6))
-			if ch < 2: v.b *= 1.0 - a * 0.7
-			splat.set_pixel(i, j, v)
+			v[ch] = minf(1.0, v[ch] + a * (1.0 - v[ch] * 0.6)); v.b *= 1.0 - a * 0.7; splat.set_pixel(i, j, v)
 	sdirty = true
 
 func _ground() -> void:
-	mat = ShaderMaterial.new(); mat.shader = load("res://shaders/terrain.gdshader")
-	mat.set_shader_parameter("height_tex", htex); mat.set_shader_parameter("splat", stex); mat.set_shader_parameter("noise_tex", Art.noise)
-	mat.set_shader_parameter("cell", CELL); mat.set_shader_parameter("grid_half", GH)
-	if winter:
-		mat.set_shader_parameter("snow", 1.0)
-		mat.set_shader_parameter("col_a", Color(0.60, 0.645, 0.72)); mat.set_shader_parameter("col_b", Color(0.49, 0.54, 0.63))
-		mat.set_shader_parameter("col_road", Color(0.30, 0.265, 0.235)); mat.set_shader_parameter("col_veg", Color(0.52, 0.50, 0.44)); mat.set_shader_parameter("col_deep", Color(0.33, 0.29, 0.26))
-	var step_n := 50
-	for cj in 5:
-		for ci in 5:
-			var v := PackedVector3Array(); var nn := PackedVector3Array(); var ix := PackedInt32Array(); var w := step_n + 1
+	mat = ShaderMaterial.new(); mat.shader = load("res://shaders/terrain.gdshader"); var k := Seasons.look(biome, season)
+	mat.set_shader_parameter("splat", stex); mat.set_shader_parameter("splat2", stex2); mat.set_shader_parameter("noise_tex", Art.noise)
+	mat.set_shader_parameter("tex_a", Art.ground_a); mat.set_shader_parameter("tex_n", Art.ground_n); mat.set_shader_parameter("grid_half", gh)
+	mat.set_shader_parameter("lay", Vector4(k.a, k.b, k.veg, k.road)); mat.set_shader_parameter("col_a", k.ca); mat.set_shader_parameter("col_b", k.cb); mat.set_shader_parameter("col_v", k.cv)
+	mat.set_shader_parameter("green", 1.0 if biome == "green" and not winter else 0.0); mat.set_shader_parameter("snow", 1.0 if winter else 0.0); mat.set_shader_parameter("wet", 0.35 if season == "spring" else 0.0)
+	RenderingServer.global_shader_parameter_set("height_tex", htex)
+	var step_n := 50; var chunks := (gn - 1) / step_n
+	for cj in chunks:
+		for ci in chunks:
+			var v := PackedVector3Array(); var nn := PackedVector3Array(); var ix := PackedInt32Array(); var w := step_n + 1; var lo := 1e9; var hi := -1e9
 			for j in w:
-				for i in w: v.append(Vector3((ci * step_n + i) * CELL - GH, 0, (cj * step_n + j) * CELL - GH)); nn.append(Vector3.UP)
+				for i in w: v.append(Vector3((ci * step_n + i) * CELL - gh, 0, (cj * step_n + j) * CELL - gh)); nn.append(Vector3.UP); var y := hgt[(cj * step_n + j) * gn + ci * step_n + i]; lo = minf(lo, y); hi = maxf(hi, y)
 			for j in step_n:
 				for i in step_n:
-					var a := j * w + i
-					ix.append_array([a, a + 1, a + w, a + 1, a + w + 1, a + w])
+					var a := j * w + i; ix.append_array([a, a + 1, a + w, a + 1, a + w + 1, a + w])
 			var arr := []; arr.resize(Mesh.ARRAY_MAX); arr[Mesh.ARRAY_VERTEX] = v; arr[Mesh.ARRAY_NORMAL] = nn; arr[Mesh.ARRAY_INDEX] = ix
 			var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr); m.surface_set_material(0, mat)
-			var mi := MeshInstance3D.new(); mi.mesh = m; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			mi.custom_aabb = AABB(v[0] - Vector3(0, 8, 0), Vector3(step_n * CELL, 30, step_n * CELL)); add_child(mi)
+			var mi := MeshInstance3D.new(); mi.mesh = m; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if hi > 6.0 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			mi.custom_aabb = AABB(v[0] + Vector3(0, lo - 4.0, 0), Vector3(step_n * CELL, hi - lo + 8.0, step_n * CELL)); add_child(mi)
+	if Cfg.headless: return
 	var body := StaticBody3D.new(); body.collision_layer = 1; body.collision_mask = 0
-	var cs := CollisionShape3D.new(); col_shape = HeightMapShape3D.new(); col_shape.map_width = GN; col_shape.map_depth = GN
+	var cs := CollisionShape3D.new(); col_shape = HeightMapShape3D.new(); col_shape.map_width = gn; col_shape.map_depth = gn
 	_push_col(); cs.shape = col_shape; cs.scale = Vector3.ONE * CELL; body.add_child(cs); add_child(body)
 
 func _push_col() -> void:
+	if col_shape == null: return
 	var d := hgt.duplicate()
 	for i in d.size(): d[i] /= CELL
 	col_shape.map_data = d
 
-func _river() -> void:
-	var v := PackedVector3Array(); var uv := PackedVector2Array(); var nn := PackedVector3Array(); var ix := PackedInt32Array(); var k := 0
-	for i in range(-72, 73):
-		var t := i * 4.0; var m := river_mid(t); var w := river_w(t) + 4.0
-		for e in 3:
-			var p := xz(m + (e - 1) * w, t); v.append(Vector3(p.x, WATER, p.y)); uv.append(Vector2(e * 0.5, t * 0.1)); nn.append(Vector3.UP)
-		if i > -72:
-			for e in 2:
-				var a := k - 3 + e; ix.append_array([a, a + 1, a + 3, a + 1, a + 4, a + 3])
-		k += 3
-	var arr := []; arr.resize(Mesh.ARRAY_MAX); arr[Mesh.ARRAY_VERTEX] = v; arr[Mesh.ARRAY_NORMAL] = nn; arr[Mesh.ARRAY_TEX_UV] = uv; arr[Mesh.ARRAY_INDEX] = ix
-	var me := ArrayMesh.new(); me.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
-	var sm := ShaderMaterial.new(); sm.shader = load("res://shaders/water.gdshader"); sm.set_shader_parameter("noise_tex", Art.noise); sm.set_shader_parameter("ice", 1.0 if winter else 0.0)
-	me.surface_set_material(0, sm)
+func _water() -> void:
+	var sm := ShaderMaterial.new(); sm.shader = load("res://shaders/water.gdshader"); sm.set_shader_parameter("noise_tex", Art.noise); sm.set_shader_parameter("ice", 1.0 if ice else 0.0); sm.set_shader_parameter("grid_half", gh)
+	if winter: sm.set_shader_parameter("shallow", Color(0.10, 0.20, 0.24)); sm.set_shader_parameter("deep", Color(0.02, 0.07, 0.10))
+	elif biome == "green": sm.set_shader_parameter("shallow", Color(0.13, 0.24, 0.18)); sm.set_shader_parameter("deep", Color(0.02, 0.09, 0.11))
+	var c := 16.0; var n := int(2 * gh / c)                     # only tiles that really have water
+	var v := PackedVector3Array(); var nn := PackedVector3Array(); var ix := PackedInt32Array()
+	for j in n:
+		for i in n:
+			var x := i * c - gh; var z := j * c - gh; var wet := false
+			for b in 9: for a in 9: if ground(x + a * 2.0, z + b * 2.0) < WATER + 0.1: wet = true
+			if not wet: continue
+			var k := v.size(); for q in [Vector2(0, 0), Vector2(c, 0), Vector2(c, c), Vector2(0, c)]: v.append(Vector3(x + q.x, WATER, z + q.y)); nn.append(Vector3.UP)
+			ix.append_array([k, k + 1, k + 2, k, k + 2, k + 3])
+	if v.is_empty(): return
+	var arr := []; arr.resize(Mesh.ARRAY_MAX); arr[Mesh.ARRAY_VERTEX] = v; arr[Mesh.ARRAY_NORMAL] = nn; arr[Mesh.ARRAY_INDEX] = ix
+	var me := ArrayMesh.new(); me.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr); me.surface_set_material(0, sm)
 	var mi := MeshInstance3D.new(); mi.mesh = me; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(mi)
 
 func _bridges() -> void:
-	var m := MeshKit.new(0); var c := Color(0.56, 0.53, 0.48)
-	m.paint(c, 0.9).box(Vector3(0, -0.32, 0), Vector3(26, 0.6, 9.2), 0.05)
-	for s in [-1.0, 1.0]:
-		m.xf = Transform3D(Basis(Vector3.BACK, -s * 0.085), Vector3(s * 15.4, -0.60, 0)); m.box(Vector3.ZERO, Vector3(5.6, 0.6, 9.2), 0.05); m.xf = Transform3D.IDENTITY
-		for i in 13:
-			m.paint(c.lightened(0.08), 0.9).box(Vector3(-12.6 + i * 2.1, 0.45, s * 4.45), Vector3(0.28, 1.0, 0.28), 0.03)
-		m.box(Vector3(0, 0.98, s * 4.45), Vector3(26, 0.18, 0.34), 0.03); m.box(Vector3(0, 0.55, s * 4.45), Vector3(26, 0.1, 0.16), 0.02)
-	for x in [-7.0, 0.0, 7.0]:
-		m.still(1); m.paint(c.darkened(0.1), 0.95).box(Vector3(x, -2.3, 0), Vector3(1.2, 3.8, 8.0)); m.still()
-	m.paint(Color(0.30, 0.28, 0.26), 0.95).box(Vector3(0, -0.01, 0), Vector3(26, 0.03, 7.6))
-	var mesh := m.done()
-	for bt in BRIDGE_T:
-		var mi := MeshInstance3D.new(); mi.mesh = mesh; var p := xz(river_mid(bt), bt)
-		mi.position = Vector3(p.x, 0.95, p.y); mi.rotation.y = PI * 0.25; add_child(mi)
+	brid.resize(ncell * ncell)
+	for bi in bridges.size():
+		var b: Dictionary = bridges[bi]; var ln: float = b.len; var wd: float = b.wide; var m := MeshKit.new(0); var c := Color(0.50, 0.48, 0.45)
+		m.still(4); m.paint(c, 0.9).box(Vector3(0, -0.32, 0), Vector3(ln, 0.6, wd + 0.6), 0.05); m.still()
+		for s in [-1.0, 1.0]:
+			m.xf = Transform3D(Basis(Vector3.BACK, -s * 0.13), Vector3(s * (ln * 0.5 + 2.4), -0.64, 0)); m.box(Vector3.ZERO, Vector3(5.2, 0.6, wd + 0.6), 0.05); m.xf = Transform3D.IDENTITY
+			for i in int(ln / 2.1): m.paint(c.lightened(0.06), 0.9).box(Vector3(-ln * 0.5 + 1.0 + i * 2.1, 0.45, s * wd * 0.5), Vector3(0.26, 1.0, 0.26), 0.03)
+			m.box(Vector3(0, 0.98, s * wd * 0.5), Vector3(ln, 0.18, 0.34), 0.03); m.box(Vector3(0, 0.55, s * wd * 0.5), Vector3(ln, 0.1, 0.16), 0.02)
+			m.paint(c.darkened(0.25), 0.8, 0.2).box(Vector3(0, -0.85, s * wd * 0.32), Vector3(ln, 0.75, 0.5), 0.03)
+		for i in range(1, int(ln / 12.0)):
+			var x := -ln * 0.5 + i * ln / int(ln / 12.0); m.still(4); m.paint(c.darkened(0.1), 0.95).box(Vector3(x, -3.6, 0), Vector3(1.3, 6.2, wd * 0.8)); m.box(Vector3(x, -0.95, 0), Vector3(2.0, 0.8, wd)); m.still()
+		m.still(5); m.paint(Color(0.24, 0.235, 0.23), 0.95).box(Vector3(0, -0.01, 0), Vector3(ln, 0.03, wd - 1.0)); m.still()
+		for i in int(ln / 4.0): m.paint(Color(0.62, 0.60, 0.52), 0.9).box(Vector3(-ln * 0.5 + 2.0 + i * 4.0, 0.012, 0), Vector3(1.8, 0.01, 0.16))
+		var mi := MeshInstance3D.new(); mi.mesh = m.done(); mi.position = Vector3(b.p.x, 1.25, b.p.y); mi.rotation.y = -b.along.angle(); add_child(mi)
+		var r: float = ln * 0.5 + 8.0; var lo := cell(b.p - Vector2(r, r)); var hi := cell(b.p + Vector2(r, r))
+		for j in range(lo.y, hi.y + 1):
+			for i in range(lo.x, hi.x + 1):
+				var q: Vector2 = cell_mid(Vector2i(i, j)) - b.p; if absf(q.dot(b.along)) < ln * 0.5 + 7.0 and absf(q.dot(b.along.orthogonal())) < wd * 0.5 + 2.0: brid[j * ncell + i] = bi + 1
 
-func _houses() -> void:
-	var list := []
-	# around the first town (seen from its flag), then along the road at the ford
-	for h in [[-17, -9, 0, 0.0], [-16, 6, 1, 0.5], [-4, -19, 2, 1.57], [15, -13, 3, 0.1], [17, 3, 4, 1.57], [-13, 21, 5, 0.0]]:
-		list.append([towns_at[0] + Vector2(h[0], h[1]), "house%d" % h[2], h[3], 0])
-	list.append([towns_at[0] + Vector2(6, 25), "block0", 0.0, 0])
-	for h in [[-28, 13, 3, 0.785], [-29, -14, 1, 0.785], [-42, 15, 5, 0.785], [-43, -17, 4, 0.785], [-58, 36, 2, 0.3], [-56, 17, 0, 0.785]]:
-		list.append([xz(h[0], h[1]), "house%d" % h[2], h[3], -1])
-	list.append([xz(-36.0, 47.0), "block1", 0.785, -1])
-	for e in list:
-		houses_at.append({"p": e[0], "kind": e[1], "rot": e[2], "town": e[3]})
-		houses_at.append({"p": -e[0], "kind": e[1], "rot": e[2] + PI, "town": 1 if e[3] == 0 else -1})
-
-func cell(p: Vector2) -> Vector2i: return Vector2i(clampi(int((p.x + HALF) / NC), 0, NAV - 1), clampi(int((p.y + HALF) / NC), 0, NAV - 1))
+func cell(p: Vector2) -> Vector2i: return Vector2i(clampi(int((p.x + HALF) / NC), 0, ncell - 1), clampi(int((p.y + HALF) / NC), 0, ncell - 1))
 func cell_mid(c: Vector2i) -> Vector2: return Vector2(c.x + 0.5, c.y + 0.5) * NC - Vector2(HALF, HALF)
+func clamp_in(p: Vector2, m := 5.0) -> Vector2: return p.clamp(Vector2(m - HALF, m - HALF), Vector2(HALF - m, HALF - m))
 
-func _nav() -> void:
-	nav.region = Rect2i(0, 0, NAV, NAV); nav.cell_size = Vector2(NC, NC); nav.offset = Vector2(NC * 0.5 - HALF, NC * 0.5 - HALF)
-	nav.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
-	nav.default_compute_heuristic = AStarGrid2D.HEURISTIC_OCTILE; nav.default_estimate_heuristic = AStarGrid2D.HEURISTIC_OCTILE; nav.update()
-	for j in NAV:
-		for i in NAV:
-			var p := cell_mid(Vector2i(i, j))
-			if i < 2 or j < 2 or i > NAV - 3 or j > NAV - 3 or (ground(p.x, p.y) < WATER - 0.62 and not on_bridge(p.x, p.y)): nav.set_point_solid(Vector2i(i, j))
+func _nav(water: bool) -> void:
+	for g in ([nav, sea] if has_sea else [nav]):
+		g.region = Rect2i(0, 0, ncell, ncell); g.cell_size = Vector2(NC, NC); g.offset = Vector2(NC * 0.5 - HALF, NC * 0.5 - HALF); g.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+		g.default_compute_heuristic = AStarGrid2D.HEURISTIC_OCTILE; g.default_estimate_heuristic = AStarGrid2D.HEURISTIC_OCTILE; g.update()
+	var wade := WATER - (0.62 if season != "spring" else 1.0 - 0.62)       # spring floods the fords
+	for j in ncell:
+		for i in ncell:
+			var c := Vector2i(i, j); var p := cell_mid(c); var edge := i < 2 or j < 2 or i > ncell - 3 or j > ncell - 3; var y := ground(p.x, p.y); var b := brid[j * ncell + i] > 0
+			var solid := edge
+			if not solid and not b:
+				if y < wade: solid = not ice
+				elif maxf(absf(ground(p.x + 1.6, p.y) - ground(p.x - 1.6, p.y)), absf(ground(p.x, p.y + 1.6) - ground(p.x, p.y - 1.6))) > 2.3: solid = true
+			elif b and not solid: solid = y < wade and not on_bridge(p.x, p.y) and not ice
+			if solid: nav.set_point_solid(c)
+			if has_sea and (edge or y > WATER - 2.0): sea.set_point_solid(c)
+	if has_sea:                                                 # keep big hulls off the banks and bridge piers
+		var bad := []
+		for j in range(1, ncell - 1): for i in range(1, ncell - 1): if not sea.is_point_solid(Vector2i(i, j)): for q in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]: if sea.is_point_solid(Vector2i(i, j) + q): bad.append(Vector2i(i, j)); break
+		for c in bad: sea.set_point_solid(c)
 
 ## Mark a rotated rectangle as blocked or free.
 func block_rect(p: Vector2, size: Vector2, rot: float, solid: bool, margin := 1.0) -> void:
@@ -242,118 +207,126 @@ func block_rect(p: Vector2, size: Vector2, rot: float, solid: bool, margin := 1.
 		for i in range(a.x, b.x + 1):
 			var l := (cell_mid(Vector2i(i, j)) - p).rotated(rot)
 			if absf(l.x) < size.x * 0.5 + margin and absf(l.y) < size.y * 0.5 + margin:
-				if solid or not (i < 2 or j < 2 or i > NAV - 3 or j > NAV - 3): nav.set_point_solid(Vector2i(i, j), solid)
+				if solid or not (i < 2 or j < 2 or i > ncell - 3 or j > ncell - 3): nav.set_point_solid(Vector2i(i, j), solid)
 
-func free_cell(c: Vector2i) -> Vector2i:
-	if not nav.is_point_solid(c): return c
-	for r in range(1, 14):
+func free_cell(c: Vector2i, g: AStarGrid2D = nav) -> Vector2i:
+	if not g.is_point_solid(c): return c
+	for r in range(1, 30):
 		var best := Vector2i(-1, -1); var bd := 1e9
 		for j in range(-r, r + 1):
-			for i in range(-r, r + 1):
-				if maxi(absi(i), absi(j)) != r: continue
+			for i in (range(-r, r + 1) if absi(j) == r else [-r, r]):
 				var q := c + Vector2i(i, j)
-				if q.x < 0 or q.y < 0 or q.x >= NAV or q.y >= NAV or nav.is_point_solid(q): continue
-				var d := Vector2(i, j).length()
+				if q.x < 0 or q.y < 0 or q.x >= ncell or q.y >= ncell or g.is_point_solid(q): continue
+				var d := Vector2(i, j).length_squared()
 				if d < bd: bd = d; best = q
 		if best.x >= 0: return best
 	return c
 
-func clear_line(a: Vector2, b: Vector2) -> bool:
-	var n := int(a.distance_to(b) / 0.9) + 1; var off := (b - a).orthogonal().normalized() * 0.9
+func clear_line(a: Vector2, b: Vector2, g: AStarGrid2D = nav) -> bool:
+	var n := int(a.distance_to(b) / 0.9) + 1; var off := (b - a).orthogonal().normalized() * (0.9 if g == nav else 3.0)
 	for i in n + 1:
 		var p := a.lerp(b, float(i) / n)
-		if nav.is_point_solid(cell(p + off)) or nav.is_point_solid(cell(p - off)): return false
+		if g.is_point_solid(cell(p + off)) or g.is_point_solid(cell(p - off)): return false
 	return true
 
-func path(a: Vector2, b: Vector2) -> PackedVector2Array:
-	var ca := free_cell(cell(a)); var cb := free_cell(cell(b))
+## Groups going the same way share one search: the first unit's way is reused by those starting beside it.
+var routes := {}
+func way(a: Vector2, b: Vector2, g: AStarGrid2D, now: float) -> PackedVector2Array:
+	var k := "%d %d %d %d %s" % [floori(a.x / 14.0), floori(a.y / 14.0), floori(b.x / 14.0), floori(b.y / 14.0), g == nav]; var c: Variant = routes.get(k)
+	if c != null and now - c[0] < 3.0 and c[1].size() > 1 and not g.is_point_solid(cell(b)):
+		var p: PackedVector2Array = c[1].duplicate(); p[p.size() - 1] = b
+		if clear_line(a, p[0], g) and clear_line(p[p.size() - 2], b, g): return p
+	var out := path(a, b, g)
+	if routes.size() > 400: routes.clear()
+	routes[k] = [now, out]; return out
+
+func path(a: Vector2, b: Vector2, g: AStarGrid2D = nav) -> PackedVector2Array:
+	var ca := free_cell(cell(a), g); var cb := free_cell(cell(b), g)
 	var end := b if cb == cell(b) else cell_mid(cb)
-	if clear_line(a, end): return PackedVector2Array([end])
-	var raw := nav.get_point_path(ca, cb, true)
+	if clear_line(a, end, g): return PackedVector2Array([end])
+	var raw := g.get_point_path(ca, cb, true)
 	var out := PackedVector2Array(); if raw.is_empty(): return out
 	var at := a; var i := 0
 	while i < raw.size():
 		var j := mini(raw.size() - 1, i + 24)
-		while j > i and not clear_line(at, raw[j]): j -= 1
-		out.append(raw[j]); at = raw[j]; i = j + 1
+		while j > i and not clear_line(at, raw[j], g): j -= 2
+		j = maxi(i, j); out.append(raw[j]); at = raw[j]; i = j + 1
 	if cb == cell(b): out.append(b)
 	return out
 
-func _plants() -> void:
-	var rng := RandomNumberGenerator.new(); rng.seed = 77
-	var kinds := {"palm": [], "bush": [], "rock": []} if not winter else {"pine": [], "bush": [], "rock": []}
-	var tk := "pine" if winter else "palm"
-	var free := func(p: Vector2, r: float) -> bool:
-		for b in BASES: if p.distance_to(b) < 46.0: return false
-		for b in dumps_at: if p.distance_to(b) < 11.0: return false
-		for b in towns_at: if p.distance_to(b) < 9.0: return false
-		for h in houses_at: if p.distance_to(h.p) < (15.0 if h.kind.begins_with("block") else 8.0): return false
-		if absf(p.x) < HALF and absf(p.y) < HALF:
-			var v := splat.get_pixel(int((p.x + HALF) / (2 * HALF) * SN), int((p.y + HALF) / (2 * HALF) * SN))
-			if v.r > 0.3 and r > 0.5: return false
-		return ground(p.x, p.y) > WATER + 0.35 and not on_bridge(p.x, p.y)
-	var nt := 340 if winter else 170
-	while kinds[tk].size() < nt:
-		var p := Vector2(rng.randf_range(-190, 190), rng.randf_range(-190, 190))
-		if not winter and rng.randf() < 0.62:
-			var t := rng.randf_range(-250, 250); p = xz(river_mid(t) + (1.0 if rng.randf() < 0.5 else -1.0) * (river_w(t) + rng.randf_range(4, 17)), t)
-		for k in rng.randi_range(1, 4):
-			var q := p + Vector2(rng.randf_range(-6, 6), rng.randf_range(-6, 6))
-			if maxf(absf(q.x), absf(q.y)) < 194 and free.call(q, 1.0): kinds[tk].append(q)
-	for i in 900:
-		var p := Vector2(rng.randf_range(-195, 195), rng.randf_range(-195, 195))
-		if free.call(p, 0.2) and noise.get_noise_2d(p.x * 3, p.y * 3) > -0.1: kinds.bush.append(p)
-	for i in 330:
-		var p := Vector2(rng.randf_range(-195, 195), rng.randf_range(-195, 195))
-		if free.call(p, 1.0): kinds.rock.append(p)
-	for k in kinds:
-		var chunks := {}
-		for p in kinds[k]:
-			var c := Vector2i(int((p.x + 200) / 58), int((p.y + 200) / 58))
-			if not chunks.has(c): chunks[c] = []
-			chunks[c].append(p)
-		for c in chunks:
-			var pts: Array = chunks[c]; var mms := []
-			for l in 2:
-				var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = Art.get_model(k, l).hull; mm.instance_count = pts.size(); mms.append(mm)
-				var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-				mi.set_meta("lod", l); mi.add_to_group("plants"); add_child(mi)
-				if k == "bush": mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-				var ctr := Vector3(c.x * 58 - 200 + 29, 0, c.y * 58 - 200 + 29); mi.position = ctr
-				mi.custom_aabb = AABB(Vector3(-34, -4, -34), Vector3(68, 24, 68))
-			var ct := Vector3(c.x * 58 - 200 + 29, 0, c.y * 58 - 200 + 29)
-			for i in pts.size():
-				var p: Vector2 = pts[i]; var s := rng.randf_range(0.8, 1.2)
-				if k == "rock": s = rng.randf_range(0.2, 0.7) if rng.randf() < 0.85 else rng.randf_range(0.8, 1.5)
-				if k == "bush": s = rng.randf_range(0.9, 2.2)
-				var tr := Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * s), Vector3(p.x, ground(p.x, p.y) - 0.05, p.y) - ct)
-				for mm in mms: mm.set_instance_transform(i, tr)
-				if k == tk:
-					var td := {"p": p, "mm": mms, "i": i, "tr": Transform3D(tr.basis, tr.origin + ct), "alive": true, "kind": k}
-					trees.append(td); var g := Vector2i(int(floor(p.x / 8)), int(floor(p.y / 8)))
-					if not tree_grid.has(g): tree_grid[g] = []
-					tree_grid[g].append(td)
+const FELL := ["tree", "pine", "wall", "pole", "lamp", "car", "hedgehog"]
+func _models(k: String) -> Array:
+	match k:
+		"tree": return ["palm0", "palm1"] if biome == "desert" else ["leaf0", "leaf1", "leaf2"]
+		"rock": return ["rock0", "rock1"]
+		"car": return ["car0", "car1", "car2"]
+	return [k]
+
+func _plants(props: Dictionary) -> void:
+	var ch := 58.0 if HALF < 170 else 72.0
+	for k in props:
+		var ms := _models(k); var lists := []; for m in ms: lists.append({})
+		for i in props[k].size():
+			var e: Array = props[k][i]; var c := Vector2i(int((e[0] + gh) / ch), int((e[1] + gh) / ch)); var l: Dictionary = lists[(i * 7 + int(absf(e[0]))) % ms.size()]
+			if not l.has(c): l[c] = []
+			l[c].append(e)
+			if k == "rock" and e[3] > 1.0: block_rect(Vector2(e[0], e[1]), Vector2.ONE * e[3] * 1.3, 0.0, true, 0.2)
+		for mi_n in ms.size():
+			for c in lists[mi_n]:
+				var pts: Array = lists[mi_n][c]; var mms := []; var nodes := []; var ct := Vector3(c.x * ch - gh + ch * 0.5, 0, c.y * ch - gh + ch * 0.5)
+				if not Cfg.headless:
+					for l in 2:
+						var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = Art.get_model(ms[mi_n], l).hull; mm.instance_count = pts.size(); mms.append(mm)
+						var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; mi.position = ct; add_child(mi); nodes.append(mi)
+						if k == "bush" or k == "reed": mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+						mi.custom_aabb = AABB(Vector3(-ch * 0.5 - 5, -4, -ch * 0.5 - 5), Vector3(ch + 10, 40, ch + 10))
+					plant_chunks.append({"c": ct, "near": nodes[0], "far": nodes[1], "small": k in ["bush", "reed", "wall", "rock", "car", "lamp", "pole", "hedgehog"]})
+				for i in pts.size():
+					var e: Array = pts[i]; var p := Vector2(e[0], e[1]); var tr := Transform3D(Basis(Vector3.UP, e[2]).scaled(Vector3.ONE * e[3]), Vector3(p.x, ground(p.x, p.y) - 0.05, p.y) - ct)
+					for mm in mms: mm.set_instance_transform(i, tr)
+					if k in FELL:
+						var td := {"p": p, "mm": mms, "i": i, "tr": Transform3D(tr.basis, tr.origin + ct), "alive": true, "kind": ms[mi_n], "k": k}
+						trees.append(td); var g := Vector2i(int(floor(p.x / 8)), int(floor(p.y / 8)))
+						if not tree_grid.has(g): tree_grid[g] = []
+						tree_grid[g].append(td)
+
+## Swap near and far models. Called a few times a second.
+func plant_lod(eye: Vector3) -> void:
+	var r: float = [48.0, 85.0, 125.0, 190.0][Cfg.v.quality]
+	for c in plant_chunks:
+		var d: float = eye.distance_to(c.c); var n: bool = d < (r * 0.8 if c.small else r) + 30.0; c.near.visible = n; c.far.visible = not n
 
 func trees_near(p: Vector2, r: float) -> Array:
 	var out := []; var a := Vector2i(int(floor((p.x - r) / 8)), int(floor((p.y - r) / 8))); var b := Vector2i(int(floor((p.x + r) / 8)), int(floor((p.y + r) / 8)))
 	for j in range(a.y, b.y + 1):
 		for i in range(a.x, b.x + 1):
 			for t in tree_grid.get(Vector2i(i, j), []):
-				if t.alive and t.p.distance_to(p) < r: out.append(t)
+				if t.alive and t.p.distance_squared_to(p) < r * r: out.append(t)
 	return out
 
 func drop_tree(t: Dictionary) -> void:
 	t.alive = false
 	for mm in t.mm: mm.set_instance_transform(t.i, Transform3D(Basis().scaled(Vector3.ONE * 0.001), Vector3(0, -50, 0)))
 
+## Grass that follows the camera. All of it is one draw call and is placed by the graphics card.
+func _grass() -> void:
+	var q: int = Cfg.v.quality; var r: float = [0.0, 46.0, 64.0, 90.0][q]; var n: int = [0, 5200, 15000, 42000][q]; var k := Seasons.look(biome, season)
+	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = Models.grass_clump(5 if q < 3 else 7); mm.instance_count = n; var rng := RandomNumberGenerator.new(); rng.seed = 3
+	var buf := PackedFloat32Array(); buf.resize(n * 16)
+	for i in n:
+		var o := i * 16; buf[o] = 1; buf[o + 5] = 1; buf[o + 10] = 1; buf[o + 3] = rng.randf_range(-r, r); buf[o + 11] = rng.randf_range(-r, r); for c in 4: buf[o + 12 + c] = rng.randf()
+	mm.buffer = buf; var m := ShaderMaterial.new(); m.shader = load("res://shaders/grass.gdshader"); m.set_shader_parameter("size", r); m.set_shader_parameter("grid_half", gh); m.set_shader_parameter("splat", stex); m.set_shader_parameter("splat2", stex2); m.set_shader_parameter("noise_tex", Art.noise)
+	m.set_shader_parameter("c1", k.grass); m.set_shader_parameter("c2", k.grass2); m.set_shader_parameter("amount", k.amount); m.set_shader_parameter("green", 1.0 if biome == "green" else 0.0)
+	grass = MultiMeshInstance3D.new(); grass.multimesh = mm; grass.material_override = m; grass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; grass.custom_aabb = AABB(Vector3(-400, -20, -400), Vector3(800, 60, 800)); grass.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; add_child(grass)
+
 func crater(p: Vector2, r: float, depth: float) -> void:
 	if on_bridge(p.x, p.y): return
-	var n := int(ceil(r * 1.7 / CELL)); var ci := int(round((p.x + GH) / CELL)); var cj := int(round((p.y + GH) / CELL))
-	for j in range(maxi(1, cj - n), mini(GN - 1, cj + n + 1)):
-		for i in range(maxi(1, ci - n), mini(GN - 1, ci + n + 1)):
-			var x := i * CELL - GH; var z := j * CELL - GH; var d := Vector2(x, z).distance_to(p) / r
+	var n := int(ceil(r * 1.7 / CELL)); var ci := int(round((p.x + gh) / CELL)); var cj := int(round((p.y + gh) / CELL))
+	for j in range(maxi(1, cj - n), mini(gn - 1, cj + n + 1)):
+		for i in range(maxi(1, ci - n), mini(gn - 1, ci + n + 1)):
+			var x := i * CELL - gh; var z := j * CELL - gh; var d := Vector2(x, z).distance_to(p) / r
 			if d > 1.7 or nav.is_point_solid(cell(Vector2(x, z))): continue
-			var k := j * GN + i; var b := hgt[k]
+			var k := j * gn + i; var b := hgt[k]
 			var dl := -depth * (1.0 - d * d) if d < 1.0 else depth * 0.30 * sin((d - 1.0) / 0.7 * PI)
 			if b > WATER + 0.4: hgt[k] = maxf(b + dl, WATER + 0.25)
 			himg.set_pixel(i, j, Color(hgt[k], 0, 0))
@@ -362,37 +335,41 @@ func crater(p: Vector2, r: float, depth: float) -> void:
 func _process(dt: float) -> void:
 	up_t += dt
 	if hdirty: hdirty = false; htex.update(himg)
-	if up_t > 0.15:
+	if up_t > 0.2:
 		up_t = 0.0
 		if sdirty: sdirty = false; stex.update(splat)
-		if cdirty: cdirty = false; _push_col()
+		elif cdirty: cdirty = false; _push_col()
 
 func _fog() -> void:
-	for i in 2: fog[i].resize(FN * FN)
-	seen.resize(FN * FN)
-	ftex = ImageTexture.create_from_image(Image.create_from_data(FN, FN, false, Image.FORMAT_L8, seen))
+	fog.clear()
+	for i in 9: var f := PackedByteArray(); f.resize(fn * fn); fog.append(f)
+	seen.resize(fn * fn); seen.fill(0)
+	ftex = ImageTexture.create_from_image(Image.create_from_data(fn, fn, false, Image.FORMAT_L8, seen))
 	RenderingServer.global_shader_parameter_set("fog_tex", ftex); RenderingServer.global_shader_parameter_set("map_half", HALF)
 
-func update_fog(team: int, eyes: Array) -> void:
-	var f := PackedByteArray(); f.resize(FN * FN); var c := 2.0 * HALF / FN; var done := {}
+func update_fog(side: int, eyes: Array) -> void:
+	var f := PackedByteArray(); f.resize(fn * fn); var done := {}; var q := 1 if eyes.size() > 60 else 0       # big crowds: one look per 8 m square
 	for e in eyes:                                         # [Vector2, sight]
-		var cx: float = (e[0].x + HALF) / c; var cy: float = (e[0].y + HALF) / c; var r: float = e[1] / c
-		var key := Vector3i(int(cx), int(cy), int(r)); if done.has(key): continue
+		var cx: float = (e[0].x + HALF) * 0.25; var cy: float = (e[0].y + HALF) * 0.25; var r: float = e[1] * 0.25
+		var key := ((int(cx) >> q) << 16) | ((int(cy) >> q) << 6) | int(r); if done.has(key): continue
 		done[key] = true
-		for j in range(maxi(0, int(cy - r)), mini(FN, int(cy + r) + 1)):
+		for j in range(maxi(0, int(cy - r)), mini(fn, int(cy + r) + 1)):
 			var w := r * r - (j + 0.5 - cy) * (j + 0.5 - cy); if w <= 0.0: continue
-			w = sqrt(w)
-			for i in range(maxi(0, int(cx - w + 0.5)), mini(FN, int(cx + w + 0.5))): f[j * FN + i] = 255
-	fog[team] = f
-	if team == 0:
-		var o := PackedByteArray(); o.resize(FN * FN)
-		for i in FN * FN:
+			w = sqrt(w); var row := j * fn
+			for i in range(row + maxi(0, int(cx - w + 0.5)), row + mini(fn, int(cx + w + 0.5))): f[i] = 255
+	fog[side] = f
+	if side == eye_side and not Cfg.headless:
+		var o := PackedByteArray(); o.resize(fn * fn)
+		for i in fn * fn:
 			if f[i] > 0: seen[i] = 1; o[i] = 255
 			elif seen[i] > 0: o[i] = 90
-		var im := Image.create_from_data(FN, FN, false, Image.FORMAT_L8, o)
-		ftex.update(im)
+		ftex.update(Image.create_from_data(fn, fn, false, Image.FORMAT_L8, o))
+
+func visible_to_side(s: int, p: Vector2) -> bool:
+	var i := int((p.x + HALF) * 0.25); var j := int((p.y + HALF) * 0.25)
+	return i >= 0 and j >= 0 and i < fn and j < fn and fog[s][j * fn + i] > 0
 
 func visible_to(team: int, p: Vector2) -> bool:
-	var c := 2.0 * HALF / FN; var i := int((p.x + HALF) / c); var j := int((p.y + HALF) / c)
-	if i < 0 or j < 0 or i >= FN or j >= FN: return false
-	return fog[team][j * FN + i] > 0
+	var i := int((p.x + HALF) * 0.25); var j := int((p.y + HALF) * 0.25)
+	if i < 0 or j < 0 or i >= fn or j >= fn: return false
+	return fog[side_of[team]][j * fn + i] > 0

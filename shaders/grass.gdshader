@@ -1,0 +1,47 @@
+shader_type spatial;
+render_mode cull_disabled, diffuse_burley, specular_disabled;
+#include "lights.gdshaderinc"
+global uniform sampler2D height_tex : filter_nearest, repeat_disable;
+global uniform sampler2D fog_tex : filter_linear, repeat_disable;
+global uniform float map_half;
+global uniform float fog_on;
+global uniform vec4 cam_at;                            // x, z on the ground, distance
+uniform sampler2D splat : filter_linear, repeat_disable;
+uniform sampler2D splat2 : filter_linear, repeat_disable;
+uniform sampler2D noise_tex : repeat_enable, filter_linear;
+uniform float size = 60.0;
+uniform float grid_half = 200.0;
+uniform vec4 c1 : source_color;
+uniform vec4 c2 : source_color;
+uniform float amount = 1.0;
+uniform float green = 0.0;
+varying vec3 col;
+varying vec3 wpos;
+float hh(vec2 p) {
+	vec2 g = (p + grid_half) / 1.6; ivec2 i = ivec2(floor(g)); vec2 f = fract(g);
+	float a = texelFetch(height_tex, i, 0).r; float b = texelFetch(height_tex, i + ivec2(1, 0), 0).r; float c = texelFetch(height_tex, i + ivec2(0, 1), 0).r; float d = texelFetch(height_tex, i + ivec2(1, 1), 0).r;
+	return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+void vertex() {
+	vec2 o = MODEL_MATRIX[3].xz; vec2 at = cam_at.xy;
+	vec2 p = at + mod(o - at + size, 2.0 * size) - size;    // the field wraps round, so it follows the camera without moving
+	vec4 r = INSTANCE_CUSTOM; vec2 uv = p / (2.0 * map_half) + 0.5;
+	vec4 m = textureLod(splat, uv, 0.0); vec4 m2 = textureLod(splat2, uv, 0.0); float n = textureLod(noise_tex, p * 0.047, 0.0).r;
+	float y = hh(p); float dens = clamp(m.b * 1.3 + (n - 0.5) * 0.8, 0.0, 1.0) * amount * (1.0 - m.r * 1.3) * (1.0 - m.g * 1.6) * (1.0 - m2.r * 1.6) * (1.0 - m2.g);
+	dens = max(dens, m.a * (1.0 - m.r) * 0.9);
+	float edge = 1.0 - smoothstep(size * 0.72, size * 0.98, length(p - at));
+	float s = step(r.x, dens) * edge * (0.65 + 0.7 * r.y) * mix(0.8, 1.05, green) * smoothstep(210.0, 120.0, cam_at.z);
+	if (y < -0.5 || max(abs(p.x), abs(p.y)) > map_half + 20.0) s = 0.0;
+	float an = r.z * 6.283; float c = cos(an); float q = sin(an); vec3 v = VERTEX * s;
+	v.xz = vec2(c * v.x - q * v.z, q * v.x + c * v.z);
+	float sway = VERTEX.y * VERTEX.y * 0.16 * s; v.x += sin(TIME * 1.7 + p.x * 0.35 + p.y * 0.2) * sway; v.z += cos(TIME * 1.3 + p.y * 0.3) * sway;
+	wpos = vec3(p.x, y, p.y) + v;
+	VERTEX = (inverse(MODEL_MATRIX) * vec4(wpos, 1.0)).xyz; NORMAL = normalize(vec3(0.0, 1.0, 0.0) + vec3(c, 0.0, q) * 0.18);
+	col = mix(c1.rgb, c2.rgb, clamp(r.w * 0.7 + (n - 0.5) * 1.4 + 0.15, 0.0, 1.0)) * (0.45 + 0.75 * UV.y);
+	if (s <= 0.0) VERTEX = vec3(0.0, -400.0, 0.0);
+}
+void fragment() {
+	vec3 c = col * mix(0.42, 1.0, mix(1.0, texture(fog_tex, wpos.xz / (2.0 * map_half) + 0.5).r, fog_on));
+	ALBEDO = c; ROUGHNESS = 0.95; NORMAL = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz) * (FRONT_FACING ? 1.0 : 1.0);
+	if (light_rect.w > 0.01) EMISSION = c * lamp_light(wpos, 0.0, vec3(0.0, 1.0, 0.0));
+}

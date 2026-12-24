@@ -62,6 +62,7 @@ static func build(n: String, l: int) -> Dictionary:
 			for i in 4: m.xf = Transform3D(Basis(Vector3.UP, i * PI * 0.5), Vector3.ZERO); m.box(Vector3(0, 3.6, -1.62), Vector3(1.6, 0.3, 0.1)); bags(m, Vector3(-1.9, 5.45, -1.95), Vector3(1.9, 5.45, -1.95), 2); m.paint(Color(0.03, 0.03, 0.03), 0.9)
 			m.xf = Transform3D.IDENTITY; m.team().box(Vector3(0, 4.7, -1.62), Vector3(1.3, 0.4, 0.06))
 			var p2 := Models.pickup(l); out["turret"] = p2.turret; out["barrel"] = p2.barrel; out["tp"] = Vector3(0, 6.35, 0); out["bp"] = p2.bp; out["muzzle"] = p2.muzzle
+	Models2.base(m, n, out, l)
 	out["hull"] = m.done()
 	return out
 

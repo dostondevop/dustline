@@ -20,6 +20,7 @@ var prog := ProgressBar.new()
 var log_box := VBoxContainer.new()
 var pw_box := VBoxContainer.new()
 var tips := VBoxContainer.new()
+var who := VBoxContainer.new()
 var map := Control.new()
 var map_tex: ImageTexture
 var sig := ""
@@ -41,6 +42,7 @@ func setup(play: Play) -> void:
 	for l in [money, power, rank]: l.size_flags_vertical = Control.SIZE_SHRINK_CENTER; th.add_child(l)
 	tv.add_child(th); tv.add_child(info); root.add_child(top)
 	tips.position = Vector2(24, 116); tips.add_theme_constant_override("separation", 2); root.add_child(tips)
+	who.position = Vector2(24, 176); who.add_theme_constant_override("separation", 0); root.add_child(who)
 	log_box.set_anchors_preset(Control.PRESET_CENTER_TOP); log_box.offset_left = -400; log_box.offset_right = 400; log_box.offset_top = 18; root.add_child(log_box)
 	hint.set_anchors_preset(Control.PRESET_CENTER_BOTTOM); hint.offset_left = -500; hint.offset_right = 500; hint.offset_top = -300; hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; root.add_child(hint)
 	pw_box.set_anchors_preset(Control.PRESET_TOP_RIGHT); pw_box.offset_left = -236; pw_box.offset_right = -16; pw_box.offset_top = 14; pw_box.add_theme_constant_override("separation", 6); root.add_child(pw_box)
@@ -61,27 +63,17 @@ func _say(s: String, at: Vector2, alert: bool) -> void:
 	if log_box.get_child_count() > 5: log_box.get_child(0).free()
 	var tw := l.create_tween(); tw.tween_interval(5.5); tw.tween_property(l, "modulate:a", 0.0, 0.8); tw.tween_callback(l.queue_free)
 
-func _map_image() -> void:
-	var n := 160; var im := Image.create(n, n, false, Image.FORMAT_RGB8); var a := Color(0.55, 0.45, 0.31) if not w.land.winter else Color(0.62, 0.66, 0.72)
-	for j in n:
-		for i in n:
-			var x := (i + 0.5) * 2.0 - 160.0; var z := (j + 0.5) * 2.0 - 160.0; var y := w.land.ground(x, z); var s := w.land.splat.get_pixel(int((x + 160) * 1.6), int((z + 160) * 1.6))
-			var c := a * (0.85 + (y - w.land.ground(x + 2, z)) * 0.25 + y * 0.02); c = c.lerp(Color(0.33, 0.27, 0.2), s.r * 0.5).lerp(Color(0.30, 0.34, 0.18), s.b * 0.4)
-			if y < Terrain.WATER: c = Color(0.10, 0.27, 0.31) if y < Terrain.WATER - 0.62 else Color(0.25, 0.40, 0.38)
-			if w.land.on_bridge(x, z): c = Color(0.62, 0.6, 0.55)
-			im.set_pixel(i, j, c)
-	for h in w.land.houses_at: im.fill_rect(Rect2i(Vector2i((h.p + Vector2(160, 160)) * 0.5) - Vector2i(2, 2), Vector2i(4, 4)), Color(0.36, 0.31, 0.25))
-	map_tex = ImageTexture.create_from_image(im)
+func _map_image() -> void: map_tex = ImageTexture.create_from_image(Maps.preview(w.land.id, w.land.season))
 
 func _draw_map() -> void:
-	var s := map.size; map.draw_texture_rect(map_tex, Rect2(Vector2.ZERO, s), false); var k := s.x / 320.0; var f := func(p: Vector2) -> Vector2: return (p + Vector2(160, 160)) * k
+	var s := map.size; map.draw_texture_rect(map_tex, Rect2(Vector2.ZERO, s), false); var hf := Terrain.HALF; var k := s.x / (2.0 * hf); var f := func(p: Vector2) -> Vector2: return (p + Vector2(hf, hf)) * k
 	map.draw_texture_rect(w.land.ftex, Rect2(Vector2.ZERO, s), false, Color(1, 1, 1, 0.0))
 	for d in w.dumps: if d.left > 0: map.draw_rect(Rect2(f.call(d.p) - Vector2(2.5, 2.5), Vector2(5, 5)), UI.GOLD)
 	for tn in w.towns: map.draw_circle(f.call(tn.p), 6, Color.BLACK); map.draw_circle(f.call(tn.p), 4.5, w.colors[tn.owner].lightened(0.35))
 	for c in w.crates: map.draw_circle(f.call(c.p), 3, Color.WHITE)
 	for e in w.ents:
-		if not e.visible or e.team == 2: continue
-		var c := w.colors[e.team].lightened(0.35) if not e.sel else Color.WHITE; var p: Vector2 = f.call(e.p2)
+		if not e.visible or e.team > 7: continue
+		var c := w.colors[e.team].lightened(0.25) if not e.sel else Color.WHITE; var p: Vector2 = f.call(e.p2)
 		if e.is_b: map.draw_rect(Rect2(p - Vector2(4, 4), Vector2(8, 8)), c)
 		else: map.draw_rect(Rect2(p - Vector2(1.6, 1.6), Vector2(3.2, 3.2)), c)
 	if not g.flying:
@@ -92,7 +84,7 @@ func _draw_map() -> void:
 
 func _map_input(e: InputEvent) -> void:
 	if e is InputEventMouse:
-		var p: Vector2 = e.position / map.size * 320.0 - Vector2(160, 160)
+		var p: Vector2 = e.position / map.size * 2.0 * Terrain.HALF - Vector2(Terrain.HALF, Terrain.HALF)
 		if (e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT) or (e is InputEventMouseMotion and e.button_mask & 1):
 			if g.aim != "" and e is InputEventMouseButton: g.click_ground(p)
 			else: g.cam.at = p; g.cam.hold_on = false
@@ -100,7 +92,7 @@ func _map_input(e: InputEvent) -> void:
 
 func _process(dt: float) -> void:
 	if w == null or not is_instance_valid(w): return
-	over.queue_redraw(); map.queue_redraw(); t -= dt; var p := w.players[0]
+	over.queue_redraw(); map.queue_redraw(); t -= dt; var p := g.me()
 	shown_money = lerpf(shown_money, p.money, 1.0 - exp(-dt * 10.0)); money.text = "$ %d" % int(round(shown_money))
 	power.text = "Power  %d / %d" % [p.used, p.made]; power.add_theme_color_override("font_color", UI.RED if p.used > p.made else UI.INK)
 	rank.text = "Rank %d%s" % [p.rank + 1, "   %d point%s to spend" % [p.points, "" if p.points == 1 else "s"] if p.points > 0 else ""]; rank.add_theme_color_override("font_color", UI.GOLD if p.points > 0 else UI.DIM)
@@ -109,16 +101,25 @@ func _process(dt: float) -> void:
 	t = 0.15
 	if info.visible:
 		var n := 0
-		for e in w.ents: if e.team == 0 and e is Unit: n += 1
+		n = p.units
 		info.text = "%02d:%02d    %d fps    %d units    +$%d a minute    %d destroyed, %d lost" % [int(w.time) / 60, int(w.time) % 60, Engine.get_frames_per_second(), n, p.per_min(), p.killed, p.lost]
-	_powers(p); _tips(); _selection()
+	_powers(p); _tips(); _selection(); _roster()
+
+## Who is in this battle, shown when there are more than two sides or real people.
+func _roster() -> void:
+	var l := w.players.filter(func(q): return q.on)
+	if l.size() < 3 and not w.net_on: return
+	if who.get_child_count() == 0: for q in l: who.add_child(UI.label("", 17))
+	for i in mini(l.size(), who.get_child_count()):
+		var q: P = l[i]; var t2: Label = who.get_child(i); t2.text = "%s%s" % [q.name, "  defeated" if q.out else ("  ally" if q.id != w.me and not w.foe(q.id, w.me) else "")]
+		t2.add_theme_color_override("font_color", w.colors[q.id].lightened(0.45) if not q.out else UI.DIM); t2.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.8)); t2.add_theme_constant_override("shadow_outline_size", 2)
 
 func _tips() -> void:
 	if tips.get_child_count() == 0:
 		for x in TIPS: tips.add_child(UI.label("", 18))
 	var first := true
 	for i in TIPS.size():
-		var k: String = TIPS[i][0]; var done: bool = w.towns.any(func(q): return q.owner == 0) if k == "town" else (w.over if k == "win" else w.has(0, k)); var l: Label = tips.get_child(i)
+		var k: String = TIPS[i][0]; var done: bool = w.towns.any(func(q): return q.owner == w.me) if k == "town" else (w.over if k == "win" else w.has(w.me, k)); var l: Label = tips.get_child(i)
 		l.visible = not done and (first or k == "win"); l.text = ("Next:  " if first and k != "win" else "Goal:  ") + TIPS[i][1]; l.add_theme_color_override("font_color", UI.GOLD if first else UI.DIM); l.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.8)); l.add_theme_constant_override("shadow_outline_size", 2)
 		if not done: first = false
 
@@ -143,7 +144,7 @@ func _selection() -> void:
 		prog.visible = not b.done or not b.queue.is_empty(); prog.value = b.prog if not b.done else (b.qt / Data.UNITS[b.queue[0]].time if not b.queue.is_empty() else 0.0)
 		if not b.done: desc_l.text = "Under construction  %d %%" % int(b.prog * 100)
 	else: prog.visible = false
-	var pl := w.players[0]
+	var pl := g.me()
 	for x in btns: if is_instance_valid(x[0]): x[0].disabled = not x[1].call(pl)
 
 func _rebuild(b: Building) -> void:
@@ -158,13 +159,16 @@ func _rebuild(b: Building) -> void:
 	if g.sel.size() > 1: desc_l.text = e.data.get("desc", "") if kinds.size() == 1 else ""
 	if kinds.size() > 1:
 		for k in kinds: var h := VBoxContainer.new(); var i := TextureRect.new(); i.texture = Icons.tex.get(k); i.custom_minimum_size = Vector2(48, 38); i.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; h.add_child(i); h.add_child(UI.label(str(kinds[k]), 16, UI.DIM)); chips.add_child(h)
+	if e.team != w.me: return
 	if b:
 		if b.done:
-			for k in Data.UNITS: if Data.UNITS[k].from == b.kind: var d: Dictionary = Data.UNITS[k]; _cmd(k, d.name, d.cost, d.key, d.desc + ("\nNeeds: " + Data.BUILDINGS[d.needs].name if d.has("needs") else ""), g.train.bind(k), func(p): return p.money >= d.cost and (not d.has("needs") or w.has(0, d.needs)) and b.queue.size() < 8)
-			for i in b.queue.size(): var q := Button.new(); q.icon = Icons.tex.get(b.queue[i]); q.expand_icon = true; q.custom_minimum_size = Vector2(46, 40); q.tooltip_text = "Click to cancel and get the money back"; q.focus_mode = Control.FOCUS_NONE; q.pressed.connect(func(): w.untrain(b, i); sig = ""); qbox.add_child(q)
+			for k in Data.UNITS: if Data.UNITS[k].from == b.kind: var d: Dictionary = Data.UNITS[k]; _cmd(k, d.name, d.cost, d.key, d.desc + ("\nNeeds: " + Data.BUILDINGS[d.needs].name if d.has("needs") else ""), g.train.bind(k), func(p): return p.money >= d.cost and (not d.has("needs") or w.has(w.me, d.needs)) and b.queue.size() < 8)
+			for i in b.queue.size(): var q := Button.new(); q.icon = Icons.tex.get(b.queue[i]); q.expand_icon = true; q.custom_minimum_size = Vector2(46, 40); q.tooltip_text = "Click to cancel and get the money back"; q.focus_mode = Control.FOCUS_NONE; q.pressed.connect(func(): g.untrain(b, i)); qbox.add_child(q)
 		_cmd("", "Sell" if b.done else "Cancel", 0, "Del", "Get part of the cost back", g.sell, func(_p): return true)
 	elif kinds.has("digger") and kinds.size() == 1:
-		for k in Data.BUILDINGS: var d: Dictionary = Data.BUILDINGS[k]; _cmd(k, d.name, d.cost, d.key, d.desc + "\nPower %+d" % d.power + ("\nNeeds: " + Data.BUILDINGS[d.needs].name if d.has("needs") else ""), g.start_place.bind(k), func(p): return p.money >= d.cost and (not d.has("needs") or w.has(0, d.needs)))
+		for k in Data.BUILDINGS:
+			if k == "yard" and not w.land.has_sea: continue
+			var d: Dictionary = Data.BUILDINGS[k]; _cmd(k, d.name, d.cost, d.key, d.desc + "\nPower %+d" % d.power + ("\nNeeds: " + Data.BUILDINGS[d.needs].name if d.has("needs") else ""), g.start_place.bind(k), func(p): return p.money >= d.cost and (not d.has("needs") or w.has(w.me, d.needs)))
 	else:
 		_cmd("", "Attack move", 0, "A", "Fight everything on the way", func(): g.aim = "amove", func(_p): return true); _cmd("", "Stop", 0, "S", "Stop and hold here", g.stop, func(_p): return true)
 		if kinds.has("droneop"):
@@ -179,19 +183,19 @@ func _cmd(ic: String, n: String, cost: int, key: String, tip: String, f: Callabl
 	b.add_child(l)
 	if Cfg.on("mod_hotkeys"): var q := UI.label(key, 15, UI.GOLD, true); q.position = Vector2(7, 3); b.add_child(q)
 	if cost > 0: var c := UI.label(str(cost), 14, UI.DIM); c.set_anchors_preset(Control.PRESET_TOP_RIGHT); c.offset_left = -50; c.offset_right = -6; c.offset_top = 3; c.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; b.add_child(c)
-	b.disabled = not can.call(w.players[0]); grid.add_child(b); btns.append([b, can])
+	b.disabled = not can.call(g.me()); grid.add_child(b); btns.append([b, can])
 
 func _overlay() -> void:
 	if g.flying: return
 	var cam := g.cam; var vs := over.size
 	for e in w.ents:
-		if not e.visible or (e.team == 2 and e.hp >= e.maxhp) or e.armor == "drone": continue
-		if not (e.sel or e == g.hover or (e.hp < e.maxhp * 0.98 and cam.dist < 130.0 and e.team != 2)): continue
+		if not e.visible or (e.civ_like() and e.hp >= e.maxhp) or e.armor == "drone": continue
+		if not (e.sel or e == g.hover or (e.hp < e.maxhp * 0.98 and cam.dist < 130.0 and e.team < 8)): continue
 		var p3 := e.position + Vector3(0, (e.height_top() if e is Building else (2.3 if e.armor == "infantry" else 3.6)), 0)
 		if cam.is_position_behind(p3): continue
 		var p := cam.unproject_position(p3); if p.x < 0 or p.y < 0 or p.x > vs.x or p.y > vs.y: continue
 		var wd := clampf(e.r * 2.0 / cam.dist * vs.y * 1.4, 18.0, 130.0); var f := clampf(e.hp / e.maxhp, 0, 1); var c := UI.GREEN if f > 0.6 else (UI.GOLD if f > 0.3 else UI.RED)
-		if e.team == 1: c = Color(0.95, 0.35, 0.28)
+		if w.foe(e.team, w.me): c = Color(0.95, 0.35, 0.28)
 		over.draw_rect(Rect2(p.x - wd * 0.5 - 1, p.y - 1, wd + 2, 5), Color(0, 0, 0, 0.65)); over.draw_rect(Rect2(p.x - wd * 0.5, p.y, wd * f, 3), c)
 		for i in e.level: over.draw_colored_polygon(PackedVector2Array([p + Vector2(-wd * 0.5 + i * 9, -4), p + Vector2(-wd * 0.5 + 4 + i * 9, -10), p + Vector2(-wd * 0.5 + 8 + i * 9, -4)]), UI.GOLD)
 		if e.sel and e.kind == "truck" and e.load_n > 0: for i in e.load_n: over.draw_rect(Rect2(p.x - wd * 0.5 + i * 7, p.y + 6, 5, 5), UI.GOLD)
@@ -200,7 +204,7 @@ func _overlay() -> void:
 	if Cfg.on("mod_ranges"):
 		var n := 0
 		for e in g.sel:
-			var rg: float = e.weap.get("range", 0.0) if e.kind != "droneop" else Data.DRONE.range
+			var rg: float = e.weap.get("range", 0.0) if e.kind != "droneop" else e.drone_range()
 			if rg <= 0.0 or (e is Unit and e.inf and n > 0 and e.kind != "droneop"): continue
 			n += 1; if n > 5: break
 			_circle(e.p2, rg, Color(1, 1, 1, 0.28)); if e.weap.has("min"): _circle(e.p2, e.weap.min, Color(1, 0.4, 0.3, 0.3))

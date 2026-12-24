@@ -1,12 +1,13 @@
 extends Node
 ## Computer against computer, as fast as this PC can go. args: seed=N mins=N
 func _ready() -> void:
-	var sd := 1; var mins := 25; var win := false
+	var sd := 1; var mins := 25; var mp := "river"; var se := "summer"; var tm := "cycle"
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("seed="): sd = int(a.trim_prefix("seed="))
 		if a.begins_with("mins="): mins = int(a.trim_prefix("mins="))
-		if a == "winter": win = true
-	seed(sd); var w := World.new(); add_child(w); w.set_physics_process(false); w.setup(win, 3, 1 + sd % 2); var t0 := Time.get_ticks_msec(); var worst := 0
+		if a.begins_with("map="): mp = a.trim_prefix("map=")
+		if a.begins_with("season="): se = a.trim_prefix("season=")
+	seed(sd); var w := World.new(); add_child(w); w.set_physics_process(false); w.setup(World.duel(mp, se, tm, 1 + sd % 2, 3)); var t0 := Time.get_ticks_msec(); var worst := 0
 	for i in mins * 60 * 30:
 		var a := Time.get_ticks_usec(); w.step(1.0 / 30); worst = maxi(worst, Time.get_ticks_usec() - a)
 		if i % 9000 == 8999 or w.over:

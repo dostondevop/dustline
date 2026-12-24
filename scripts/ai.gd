@@ -7,13 +7,16 @@ var diff := 1
 var t := 0.0
 var wave_at := 200.0
 var waves := 0
+var yard_fail := 0
 var attackers: Array[Unit] = []
 var goal := Vector2.INF
 var home := Vector2.ZERO
-const PLAN := ["generator", "depot", "barracks", "factory", "tower", "generator", "dronepost", "tower", "depot", "generator", "tower", "factory", "barracks", "generator", "tower"]
+var build_yaw := 0.0
+var enemy := Vector2.ZERO      # start of the nearest living enemy
+const PLAN := ["generator", "depot", "barracks", "factory", "tower", "generator", "dronepost", "sam", "depot", "generator", "airfield", "tower", "factory", "barracks", "generator", "yard", "tower", "sam", "generator"]
 
 func setup(world: World, pl: P, d: int) -> void:
-	w = world; p = pl; diff = d; home = Terrain.BASES[pl.id]; pl.income_mul = [0.8, 1.0, 1.25][d]; wave_at = [300.0, 215.0, 160.0][d]
+	w = world; p = pl; diff = d; home = pl.home; t = pl.id * 0.13; build_yaw = roundf(atan2(home.x, home.y) / (PI * 0.5)) * PI * 0.5; pl.income_mul = [0.8, 1.0, 1.25][d]; wave_at = [300.0, 215.0, 160.0][d]
 
 func mine(k := "") -> Array:
 	var o := []
@@ -23,7 +26,11 @@ func mine(k := "") -> Array:
 func tick(dt: float) -> void:
 	t -= dt
 	if t > 0.0: return
-	t = 1.0; _build(); _train(); _towns(); _army(); _powers()
+	t = 1.0; _enemy(); _build(); _train(); _towns(); _army(); _powers()
+
+func _enemy() -> void:
+	var bd := 1e9
+	for q in w.players: if q.on and not q.out and w.foe(p.id, q.id) and q.home.distance_to(home) < bd: bd = q.home.distance_to(home); enemy = q.home
 
 func _build() -> void:
 	var idle: Array[Unit] = []; var sites := []
@@ -37,24 +44,28 @@ func _build() -> void:
 		for d in mine("digger"): if d.job is Building and is_instance_valid(d.job) and d.job == s: busy = true
 		if not busy: idle[0].give("build" if not s.done else "repair", s.edge(idle[0].p2), s); return
 	var have := {}
-	for e in mine(): if e is Building: have[e.kind] = have.get(e.kind, 0) + 1
+	for e in mine(): if e.is_b: have[e.kind] = have.get(e.kind, 0) + 1
 	var need := {}; var k := "hq" if not have.has("hq") and p.money > 2600 else ""
 	if k == "":
 		if p.used + 1 > p.made and have.get("generator", 0) < 7 and sites.is_empty(): k = "generator"
 		else:
 			for n in PLAN:
+				if n == "yard" and (not w.land.has_sea or yard_fail > 5): continue
 				need[n] = need.get(n, 0) + 1
 				if have.get(n, 0) < need[n]: k = n; break
 	if k == "" or p.money < Data.BUILDINGS[k].cost: return
 	var ctr := home; var rmin := 20.0
 	if k == "depot":
 		for d in w.dumps: if d.left > 20 and d.p.distance_to(home) < 80.0 and (have.get("depot", 0) == 0 or d.p.distance_to(home) > 45.0): ctr = d.p; rmin = 16.0; break
-	if k == "tower": ctr = home + (-home).normalized().rotated(randf_range(-0.9, 0.9)) * 34.0; rmin = 0.0
-	for i in 26:
-		var a := randf() * TAU; var q := ctr + Vector2(cos(a), sin(a)) * (rmin + i * 1.1)
+	if k == "tower": ctr = home + (enemy - home).normalized().rotated(randf_range(-0.9, 0.9)) * 34.0; rmin = 0.0
+	if k == "yard":
+		var sh := w.land.cell_mid(w.land.free_cell(w.land.cell(home), w.land.sea)); if sh.distance_to(home) > 115.0: yard_fail = 9; return
+		ctr = sh; rmin = 6.0; yard_fail += 1
+	for i in (26 if k != "yard" else 60):
+		var a := randf() * TAU; var q := ctr + Vector2(cos(a), sin(a)) * (rmin + i * (1.1 if k != "yard" else 0.4))
 		if w.near(q, Data.BUILDINGS[k].size.length() * 0.5 + 4.5).any(func(e): return e.is_b): continue   # leave room to drive
-		if w.can_place(k, q, 0.0 if p.id == 0 else PI, p.id):
-			if w.place(k, q, 0.0 if p.id == 0 else PI, idle[0]): return
+		if w.can_place(k, q, build_yaw, p.id):
+			if w.place(k, q, build_yaw, idle[0]): return
 
 func _train() -> void:
 	var trucks := mine("truck").size(); var diggers := mine("digger").size(); var reserve := 0
@@ -65,23 +76,26 @@ func _train() -> void:
 			"hq": if diggers < 2 + int(w.time > 300): w.train(b, "digger"); diggers += 1
 			"depot": if trucks < 5 + int(w.time > 240) * 2: w.train(b, "truck"); trucks += 1
 			"barracks":
-				if p.money > 300 + reserve + (900 if army().size() > 26 else 0):
+				if p.money > 300 + reserve and p.units < cap() + (900 if army().size() > 26 else 0):
 					var k := "rifle"; var x := randf()
 					if x < 0.35: k = "rpg"
 					elif x < 0.6 and w.has(p.id, "dronepost") and mine("droneop").size() < 3 + diff: k = "droneop"
 					w.train(b, k)
-			"factory": if p.money > 700: w.train(b, "tank" if randf() < 0.52 else ("gun" if randf() < 0.55 else "arty"))
+			"factory": if p.money > 700: if p.units < cap(): var z := randf(); w.train(b, "tank" if z < 0.48 else ("gun" if z < 0.7 else ("arty" if z < 0.88 else "aa")))
+			"airfield": if p.money > 2400 and mine("heli").size() + mine("jet").size() < 2 + diff * 2: w.train(b, "heli" if randf() < 0.55 else "jet")
+			"yard": if p.money > 1800 and mine("boat").size() + mine("ship").size() < 2 + diff: w.train(b, "boat" if randf() < 0.6 or p.money < 3200 else "ship")
 
+func cap() -> int: return [50, 80, 120][diff]
 func army() -> Array[Unit]:
 	var o: Array[Unit] = []
-	for e in w.ents: if e is Unit and e.team == p.id and (not e.weap.is_empty() or e.kind == "droneop"): o.append(e)
+	for e in w.ents: if e is Unit and e.team == p.id and e.kind != "jet" and (not e.weap.is_empty() or e.kind == "droneop"): o.append(e)
 	return o
 
 func _towns() -> void:
 	if int(w.time) % 12 != 0: return
 	for tn in w.towns:
-		if tn.owner == p.id: continue
-		var near_us: bool = tn.p.distance_to(home) < tn.p.distance_to(-home)
+		if tn.owner < 8 and not w.foe(p.id, tn.owner): continue
+		var near_us: bool = tn.p.distance_to(home) < tn.p.distance_to(enemy)
 		if not near_us and w.time < 330: continue
 		var squad := []
 		for u in army(): if u.kind == "rifle" and u.order == "idle" and not attackers.has(u): squad.append(u)
@@ -105,9 +119,9 @@ func _army() -> void:
 ## Nearest enemy building we know the way to. The computer remembers where bases start.
 func _pick() -> Vector2:
 	var c := home; if not attackers.is_empty(): c = attackers[0].p2
-	var best := -home; var bd := 1e9
+	var best := enemy; var bd := 1e9
 	for e in w.ents:
-		if e is Building and e.team == 1 - p.id:
+		if e.is_b and w.foe(p.id, e.team):
 			var d := e.p2.distance_to(c) * randf_range(0.8, 1.2); if d < bd: bd = d; best = e.p2
 	return best
 
@@ -118,14 +132,23 @@ func _advance(list: Array) -> void:
 	if to.length() > 110.0: stop = c + to.normalized() * 75.0; stop = w.land.cell_mid(w.land.free_cell(w.land.cell(stop)))
 	w.order_move(list, stop, true)
 
+func _jets() -> void:
+	var l := mine("jet").filter(func(j): return j.parked and j.ammo and j.order == "idle"); if l.is_empty(): return
+	var best: Ent = null; var bs := 0.0
+	for e in w.ents:
+		if not w.foe(p.id, e.team) or e.armor == "drone" or not w.land.visible_to(p.id, e.p2) or not l[0].can_hit(e): continue
+		var s: float = e.data.cost * Data.ARMOR.rocket[e.armor] * randf_range(0.7, 1.0); if s > bs: bs = s; best = e
+	if best and bs > 350.0: l[0].give("attack", Vector2.INF, best)
+
 func _powers() -> void:
+	_jets()
 	for n in ["strike", "swarm", "drop"]: if not p.powers.has(n) and p.buy(n): break
 	for n in p.powers:
 		if p.powers[n] > 0.0: continue
-		if n == "drop": w.use_power(p.id, n, home + (-home).normalized() * 22.0); continue
+		if n == "drop": w.use_power(p.id, n, home + (enemy - home).normalized() * 22.0); continue
 		var best := Vector2.INF; var bs := 1500.0
 		for e in w.ents:
-			if e.team != 1 - p.id or e.armor == "drone" or not w.land.visible_to(p.id, e.p2): continue
+			if not w.foe(p.id, e.team) or e.armor == "drone" or e.armor == "air" or not w.land.visible_to(p.id, e.p2): continue
 			var s := 0.0
 			for o in w.near(e.p2, 11.0): if o.team == e.team: s += o.data.cost / float(o.data.get("count", 1))
 			if s > bs: bs = s; best = e.p2

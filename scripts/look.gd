@@ -1,32 +1,48 @@
 class_name Look
 extends Node3D
-## Sun, sky, air and colour grading.
+## Sun, moon, sky, air and colour grading for every season and hour.
 var sun := DirectionalLight3D.new()
 var env := Environment.new()
+var sky := ProceduralSkyMaterial.new()
+var season := "summer"
+var biome := "desert"
+var dark := -1.0
+var fogd := 0.0006
+const DAY := {"spring": [Color(1.0, 0.95, 0.86), 1.42, Color(0.55, 0.64, 0.76), 0.62, Color(0.70, 0.78, 0.84), 0.0008, -44.0],
+	"summer": [Color(1.0, 0.91, 0.76), 1.62, Color(0.54, 0.61, 0.74), 0.55, Color(0.80, 0.76, 0.68), 0.0005, -40.0],
+	"autumn": [Color(1.0, 0.86, 0.66), 1.45, Color(0.56, 0.58, 0.66), 0.62, Color(0.74, 0.70, 0.64), 0.0024, -30.0],
+	"winter": [Color(1.0, 0.94, 0.88), 1.30, Color(0.55, 0.64, 0.80), 0.62, Color(0.78, 0.83, 0.90), 0.0010, -28.0]}
 
-func setup(winter: bool) -> void:
-	var q: int = Cfg.v.quality
-	sun.rotation = Vector3(deg_to_rad(-36.0), deg_to_rad(-62.0), 0)
-	sun.light_color = Color(1.0, 0.90, 0.76) if not winter else Color(1.0, 0.92, 0.84); sun.light_energy = 1.5 if not winter else 1.35
-	sun.shadow_enabled = true; sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL if q < 2 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-	sun.shadow_bias = 0.04; sun.shadow_normal_bias = 1.2; sun.shadow_blur = 0.7; sun.directional_shadow_fade_start = 0.95
-	sun.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	add_child(sun)
-	RenderingServer.directional_shadow_atlas_set_size([2048, 3072, 4096][q], true)
-	var sky := ProceduralSkyMaterial.new()
-	sky.sky_top_color = Color(0.36, 0.52, 0.72); sky.sky_horizon_color = Color(0.80, 0.74, 0.64) if not winter else Color(0.78, 0.82, 0.88)
-	sky.ground_bottom_color = Color(0.36, 0.28, 0.20) if not winter else Color(0.6, 0.63, 0.7); sky.ground_horizon_color = sky.sky_horizon_color; sky.sun_angle_max = 20.0
-	var s := Sky.new(); s.sky_material = sky; s.radiance_size = Sky.RADIANCE_SIZE_64
-	env.background_mode = Environment.BG_SKY; env.sky = s
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; env.ambient_light_color = Color(0.56, 0.62, 0.74); env.ambient_light_energy = 0.55 if not winter else 0.6
-	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
-	env.tonemap_mode = Environment.TONE_MAPPER_ACES; env.tonemap_exposure = 0.84; env.tonemap_white = 5.0
-	env.adjustment_enabled = true; env.adjustment_contrast = 1.06; env.adjustment_saturation = 1.05
-	if q > 0: env.glow_enabled = true; env.glow_intensity = 0.5; env.glow_strength = 0.9; env.glow_bloom = 0.0; env.glow_hdr_threshold = 1.05
-	env.fog_enabled = true; env.fog_light_color = sky.sky_horizon_color; env.fog_density = 0.0006; env.fog_sky_affect = 0.0
-	var we := WorldEnvironment.new(); we.environment = env; add_child(we)
+func setup(bio: String, sea_son: String) -> void:
+	var q: int = Cfg.v.quality; season = sea_son; biome = bio; var fwd := Cfg.forward()
+	sun.shadow_enabled = true; sun.directional_shadow_mode = [DirectionalLight3D.SHADOW_ORTHOGONAL, DirectionalLight3D.SHADOW_ORTHOGONAL, DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS, DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS][q]
+	sun.shadow_bias = 0.04; sun.shadow_normal_bias = 1.2; sun.shadow_blur = 0.7; sun.directional_shadow_fade_start = 0.95; sun.light_angular_distance = 0.6 if fwd else 0.0
+	sun.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; add_child(sun)
+	RenderingServer.directional_shadow_atlas_set_size([1536, 2560, 4096, 8192][q], true); RenderingServer.directional_soft_shadow_filter_set_quality([RenderingServer.SHADOW_QUALITY_HARD, RenderingServer.SHADOW_QUALITY_SOFT_LOW, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM, RenderingServer.SHADOW_QUALITY_SOFT_ULTRA][q])
+	sky.sun_angle_max = 20.0; var s := Sky.new(); s.sky_material = sky; s.radiance_size = Sky.RADIANCE_SIZE_64 if q < 2 else Sky.RADIANCE_SIZE_256; s.process_mode = Sky.PROCESS_MODE_QUALITY
+	env.background_mode = Environment.BG_SKY; env.sky = s; env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
+	env.tonemap_mode = Environment.TONE_MAPPER_ACES; env.tonemap_white = 5.0; env.adjustment_enabled = true; env.adjustment_contrast = 1.08; env.adjustment_saturation = 1.08
+	if q > 0: env.glow_enabled = true; env.glow_intensity = 0.55; env.glow_strength = 0.9; env.glow_bloom = 0.0; env.glow_hdr_threshold = 1.05
+	env.fog_enabled = true; env.fog_sky_affect = 0.0
+	if fwd:                                                  # gaming graphics cards only
+		env.ssao_enabled = true; env.ssao_radius = 1.6; env.ssao_intensity = 2.6; env.ssao_power = 1.6; env.ssao_light_affect = 0.15
+		env.ssr_enabled = true; env.ssr_max_steps = 48 if q < 3 else 96
+		env.ssil_enabled = q > 2; env.ssil_intensity = 0.8
+		if q > 2: env.volumetric_fog_enabled = true; env.volumetric_fog_density = 0.0015; env.volumetric_fog_length = 260.0; env.volumetric_fog_ambient_inject = 0.0
+	var we := WorldEnvironment.new(); we.environment = env; add_child(we); set_dark(0.0)
+
+## 0 = full day, 0.5 = sunset, 1 = night with a moon.
+func set_dark(d: float) -> void:
+	if absf(d - dark) < 0.002: return
+	dark = d; var k: Array = DAY[season]; var dusk := smoothstep(0.05, 0.45, d) * (1.0 - smoothstep(0.55, 0.8, d)); var n := smoothstep(0.5, 0.85, d)
+	var up: float = lerpf(k[6], -9.0, smoothstep(0.0, 0.5, d)) if d < 0.52 else lerpf(-9.0, -46.0, n)
+	sun.rotation = Vector3(deg_to_rad(up), deg_to_rad(-62.0 if d < 0.52 else 28.0), 0)
+	sun.light_color = k[0].lerp(Color(1.0, 0.55, 0.28), dusk).lerp(Color(0.52, 0.66, 1.0), n); sun.light_energy = lerpf(lerpf(k[1], 1.0, dusk), 0.17 if season != "winter" else 0.14, smoothstep(0.40, 0.62, d))
+	env.ambient_light_color = k[2].lerp(Color(0.62, 0.48, 0.50), dusk).lerp(Color(0.22, 0.32, 0.56), n); env.ambient_light_energy = lerpf(lerpf(k[3], 0.5, dusk), 0.26 if season != "winter" else 0.20, n)
+	var hor: Color = k[4].lerp(Color(0.95, 0.52, 0.28), dusk).lerp(Color(0.05, 0.075, 0.13), n)
+	sky.sky_top_color = Color(0.34, 0.50, 0.72).lerp(Color(0.25, 0.26, 0.42), dusk).lerp(Color(0.012, 0.02, 0.05), n); sky.sky_horizon_color = hor; sky.ground_horizon_color = hor; sky.ground_bottom_color = Color(0.36, 0.30, 0.22).lerp(Color(0.02, 0.025, 0.035), n)
+	env.fog_light_color = hor; fogd = k[5]; env.tonemap_exposure = lerpf(0.86, 1.05, n); RenderingServer.global_shader_parameter_set("gfx", float(Cfg.v.quality))
 
 ## Shadows follow the zoom, so they are sharp when you are close.
 func follow(dist: float, fpv := false) -> void:
-	sun.directional_shadow_max_distance = 140.0 if fpv else dist * 1.6 + 20.0
-	env.fog_density = 0.006 if fpv else 0.0006
+	sun.directional_shadow_max_distance = 150.0 if fpv else dist * 1.6 + 20.0; env.fog_density = maxf(fogd, 0.0045) if fpv else fogd

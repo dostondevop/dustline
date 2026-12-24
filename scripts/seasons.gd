@@ -1,0 +1,22 @@
+class_name Seasons
+## What a season looks like and what it changes in the rules.
+const LAYERS := ["sand_03", "aerial_sand", "gravelly_sand", "brown_mud_dry", "aerial_grass_rock", "leafy_grass", "withered_grass", "snow_02", "snow_field_aerial", "rock_face_04", "rocky_terrain_02", "gravel_road", "asphalt_02", "dry_mud_field_001", "forest_leaves_03", "yellow_plaster_02", "concrete_wall_007", "red_sandstone_wall", "damp_sand", "burned_ground_01"]
+const RULES := {
+	"spring": {"text": "Mud: vehicles are slower off the road. Rivers are high, fords are closed.", "mud": 0.78, "sight": 1.0, "dust": 0.5},
+	"summer": {"text": "Dry and clear: everyone sees farther, but vehicles raise big dust clouds.", "mud": 1.0, "sight": 1.1, "dust": 1.5},
+	"autumn": {"text": "Morning fog: everyone sees less far.", "mud": 0.92, "sight": 0.85, "dust": 0.7},
+	"winter": {"text": "Snow: vehicles are slower off the road. Rivers and lakes freeze, so armies can cross the ice.", "mud": 0.86, "sight": 1.0, "dust": 0.6},
+}
+## Ground layers: a, b = open ground, veg, road, plus tints.
+const LOOK := {
+	"desert": {
+		"spring": {"a": 0, "b": 2, "veg": 5, "road": 3, "ca": Color(1.02, 0.95, 0.82), "cb": Color(0.95, 0.86, 0.72), "cv": Color(0.82, 0.86, 0.50), "grass": Color(0.33, 0.36, 0.13), "grass2": Color(0.45, 0.42, 0.18), "amount": 0.55},
+		"summer": {"a": 0, "b": 2, "veg": 6, "road": 3, "ca": Color(1.12, 1.0, 0.80), "cb": Color(1.05, 0.90, 0.70), "cv": Color(1.0, 0.88, 0.55), "grass": Color(0.46, 0.40, 0.18), "grass2": Color(0.56, 0.47, 0.24), "amount": 0.35},
+		"autumn": {"a": 0, "b": 13, "veg": 6, "road": 3, "ca": Color(1.0, 0.88, 0.72), "cb": Color(0.98, 0.86, 0.72), "cv": Color(0.92, 0.74, 0.46), "grass": Color(0.44, 0.33, 0.15), "grass2": Color(0.50, 0.40, 0.20), "amount": 0.4}},
+	"green": {
+		"spring": {"a": 5, "b": 3, "veg": 5, "road": 3, "ca": Color(0.98, 1.10, 0.62), "cb": Color(0.80, 0.80, 0.62), "cv": Color(0.90, 1.0, 0.55), "grass": Color(0.20, 0.32, 0.07), "grass2": Color(0.34, 0.42, 0.12), "amount": 1.0},
+		"summer": {"a": 5, "b": 6, "veg": 5, "road": 3, "ca": Color(0.95, 0.94, 0.55), "cb": Color(1.05, 0.96, 0.58), "cv": Color(0.95, 0.95, 0.52), "grass": Color(0.30, 0.33, 0.08), "grass2": Color(0.48, 0.44, 0.15), "amount": 1.0},
+		"autumn": {"a": 6, "b": 14, "veg": 14, "road": 3, "ca": Color(1.18, 0.98, 0.52), "cb": Color(1.0, 0.80, 0.52), "cv": Color(1.1, 0.82, 0.48), "grass": Color(0.48, 0.36, 0.10), "grass2": Color(0.58, 0.44, 0.16), "amount": 0.9}},
+	"winter": {"a": 8, "b": 7, "veg": 3, "road": 3, "ca": Color(0.90, 0.95, 1.04), "cb": Color(0.86, 0.91, 1.0), "cv": Color(0.80, 0.78, 0.75), "grass": Color(0.42, 0.40, 0.36), "grass2": Color(0.62, 0.64, 0.68), "amount": 0.25},
+}
+static func look(biome: String, season: String) -> Dictionary: return LOOK.winter if season == "winter" else LOOK[biome][season]

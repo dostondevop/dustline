@@ -11,15 +11,18 @@ boot_splash/show_image=false
 
 [autoload]
 Cfg="*res://scripts/cfg.gd"
+Net="*res://scripts/net.gd"
 
 [display]
 window/size/viewport_width=1920
 window/size/viewport_height=1080
+window/vsync/vsync_mode=1
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 
 [physics]
 common/physics_ticks_per_second=30
+common/max_physics_steps_per_frame=2
 common/physics_interpolation=true
 3d/physics_engine="Jolt Physics"
 
@@ -29,9 +32,31 @@ renderer/rendering_method.mobile="gl_compatibility"
 textures/default_filters/anisotropic_filtering_level=2
 lights_and_shadows/directional_shadow/size=4096
 lights_and_shadows/directional_shadow/soft_shadow_filter_quality=2
-limits/opengl/max_lights_per_object=4
+limits/opengl/max_lights_per_object=6
+anti_aliasing/quality/msaa_3d=0
+lights_and_shadows/positional_shadow/atlas_size=2048
 
 [shader_globals]
+height_tex={
+"type": "sampler2D",
+"value": ""
+}
+light_tex={
+"type": "sampler2D",
+"value": ""
+}
+light_rect={
+"type": "vec4",
+"value": Vector4(0, 0, 100, 0)
+}
+cam_at={
+"type": "vec4",
+"value": Vector4(0, 0, 100, 0)
+}
+gfx={
+"type": "float",
+"value": 1.0
+}
 fog_tex={
 "type": "sampler2D",
 "value": ""

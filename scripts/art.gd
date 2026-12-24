@@ -6,18 +6,29 @@ static var puff: ImageTexture
 static var glow: ImageTexture
 static var ring: ImageTexture
 static var winter := false
+static var biome := "desert"
+static var season := "summer"
+static var ground_a: Texture2DArray
+static var ground_n: Texture2DArray
+static var made := ""
 static var cache := {}
 
-static func setup(is_winter: bool) -> void:
+static func _array(path: String) -> Texture2DArray:
+	var f := FileAccess.open_compressed(path, FileAccess.READ, FileAccess.COMPRESSION_ZSTD); var o: Dictionary = f.get_var(); var l: Array[Image] = []
+	for d in o.d: l.append(Image.create_from_data(o.w, o.w, true, o.f, d))
+	var t := Texture2DArray.new(); t.create_from_images(l); return t
+
+static func setup(is_winter: bool, bio := "desert", sea := "summer") -> void:
 	if noise == null:
 		_noise(); _puff()
 		surface = ShaderMaterial.new(); surface.shader = load("res://shaders/surface.gdshader")
 		surface.set_shader_parameter("noise_tex", noise)
-	winter = is_winter
+		if not Cfg.headless: ground_a = _array("res://art/ground_a.tex"); ground_n = _array("res://art/ground_n.tex"); surface.set_shader_parameter("tex_a", ground_a); surface.set_shader_parameter("tex_n", ground_n)
+	winter = is_winter; biome = bio; season = sea
 	surface.set_shader_parameter("snow", 1.0 if winter else 0.0)
-	surface.set_shader_parameter("dust", Color(0.72, 0.74, 0.78) if winter else Color(0.62, 0.47, 0.30))
-	surface.set_shader_parameter("dust_amount", 0.4 if winter else 0.55)
-	cache.clear()
+	surface.set_shader_parameter("dust", Color(0.72, 0.74, 0.78) if winter else (Color(0.62, 0.47, 0.30) if bio == "desert" else Color(0.34, 0.27, 0.19)))
+	surface.set_shader_parameter("dust_amount", 0.4 if winter else (0.55 if bio == "desert" else 0.45))
+	var k := bio + sea; if k != made: made = k; cache.clear()
 
 static func _noise() -> void:
 	var n := 256

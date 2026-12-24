@@ -11,10 +11,10 @@ var locked := false
 var hold := Vector2.ZERO
 var hold_on := false
 const NEAR := 9.0
-const FAR := 200.0
+const FAR := 210.0
 
 func _ready() -> void:
-	fov = 26.0; near = 0.5; far = 700.0; physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; current = true
+	fov = 26.0; near = 0.5; far = 900.0; physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; current = true
 
 func pitch() -> float: return deg_to_rad(lerpf(24.0, 56.0, smoothstep(9.0, 110.0, dist)))
 
@@ -32,7 +32,7 @@ func on_ground(m: Vector2) -> Vector3:
 	return o + d * t
 
 func place() -> void:
-	var g := land.height(clampf(at.x, -159, 159), clampf(at.y, -159, 159)) + 1.0; var p := pitch()
+	var g := land.height(at.x, at.y) + 1.0; var p := pitch()
 	rotation = Vector3(-p, yaw, 0)
 	position = Vector3(at.x, g, at.y) + basis.z * dist
 	var low := land.ground(position.x, position.z) + 1.2
@@ -46,7 +46,7 @@ func _process(dt: float) -> void:
 	dist = lerpf(dist, want, 1.0 - exp(-dt * 9.0)); place()
 	if before != Vector3.INF:
 		var now := on_ground(hold); at += Vector2(before.x - now.x, before.z - now.z)
-	at = at.clamp(Vector2(-150, -150), Vector2(150, 150)); place()
+	at = land.clamp_in(at, 8.0); place()
 
 func pan(v: Vector2) -> void:
 	at += v.rotated(-yaw) * dist * 0.75; hold_on = false
