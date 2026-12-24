@@ -99,7 +99,7 @@ Patient army: who stands still digs in and takes less damage. Cheap field works,
 
 **Research:** Heat blankets, Long barrels, Frost-proof concrete, Light equipment, Heat exchangers
 
-**Sub-armies:** Winter War: soldiers move faster and see further. tanks cost more; Granite Wall: defences are cheaper and tougher. vehicles are slower; Coast Rangers: archers and jets hit harder, boats cost less. no leopards
+**Sub-armies:** Winter War: soldiers move faster and see further. tanks cost more; Granite Wall: defences are cheaper and tougher. vehicles are slower; Coast Rangers: archers and jets hit harder, soldiers and boats cost less. no leopards
 
 ### Uzbekistan
 Riders of the steppe: moving makes them stronger, towns make them rich, camps go with the army.
