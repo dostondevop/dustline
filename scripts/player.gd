@@ -72,7 +72,7 @@ func eff(k: String) -> Dictionary:
 				"hp", "speed", "sight": o[x] *= f[x]
 				"dmg", "rof", "range", "arm": m[x] = m.get(x, 1.0) * f[x]
 				_: o[x] = f[x]
-	if d.of == "china" and series.get("k", "") == k and series.n > 0: o["cost"] = snappedi(o.cost * (1.0 - minf(0.05 * series.n, 0.3 if flag("lines") else 0.2)), 5)
+	if d.of == "china" and series.get("k", "") == k and series.n > 0: o["cost"] = snappedi(o.cost * (1.0 - minf(0.04 * series.n, 0.25 if flag("lines") else 0.16)), 5)
 	if k == "generator" and flag("rods"): o["power"] = int(o.power * 1.5)
 	cache[k] = o; return o
 

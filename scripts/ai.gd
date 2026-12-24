@@ -16,6 +16,7 @@ var build_yaw := 0.0
 var enemy := Vector2.ZERO      # start of the nearest living enemy
 var plan := []
 var mix := {}                  # building -> [[unit, weight]…]
+var seen := {}                 # kind of armour -> worth of the enemy units met lately
 var own := {}                  # kind -> list of living things, made once a second
 const PLAN := ["generator", "depot", "barracks", "factory", "GUN", "trench", "generator", "dronepost", "TECH", "medtent", "depot", "generator", "airfield", "GUN", "bunker", "MONEY", "nest", "factory", "generator", "yard", "GUN", "wire", "SUPER", "generator", "GUN", "MONEY"]
 
@@ -43,11 +44,25 @@ func tick(dt: float) -> void:
 	if t > 0.0: return
 	t = 1.0; n_tick += 1; own.clear()
 	for e in w.ents: if e.team == p.id: own.get_or_add(e.kind, []).append(e)
-	_enemy(); _build(); _train(); _towns(); _shelter(); _army(); _powers(); _skills(); _supers()
+	_enemy(); _learn(); _build(); _train(); _towns(); _shelter(); _army(); _powers(); _skills(); _supers()
 
 func _enemy() -> void:
 	var bd := 1e9
 	for q in w.players: if q.on and not q.out and w.foe(p.id, q.id) and q.home.distance_to(home) < bd: bd = q.home.distance_to(home); enemy = q.home
+
+## Remember what the enemy brings, and prefer the units that hurt it.
+func _learn() -> void:
+	if diff == 0 or n_tick % 4 != 0: return
+	for k in seen: seen[k] *= 0.97
+	for e in w.ents: if e is Unit and not e.dead and w.foe(p.id, e.team) and e.team < 8 and e.armor != "drone" and w.land.visible_to(p.id, e.p2): seen[e.armor] = seen.get(e.armor, 0.0) + float(e.data.cost) / e.data.get("count", 1) * 0.03
+func _worth(k: String) -> float:
+	var d: Dictionary = p.d.units[k]; var q: Dictionary = Data.WEAPONS.get(d.get("weapon", ""), {}); if q.is_empty() or seen.is_empty() or not Data.ARMOR.has(q.type): return 1.0
+	var sum := 0.0; var good := 0.0; var best := 0.01; var own_a := 0.0
+	for a in seen:
+		if a == "air" and not (q.has("aa") or q.get("only", "") == "air"): sum += seen[a]; continue
+		sum += seen[a]; good += seen[a] * Data.ARMOR[q.type].get(a, 0.5)
+	for a in Data.ARMOR[q.type]: best = maxf(best, Data.ARMOR[q.type][a])
+	return 0.45 + 1.1 * good / maxf(sum, 0.01) / minf(best, 1.3)
 
 func _build() -> void:
 	var men := with("builder"); var idle := men.filter(func(e): return e.order == "idle" or (e.order == "gather" and p.d.of != "x" and e.data.has("haul"))); var sites := []; var have := {}
@@ -110,11 +125,11 @@ func _train() -> void:
 			if k == "yard" and p.money > 1800 and mine("boat").size() + mine("ship").size() < 2 + diff: w.train(b, "boat" if randf() < 0.6 or p.money < 3200 else "ship")
 			if k == "yard": continue
 			if hurt > 2 and k == "barracks" and mine("medic").size() < 2 and _can("medic"): w.train(b, "medic"); hurt = 0; continue
-			var l: Array = mix[k].filter(func(x): return _can(x[0]) and not (x[0] == "medic" and mine("medic").size() > 1) and not (x[0] == "droneop" and mine("droneop").size() > 2 + diff)); var sum := 0.0
-			for x in l: sum += x[1]
+			var l: Array = mix[k].filter(func(x): return _can(x[0]) and not (x[0] == "medic" and mine("medic").size() > 1) and not (x[0] == "droneop" and mine("droneop").size() > 2 + diff)); var sum := 0.0; var ws := l.map(func(x): return x[1] * _worth(x[0]))
+			for x in ws: sum += x
 			var z := randf() * sum
-			for x in l:
-				z -= x[1]; if z <= 0.0: w.train(b, x[0]); break
+			for i in l.size():
+				z -= ws[i]; if z <= 0.0: w.train(b, l[i][0]); break
 
 func mine_air() -> int: return with("alt").filter(func(u): return not u.data.has("jet")).size()
 func _research(b: Building) -> bool:

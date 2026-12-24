@@ -26,7 +26,7 @@ func setup(land: Terrain) -> void:
 	scale_n = [0.55, 0.85, 1.2, 1.7][Cfg.v.quality]; dust_n = Seasons.RULES[land.season].dust
 	if land.winter: dirt = Color(0.36, 0.31, 0.28); dust = Color(0.86, 0.89, 0.94)
 	elif land.biome == "green": dirt = Color(0.27, 0.20, 0.14); dust = Color(0.52, 0.45, 0.35)
-	var q := QuadMesh.new(); mat.shader = load("res://shaders/puff.gdshader"); mat.set_shader_parameter("puff", Art.puff); mat.set_shader_parameter("glow", Art.glow); q.material = mat; mat.render_priority = 2
+	var q := QuadMesh.new(); mat.shader = load("res://shaders/puff.gdshader"); mat.set_shader_parameter("puff", Art.puff); mat.set_shader_parameter("glow", Art.glow); mat.set_shader_parameter("grid_half", land.gh); q.material = mat; mat.render_priority = 2
 	mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.use_custom_data = true; mm.mesh = q; mm.instance_count = MAX
 	for i in MAX: mm.set_instance_transform(i, Transform3D(Vector3.ZERO, Vector3.ZERO, Vector3(0, 0, -999), Vector3.ZERO)); mm.set_instance_custom_data(i, Color(0.1, 0, 0, 0))
 	var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.custom_aabb = AABB(Vector3(-R, -50, -R), Vector3(2 * R, 200, 2 * R)); mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

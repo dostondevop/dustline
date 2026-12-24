@@ -101,7 +101,7 @@ func rof_now() -> float:
 	if link > now: q *= 1.2
 	if frenzy > now: q *= 1.45
 	if lock > now: q *= 2.0
-	if wind > now: q *= 1.35 if w.players[team].flag("wind") else 1.22
+	if wind > now: q *= 1.35 if w.players[team].flag("wind") else 1.26
 	return q * (1.0 + spin * 1.3)
 ## Share of a hit that gets through.
 func guard_now() -> float:

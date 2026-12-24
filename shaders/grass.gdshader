@@ -64,7 +64,7 @@ void vertex() {
 		vec4 big = textureLod(noise_tex, p * 0.006, 0.0); vec4 mid = textureLod(noise_tex, p * 0.047, 0.0); float veg = clamp(m.b * 1.25 + (mid.r - 0.5) * 0.7, 0.0, 1.0);
 		float k = smoothstep(0.15, 0.85, mix(smoothstep(0.30, 0.66, big.r * 0.55 + mid.r * 0.45), smoothstep(0.25, 0.60, veg), green));
 		vec3 g = mix(ground_b, ground_a, k) * (0.80 + 0.64 * big.g * mid.r); float lu = dot(g, vec3(0.3, 0.59, 0.11)); vec3 dry = mix(vec3(1.13, 0.985, 0.79), vec3(1.07, 1.0, 0.86), big.g); g = mix(lu * dry, g, mix(0.30, 0.85, max(green, snow)));
-		col = mix(g * mix(0.92, 1.18, r.w), col * (0.35 + 0.65 * lu / max(dot(col, vec3(0.3, 0.59, 0.11)), 0.02)), 0.38); up = clamp(VERTEX_UP, 0.0, 1.0);
+		col = mix(g * mix(0.92, 1.18, r.w), col * (0.35 + 0.65 * lu / max(dot(col, vec3(0.3, 0.59, 0.11)), 0.02)), mix(0.24, 0.38, green)) * mix(1.22, 1.0, max(green, snow)); up = clamp(VERTEX_UP, 0.0, 1.0);
 	}
 	if (s <= 0.0) VERTEX = vec3(0.0, -400.0, 0.0);
 }

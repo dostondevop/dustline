@@ -7,6 +7,9 @@ uniform sampler2D glow : filter_linear_mipmap;
 uniform float now = 0.0;
 uniform vec3 sun = vec3(1.0, 0.93, 0.82);
 uniform vec3 shade = vec3(0.42, 0.45, 0.52);
+global uniform sampler2D height_tex : filter_nearest, repeat_disable;
+uniform float grid_half = 0.0;
+varying float over;                 // height above the ground, in parts of the fading band
 varying vec4 vc;
 varying float em;
 varying float frame;
@@ -31,7 +34,12 @@ void vertex() {
 			float a = INSTANCE_CUSTOM.w + gr.y * t; float c = cos(a); float n = sin(a); q = vec2(c * q.x - n * q.y, n * q.x + c * q.y);
 			p += rt * q.x + up * q.y;
 		}
-		vc = COLOR;
+		vc = COLOR; over = 9.0;
+		if (frame < 4.5 && grid_half > 1.0) {      // smoke fades where it touches the ground, no cut edge
+			vec2 g = (p.xz + grid_half) / 1.6; ivec2 i = ivec2(floor(g)); vec2 w = fract(g);
+			float y = mix(mix(texelFetch(height_tex, i, 0).r, texelFetch(height_tex, i + ivec2(1, 0), 0).r, w.x), mix(texelFetch(height_tex, i + ivec2(0, 1), 0).r, texelFetch(height_tex, i + ivec2(1, 1), 0).r, w.x), w.y);
+			over = (p.y - y - 0.04) / (0.10 + s * 0.22);
+		}
 		float fade = smoothstep(0.0, 0.06, f) * (1.0 - smoothstep(0.35, 1.0, f));
 		if (em > 0.5) fade = 1.0 - f * f;
 		vc.a *= fade;
@@ -42,12 +50,12 @@ void vertex() {
 }
 void fragment() {
 	if (frame > 3.5) {
-		float g = texture(glow, UV).a * vc.a;
+		float g = texture(glow, UV).a * vc.a * smoothstep(0.0, 0.4, over);
 		ALBEDO = vc.rgb * g * (1.0 + em); ALPHA = 0.0;
 	} else {
 		vec4 t = texture(puff, vec2((UV.x * 0.98 + 0.01 + frame) * 0.25, UV.y));
 		vec3 lit = vc.rgb * mix(shade, sun, smoothstep(0.35, 0.85, t.r));
-		float a = t.a * vc.a;
+		float a = t.a * vc.a * smoothstep(0.0, 1.0, over);
 		if (em > 0.01) {                           // fire: white-yellow heart, orange, then dark red edges that turn to soot
 			float heat = clamp(t.r * 1.25 * (1.0 - age * 1.15) + t.a * 0.25, 0.0, 1.0);
 			vec3 flame = mix(vec3(0.55, 0.05, 0.01), vec3(1.0, 0.36, 0.06), smoothstep(0.10, 0.45, heat));

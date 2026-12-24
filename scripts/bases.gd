@@ -158,6 +158,10 @@ static func panes(n: String) -> Array:
 	for h in {"hq": [[-2.5, 0.8, 10.5, 9.5]], "depot": [[-2.6, 1.0, 7.5, 8.5]], "barracks": [[-3.4, 0.6, 5.6, 7.0], [3.4, 0.6, 5.6, 7.0]], "factory": [[-1.8, 0.8, 12.5, 11.0]]}.get(n, []):
 		for s in [-1.0, 1.0]: for k in int(h[3] / 2.2): o.append([Vector2(h[0] + s * h[2] * 0.5, h[1] - h[3] * 0.5 + 1.3 + k * 2.2), Vector2(s, 0), 0, 0.5])
 	if n == "hq": for i in 3: o.append([Vector2(3.6 + i * 1.6, -2.1), Vector2(0, -1), 0, 0.5])
+	if n in ["us_ops", "us_hub", "cn_robotics", "cn_port", "nu_station", "nu_geo", "uz_observatory", "uz_bozor", "medtent"]:      # light all round the hall
+		var s: Vector2 = Data.BUILDINGS[n].size * 0.5 - Vector2(1.6, 1.6)
+		for k in int(s.x * 2.0 / 2.4): for d in [-1.0, 1.0]: o.append([Vector2(-s.x + 1.2 + k * 2.4, d * s.y), Vector2(0, d), 0, 0.5])
+		for k in int(s.y * 2.0 / 2.4): for d in [-1.0, 1.0]: o.append([Vector2(d * s.x, -s.y + 1.2 + k * 2.4), Vector2(d, 0), 0, 0.5])
 	if n == "dronepost": o.append([Vector2(-3.3, -1.3), Vector2(0, -1), 0, 0.5]); o.append([Vector2(-1.4, -1.3), Vector2(0, -1), 0, 0.5])
 	return o
 

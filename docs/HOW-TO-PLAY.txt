@@ -1,28 +1,41 @@
-DUSTLINE  (working title, version 3)
+DUSTLINE  (working title, version 4)
 
 Start: double-click Dustline.exe.  Exit: press Esc, choose Exit game, then Yes.
 
+Armies
+ Battle > choose your country: USA, China, Nordic Union or Uzbekistan, or one of its three sub-armies.
+ Every army has its own units, buildings, hero, powers, research and big weapon. The full list is in ARMIES.md.
+ USA: soldiers and vehicles near scouts and drones shoot faster.
+ China: every further vehicle of the same type costs less.
+ Nordic Union: who stands still digs in and takes less damage. Cheap field works.
+ Uzbekistan: moving makes units stronger, towns make them rich.
+
 First minutes
- 1. Click a yellow digger, press E, click the ground: Generator.
- 2. Digger, S, close to the wooden crates: Supply depot. Trucks then work by themselves.
- 3. Digger, B: Barracks. Click it, press R: Rifle team. Send them to a flag to earn money.
- 4. Digger, V: Vehicle factory.  R: Drone post.  A: Airfield.  M: Missile site.  N: Shipyard (needs deep water).
- 5. Destroy every enemy building.
+ 1. Click a builder (digger or dozer), choose the power building, click the ground.
+ 2. Builder: Supply depot, close to the wooden crates. Trucks then work by themselves.
+ 3. Builder: Barracks. Train riflemen and send them to a flag to earn money.
+ 4. Builder: Vehicle factory, Drone post, Airfield, Missile site, Shipyard (needs deep water).
+ 5. "Field works" on the builder: trenches, bunkers, wire, mines, tank traps, nets against drones.
+ 6. Destroy every enemy building.
+ Every button shows its own key in yellow. Point at a button to read what it needs.
+
+Wounded, medics, drones
+ A soldier who is hit hard falls and bleeds. A medic, a medical tent or a rescue helicopter saves him in time.
+ Drone operator: F flies a bomb drone yourself, R sends a scout. Jammers and nets stop drones.
 
 Soldiers in cover
  Select soldiers, right click a house, bunker or trench: they go in and fire from it. The marks above it show how many are inside.
  Click your occupied house to select the people. "Everyone out" or any order brings them out.
- A digger builds trenches (G) and bunkers (F). Beside walls and wrecks soldiers take cover by themselves.
+ Builders dig trenches and bunkers under "Field works". Beside walls and wrecks soldiers take cover by themselves.
  Walls and hills stop bullets and shells. Drive round, or shell the house. Howitzers fire over them.
 
 Maps
  Battle > Map generator: choose players, ground, towns, city or industry, water, heights and trees.
  The number names the map: type the same number to get the same map again.
 
-Languages
- Settings > Language: English, Russian, Uzbek. Soldiers answer in that language, as text and by radio.
- Settings > Voices turns the speech off. The voices are robotic test voices for now.
- Your own voices: make a folder "voices" next to Dustline.exe, then voices\en, voices\ru, voices\uz inside it.
+Voices
+ This version is in English. Settings > Voices turns the speech off.
+ Your own voices: make a folder "voices" next to Dustline.exe, then voices\en inside it.
  Put wav, ogg or mp3 files there named like the built-in ones (see voices\README.txt). The game uses yours and adds the radio sound.
 
 Play together (up to 8 people on the same network)
@@ -44,13 +57,15 @@ Controls
  A then click          move and attack on the way        S  stop
  Mouse wheel           zoom to the pointer
  Arrows, screen edge, middle drag   move camera (Alt + middle drag turns it)
- Ctrl + 1..9, 1..9     save / recall a group             Space  last alert
+ Ctrl + 1..9, 1..9     save / recall a group             Space  time stands still (alone), last alert (network)
  F                     fly an FPV drone (select a Drone operator first)
                        mouse steers, W S speed, click explodes, Esc lets it fly itself
  Tab                   turn a building before placing    Del  sell
- Z X C                 support powers                    Esc  cancel, menu, exit
+ P                     commander powers                  Esc  cancel, menu, exit
 
 Graphics
  Low, Medium           for PCs without a gaming graphics card
  High, Ultra           for gaming graphics cards; the game restarts once to switch
+ Steady frame rate     is on by default: the game measures your graphics card and quietly saves on the
+                       finest effects when a battle gets heavy. Turn it off to keep everything at full.
  Too slow? Settings > Graphics Low, then 3D resolution 70 %.
