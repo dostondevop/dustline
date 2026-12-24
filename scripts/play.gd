@@ -37,9 +37,9 @@ func setup(c: Dictionary) -> void:
 	cam = CameraRig.new(); cam.land = w.land; cam.at = w.players[w.me].home + Vector2(6, -4); w.add_child(cam); w.cam = cam
 	RenderingServer.global_shader_parameter_set("fog_on", 1.0); w._seen()
 	hud = HUD.new(); add_child(hud); hud.setup(self); w.ended.connect(_ended); process_mode = PROCESS_MODE_ALWAYS; w.process_mode = PROCESS_MODE_PAUSABLE if not c.get("net", false) else PROCESS_MODE_ALWAYS; hud.shown_money = w.players[w.me].money
-	var a := AudioStreamPlayer.new(); a.stream = load("res://audio/wind.wav"); a.stream.loop_mode = AudioStreamWAV.LOOP_FORWARD; a.stream.loop_end = a.stream.data.size() / 2; a.volume_db = -20; w.add_child(a); a.play()
 
-func mouse() -> Vector2: return get_viewport().get_mouse_position()
+var test_mouse := Vector2.INF
+func mouse() -> Vector2: return get_viewport().get_mouse_position() if test_mouse == Vector2.INF else test_mouse
 func mouse_ground() -> Vector2: var p := cam.on_ground(mouse()); return Vector2(p.x, p.z)
 
 func pick(m: Vector2) -> Ent:
@@ -157,7 +157,7 @@ func _piloted(d: Drone) -> void:
 	ship = d; ship.body.visible = false; flying = true; dead_t = -1.0
 	cam.locked = true; cam.fov = 92.0; cam.near = 0.12; hud.root.visible = false; hud.feed.visible = true; hud.osd_show(true)
 	if not autotest: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-	fly_snd = AudioStreamPlayer.new(); fly_snd.stream = load("res://audio/fly.wav"); fly_snd.stream.loop_mode = AudioStreamWAV.LOOP_FORWARD; fly_snd.stream.loop_end = fly_snd.stream.data.size() / 2; fly_snd.volume_db = -14; add_child(fly_snd); fly_snd.play()
+	fly_snd = AudioStreamPlayer.new(); fly_snd.stream = Snd.loop("fly"); fly_snd.volume_db = -14; add_child(fly_snd); fly_snd.play()
 
 func land_view() -> void:
 	flying = false; dead_t = -1.0; cam.locked = false; cam.fov = 26.0; cam.near = 0.5; hud.root.visible = true; hud.feed.visible = false; hud.osd_show(false); Input.mouse_mode = Input.MOUSE_MODE_VISIBLE

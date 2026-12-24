@@ -93,7 +93,7 @@ func battle() -> void:
 	run(1); t("bad orders ignored", is_instance_valid(c1) and c1.p2.is_finite())
 	# aircraft
 	clear_units(); var he := w.add_unit("heli", 0, Vector2(-70, 80)); var bt := w.add_unit("truck", 1, Vector2(-40, 60)); w.refresh(); he.give("attack", Vector2.INF, bt); run(20); t("helicopter kills a truck", not is_instance_valid(bt) or bt.dead); t("helicopter flies", he.position.y > w.land.ground(he.p2.x, he.p2.y) + 5, he.position.y)
-	var a5 := w.add_unit("aa", 1, he.p2 + Vector2(70, 0)); w.refresh(); run(22); t("air defence downs it", not is_instance_valid(he) or he.dead, he.hp if is_instance_valid(he) else 0)
+	var a5 := w.add_unit("aa", 1, he.p2 + Vector2(70, 0)); w.refresh(); run(22); t("air defence downs it", not is_instance_valid(he) or he.dead, [he.hp, he.level, he.p2, a5.hp if is_instance_valid(a5) else "aa dead", a5.p2 if is_instance_valid(a5) else 0] if is_instance_valid(he) else 0)
 	clear_units(); var tk := w.add_unit("tank", 0, Vector2(-60, 90)); var h2 := w.add_unit("heli", 1, Vector2(-60, 70)); t("tank gun cannot hit aircraft", not tk.can_hit(h2))
 	clear_units(); var af := w.add_building("airfield", 0, Vector2(-100, 60), 0.0, true); var jt := w.add_unit("jet", 0, Vector2(-100, 60)); var vt := w.add_unit("gun", 1, Vector2(-40, 90)); vt.weap = {}; w.refresh(); run(1); jt.give("attack", Vector2.INF, vt); run(30); t("jet destroys a gun truck", not is_instance_valid(vt) or vt.dead, vt.hp if is_instance_valid(vt) else 0); run(30); t("jet returns to the airfield", is_instance_valid(jt) and jt.p2.distance_to(af.p2) < 16, jt.p2 if is_instance_valid(jt) else 0)
 	# win

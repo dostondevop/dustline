@@ -68,7 +68,7 @@ func setup(c: Dictionary) -> void:
 	Art.setup(c.season == "winter", Maps.DEFS[c.map].biome, c.season)
 	land = Terrain.new(); add_child(land); land.setup(c.map, c.season); sight_mul = Seasons.RULES[c.season].sight
 	fx = FX.new(); add_child(fx); fx.setup(land)
-	audio = Snd.new(); add_child(audio)
+	audio = Snd.new(); audio.w = self; add_child(audio)
 	for i in 8:
 		var p := P.new(); p.id = i; var s: Dictionary = c.players[i] if i < c.players.size() else {}; p.on = s.get("on", true) and not s.is_empty(); p.name = s.get("name", ""); p.start = s.get("start", i); side[i] = s.get("side", i)
 		colors.append(PALETTE[s.get("color", i)]); players.append(p); if p.on and not sides.has(side[i]): sides.append(side[i])
