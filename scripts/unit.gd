@@ -41,25 +41,36 @@ var boom := 0.0
 var g: AStarGrid2D
 var near_t := 0
 var was_lit := false
-var inside: Building             # house, bunker or trench this soldier is in
+var inside: Ent                  # house, bunker, trench or vehicle this soldier is in
+var load_t := -9.0               # somebody wants to get into this helicopter
+var run_t := 0.0                 # seconds driven fast without a stop
+var still_t := 0.0
+var todo: Array = []             # buildings to put up after this one
+var air_y := 0.0                 # height above ground under a parachute
+var silk: MeshInstance3D
 var spot_n := 0
 var guards: Array[Vector2] = []  # directions with solid cover right beside us
 var guard_t := 0.0
 
 func setup(world: World, k: String, t: int, p: Vector2, yaw := 0.0) -> void:
-	data = Data.UNITS[k]; hp = data.hp; maxhp = hp; armor = data.armor; r = data.r; sight = data.sight; inf = data.has("inf"); layer = data.get("layer", ""); g = world.land.sea if layer == "sea" else world.land.nav
+	data = world.players[t].eff(k) if t < 8 else Data.UNITS[k]; if data.is_empty(): data = Data.UNITS[k]
+	hp = data.hp; maxhp = hp; armor = data.armor; r = data.r; sight = data.sight; inf = data.has("inf"); layer = data.get("layer", ""); g = world.land.sea if layer == "sea" else world.land.nav
 	if data.has("weapon"): weap = Data.WEAPONS[data.weapon]
+	if data.has("mdl"): mdl = data.mdl
 	init_ent(world, k, t, p); rotation.y = yaw; dest = p; scan = randf() * 0.45
 	if inf and not w.headless: body.scale = Vector3.ONE * (0.965 + 0.085 * fposmod(id * 0.618, 1.0)); _act(0.0, false, false)      # people differ in height
 
 func fwd() -> Vector2: return Vector2(-sin(rotation.y), -cos(rotation.y))
 
 func every() -> int:
-	if order == "idle" and arrived and speed == 0.0: return 4 if target == null and drone == null else (2 if inf else 1)
+	if down > 0.0: return 3
+	if order == "idle" and arrived and speed == 0.0 and extra.is_empty(): return 4 if target == null and drone == null else (2 if inf else 1)
 	return 1 if (visible and lod == 0) or w.pace == 1 else w.pace
 
 ## On a joined PC: glide to where the host says we are.
 func puppet_tick(dt: float) -> void:
+	if air_y > 0.0: p2 = net_p; _fall(dt); return
+	if down > 0.0: down = maxf(0.01, down - dt); _act(dt, false, false); position = w.land.pos3(p2); return
 	if inside:
 		if not is_instance_valid(inside): inside = null; hid = false
 		elif hid: return
@@ -70,7 +81,7 @@ func puppet_tick(dt: float) -> void:
 	if barrel: barrel.position.z = model.bp.z + recoil * 0.55
 	if not is_instance_valid(target): target = null
 	if target and turret and not weap.is_empty(): aim_gun(dt)
-	elif turret and kind != "digger": turret.rotation.y = rotate_toward(turret.rotation.y, 0.0, dt * 0.8)
+	elif turret and not data.has("builder"): turret.rotation.y = rotate_toward(turret.rotation.y, 0.0, dt * 0.8)
 	elif turret: barrel.rotation.x = sin(w.time * 1.7) * 0.25 - 0.05 if net_fight else barrel.rotation.x
 	_pose(dt, speed > 0.2, net_fight)
 
@@ -81,6 +92,7 @@ func halt() -> void:
 	path.clear(); arrived = true; want_path = false; dest = p2
 
 func give(o: String, p := Vector2.INF, j: Variant = null) -> void:
+	if down > 0.0: return
 	if inside and o != "idle" and o != "attack": Shelter.leave(w, self, p)
 	order = o; job = j; forced = false; phase = ""; act_t = 0.0
 	if o == "attack": target = j; forced = true
@@ -91,10 +103,21 @@ func give(o: String, p := Vector2.INF, j: Variant = null) -> void:
 func tick(dt: float) -> void:
 	if not is_instance_valid(drone): drone = null
 	scan -= dt
+	if air_y > 0.0: _fall(dt); return
+	if down > 0.0: _bleed(dt); return
 	if inside: _inside(dt); return
+	if stun > w.time and not inf: speed = move_toward(speed, 0.0, dt * 9.0); _pose(dt, false, false); return
+	still_t = still_t + dt if speed < 0.3 else 0.0
+	if data.has("dug"): dug = still_t > 5.0
+	if data.has("steppe"):
+		run_t = minf(run_t + dt, 1.5) if speed > data.speed * 0.55 else maxf(0.0, run_t - dt * 2.0)
+		if run_t > 1.0: wind = w.time + 5.0
 	match order:
+		"capture": _capture(dt)
+		"skill": Skills.step(w, self, dt); if dead: return
 		"enter":
 			if not is_instance_valid(job) or not Shelter.may_enter(w, job, team): give("idle")
+			elif job is Unit: _board(dt)
 			elif gap_box(job) < (3.8 if not Shelter.open(job) else 1.2):
 				if not Shelter.enter(w, self, job): give("idle")
 				return
@@ -113,6 +136,7 @@ func tick(dt: float) -> void:
 		"gather": _gather(dt)
 		"salvage": _salvage(dt)
 		"move": if arrived: order = "idle"
+		"help": _help(dt)
 		"amove":
 			if target == null and arrived:
 				if p2.distance_to(job) < 9.0: order = "idle"
@@ -120,20 +144,25 @@ func tick(dt: float) -> void:
 			elif target and in_range(target) and not arrived: halt()
 	if scan <= 0.0:
 		scan = 0.35 + randf() * 0.15
+		if data.has("self_fix") or level > 2: hp = minf(maxhp, hp + maxhp * 0.004)
+		if data.has("medic") and inf and order in ["idle", "amove"]: _medic()
+		if data.has("hive"): _hive()
 		if not weap.is_empty() and not forced and (target == null or not in_range(target) or (target.armor != "drone" and randf() < 0.3)):
-			var t := find_target(weap.range)
+			var t := find_target(reach())
 			if t: target = t
-		if kind == "truck" and order == "idle": w.send_truck(self)
+		if data.has("haul") and order == "idle" and (not data.has("builder") or still_t > 4.0): w.send_truck(self)
 	if kind == "droneop": _operator(dt)
 	var moving := _move(dt)
 	var fighting := false
-	if turret or not moving: fighting = fight(dt)
+	if data.has("setup") and still_t < data.setup: cool = maxf(cool - dt, 0.2)
+	elif turret or not moving or (weap.has("flame") and armor != "infantry"): fighting = fight(dt)
 	else: cool -= dt
 	_pose(dt, moving, fighting)
 
 ## Fighting from a window or a trench: no walking, only turning and shooting.
 func _inside(dt: float) -> void:
 	if not is_instance_valid(inside) or inside.dead: Shelter.leave(w, self); return
+	if inside is Unit: p2 = inside.p2; position = inside.position + Vector3(0, 1.5, 0); if not inside.data.has("ports"): return
 	if order == "attack" and (not can_hit(target) or not in_range(target)): order = "idle"; forced = false; target = null
 	if scan <= 0.0:
 		scan = 0.35 + randf() * 0.15
@@ -143,7 +172,7 @@ func _inside(dt: float) -> void:
 	if not hid: speed = 0.0; run_n = 0.0; crouch = move_toward(crouch, 0.0 if f else 0.35, dt * 2.0); position = w.land.pos3(p2); if not w.headless: _act(dt, false, f)
 
 func _operator(dt: float) -> void:
-	drone_cd -= dt
+	drone_cd -= dt * (1.0 if near_stores() else 0.45) * (1.4 if w.players[team].flag("fast_drones") else 1.0)
 	if not is_instance_valid(drone) or drone.dead: drone = null
 	if drone_cd <= 0.0 and auto_drone and drone == null and scan > 0.33:
 		var best: Ent = null; var bs := 0.0
@@ -153,17 +182,108 @@ func _operator(dt: float) -> void:
 			if s > bs: bs = s; best = e
 		if best and bs > 0.2: launch(best)
 
+## Batteries and bombs come from the base, a supply truck or a camp close by.
+var stores_t := 0.0
+var stores := true
+func near_stores() -> bool:
+	if w.time > stores_t:
+		stores_t = w.time + 2.0; stores = false
+		for e in w.near(p2, 34.0): if e.team < 8 and w.side[e.team] == w.side[team] and e != self and ((e.is_b and e.done and not e.data.has("field")) or e.data.has("haul") or e.data.has("carry") or e.data.has("camp")): stores = true; break
+	return stores
+
 func drone_range() -> float: return Data.DRONE.range * (0.7 if w.land.season == "autumn" else 1.0)     # fog cuts the picture
 
 func launch(t: Ent, pilot := false, yaw := 0.0) -> Drone:
-	drone_cd = Data.DRONE.reload; drone = w.spawn_drone(team, position + Vector3(0, 1.6, 0) - basis.z * 1.5, t, self, pilot)
+	drone_cd = maxf(drone_cd, 0.0) + Data.DRONE.reload; drone = w.spawn_drone(team, position + Vector3(0, 1.6, 0) - basis.z * 1.5, t, self, pilot)
 	if pilot: drone.yaw = yaw; drone.tilt = 0.12; drone.throttle = 0.45; drone.vel = Vector3(0, 7, 0)
 	w.snd("drone", p2); return drone
+
+## A second drone without a bomb that watches a place and finds hidden enemies.
+func scout(p: Vector2) -> Drone:
+	var o := drone; abil_cd["scout"] = w.time + Data.RECON.cool; var d := w.spawn_drone(team, position + Vector3(0, 1.6, 0) - basis.z * 1.5, null, self, false); d.recon = true; d.spot = w.land.clamp_in(p2 + (p - p2).limit_length(Data.RECON.range)); d.life = Data.RECON.life; d.sight = Data.RECON.sight; d.data = {"name": "Scout drone", "cost": 60, "detect": Data.RECON.detect}; drone = o; w.snd("drone", p2); w.ev(["rec", d.id]); return d
+
+## A drone carrier sends its bombs one after the other at whatever its side can see.
+var hive: Array = []
+func _hive() -> void:
+	hive = hive.filter(func(d): return is_instance_valid(d) and not d.dead)
+	if hive.size() >= data.hive or w.time < abil_cd.get("hive", 0.0): return
+	var best: Ent = null; var bs := 0.0
+	for e in w.foes_near(team, p2, 105.0): if e is Unit and e.armor in ["light", "heavy"] and e.down <= 0.0 and not e.hidden_from(w.side[team]) and w.land.visible_to(team, e.p2): var s: float = e.data.cost / (30.0 + p2.distance_to(e.p2)); if s > bs: bs = s; best = e
+	if best: abil_cd["hive"] = w.time + (6.0 if w.players[team].flag("fast_drones") else 9.0); hive.append(w.spawn_drone(team, position + Vector3(0, 3.0, 0), best, self, false)); w.snd("drone", p2)
+
+func suppress() -> void: alert = 1.0; crouch = 1.0; halt(); target = null
+## Hang on a parachute from this height.
+func drop(h: float) -> void:
+	air_y = h; w.ev(["ch", id, h]); if w.headless: return
+	var m := MeshKit.new(0); m.paint(Color(0.33, 0.35, 0.26), 0.9).ball(Vector3(0, 5.2, 0), Vector3(2.5, 1.5, 2.5), 16, true)
+	for i in 8: m.paint(Color(0.12, 0.12, 0.1)).cyl(Vector3(cos(i * PI / 4) * 2.5, 5.2, sin(i * PI / 4) * 2.5), Vector3(0, 1.4, 0), 0.012, 0.012, 4, false)
+	silk = MeshInstance3D.new(); silk.mesh = m.done(); add_child(silk)
+func _fall(dt: float) -> void:
+	air_y = maxf(0.0, air_y - dt * 6.5); position = w.land.pos3(p2) + Vector3(sin(w.time + id) * 0.6 * minf(1.0, air_y * 0.1), air_y, 0)
+	if air_y <= 0.0: if silk: silk.queue_free(); silk = null
+
+# --- wounded men ------------------------------------------------------------------------------------------
+
+func fall() -> void:
+	down = Data.DOWN_TIME; aid = 0.0; hp = maxhp * 0.2; halt(); order = "idle"; job = null; target = null; forced = false; burst = 0; speed = 0.0; sel = false; if ring: ring.visible = false
+	select(false); if is_instance_valid(drone) and not drone.recon: drone.life = minf(drone.life, 2.0)
+	w.say(team, "%s is wounded" % data.name, p2) if data.has("hero") else null; w.cry(self)
+
+func _bleed(dt: float) -> void:
+	down -= dt; if not w.headless: _act(dt, false, false)
+	if aid >= 1.0: rise(); return
+	if down <= 0.0: down = 0.0; w.kill(self, hit_team, null); return
+	if scan <= 0.0:                                           # nobody near may just walk past a friend
+		scan = 0.5; var best: Unit = null; var bd := 9.0
+		for e in w.near(p2, 9.0): if e is Unit and e.inf and e.down <= 0.0 and e.team < 8 and w.side[e.team] == w.side[team] and e.order == "idle" and e.target == null and e.inside == null and not e.data.has("medic"): var d: float = e.p2.distance_to(p2); if d < bd: bd = d; best = e
+		if best: if bd > 1.7: best.give("help", p2 + (best.p2 - p2).normalized() * 1.0, self)
+		else: best.give("help", Vector2.INF, self)
+	if w.eye(p2) and randf() < dt * 0.6: w.land.paint(p2 + Vector2(randf_range(-0.4, 0.4), randf_range(-0.4, 0.4)), 0.5, 2, 0.35)
+
+func rise() -> void: down = 0.0; aid = 0.0; hp = maxhp * 0.45; crouch = 1.0; w.ev(["up", id]); w.say(team, "%s is back on his feet" % data.name, p2) if data.has("hero") else null
+
+## Medics look for wounded men by themselves.
+func _medic() -> void:
+	var best: Unit = null; var bd := 48.0
+	for e in w.near(p2, 48.0): if e is Unit and e.down > 0.0 and e.team < 8 and w.side[e.team] == w.side[team]: var d: float = e.p2.distance_to(p2) + (25.0 if is_instance_valid(e.job) and e.job != self else 0.0); if d < bd: bd = d; best = e
+	if best: best.job = self; give("help", best.p2 + (p2 - best.p2).normalized() * 0.9, best)
+
+func _help(dt: float) -> void:
+	if not is_instance_valid(job) or job.dead or job.down <= 0.0: give("idle"); return
+	if p2.distance_to(job.p2) < 2.2:
+		if not arrived: halt()
+		crouch = 1.0; job.aid += dt / (3.0 if data.has("medic") else 8.0); job.down = maxf(job.down, 3.0); act_t += dt; if act_t > 14.0: give("idle")
+	elif arrived: act_t += dt; if act_t > 1.0: act_t = 0.0; go(job.p2)
+
+# --- taking things over -------------------------------------------------------------------------------------
+
+func _capture(dt: float) -> void:
+	if not is_instance_valid(job) or job.dead or not w.foe(team, job.team): give("idle"); return
+	if (gap_box(job) if job is Building else p2.distance_to(job.p2) - job.r - r) > 3.2:
+		if arrived: act_t += dt; if act_t > 0.6: act_t = 0.0; go(job.edge(p2) if job is Building else job.p2)
+		return
+	if not arrived: halt()
+	rotation.y = rotate_toward(rotation.y, atan2(p2.x - job.p2.x, p2.y - job.p2.y), dt * 6.0); job.cap = minf(1.0, job.cap + dt / 14.0); job.cap_t = w.time; job.cap_by = team
+	if job.cap >= 1.0: w.convert(job, team); give("idle")
+
+## Walk to a vehicle and climb in. Helicopters come down for it. An empty vehicle belongs to whoever gets in.
+func _board(dt: float) -> void:
+	var v: Unit = job; v.load_t = w.time + 0.6
+	if p2.distance_to(v.p2) < v.r + 2.2:
+		if v is Air and v.y - w.land.height(v.p2.x, v.p2.y) > 3.0:
+			if not arrived: halt()
+		elif not Shelter.enter(w, self, v): give("idle")
+	elif arrived or act_t > 1.0:
+		act_t = 0.0; phase += "x"; go(v.p2 + (p2 - v.p2).normalized() * v.r); if phase.length() > 40: give("idle")
+	else: act_t += dt
+
+func edge(from: Vector2) -> Vector2: return p2 + (from - p2).normalized() * (r + 0.8)
+func height_top() -> float: return 3.0
 
 func _work(dt: float) -> void:
 	var b: Building = job if is_instance_valid(job) else null
 	if b == null or b.dead or (order == "build" and b.done) or (order == "repair" and b.done and b.hp >= b.maxhp):
-		give("idle")
+		give("idle"); while not todo.is_empty(): var nx: Variant = todo.pop_front(); if is_instance_valid(nx) and not nx.dead and not nx.done: give("build", nx.edge(p2), nx); return
 		for e: Ent in w.near(p2, 45.0):                       # carry on with the next site
 			if e.is_b and e.team == team and not e.done: give("build", e.edge(p2), e); return
 		return
@@ -171,8 +291,9 @@ func _work(dt: float) -> void:
 		if arrived: act_t += dt; if act_t > 0.5: act_t = 0.0; go(b.edge(p2))
 		return
 	if not arrived: halt()
-	var to := b.p2 - p2; turret.rotation.y = rotate_toward(turret.rotation.y, wrapf(atan2(-to.x, -to.y) - rotation.y, -PI, PI), dt * 1.5)
-	barrel.rotation.x = sin(w.time * 1.7) * 0.25 - 0.05
+	var to := b.p2 - p2; var face := atan2(-to.x, -to.y)
+	if turret: turret.rotation.y = rotate_toward(turret.rotation.y, wrapf(face - rotation.y, -PI, PI), dt * 1.5); barrel.rotation.x = sin(w.time * 1.7) * 0.25 - 0.05
+	else: rotation.y = rotate_toward(rotation.y, face, dt * 2.0)
 	if not b.done: b.build(dt)
 	elif w.players[team].pay(b.data.cost * 0.25 * dt / 20.0): b.hp = minf(b.maxhp, b.hp + b.maxhp * dt / 20.0)
 	if randf() < dt * 5.0: w.fx.puff(position + Vector3(to.x, 0, to.y).normalized() * 4.0 + w.fx.rnd(1.0), Vector3(0, 1.2, 0), 0.6, 2.2, 1.2, Color(w.fx.dust, 0.4))
@@ -190,7 +311,7 @@ func _gather(dt: float) -> void:
 				if not arrived: halt()
 				act_t += dt
 				if act_t > 1.3: act_t = 0.0; load_n += 1; w.take_box(job)
-				if load_n >= Data.LOAD_BOXES or job.left <= 0: phase = "home"; act_t = 0.0; _home()
+				if load_n >= data.get("haul", Data.LOAD_BOXES) or job.left <= 0: phase = "home"; act_t = 0.0; _home()
 			elif arrived: act_t += dt; if act_t > 0.8: act_t = 0.0; go(job.p + (p2 - job.p).normalized() * 7.0)
 		"home":
 			var d: Building = w.best_depot(team, p2)
@@ -214,7 +335,7 @@ func _salvage(dt: float) -> void:
 		if arrived: act_t += dt; if act_t > 0.5: act_t = 0.0; go(job.p)
 		return
 	if not arrived: halt()
-	act_t += dt; barrel.rotation.x = sin(w.time * 2.0) * 0.25
+	act_t += dt; if barrel: barrel.rotation.x = sin(w.time * 2.0) * 0.25
 	if act_t > 3.0: w.players[team].earn(job.value); w.say(team, "+$%d from the wreck" % job.value, p2); w.drop_wreck(job); give("idle")
 
 func _move(dt: float) -> bool:
@@ -226,6 +347,10 @@ func _move(dt: float) -> bool:
 		if ticks_road <= 0: ticks_road = 6; on_road = w.land.on_road(p2) or w.land.on_bridge(p2.x, p2.y)
 		ticks_road -= 1; if not on_road: maxs *= w.land.mud
 	elif layer == "sea" and w.land.winter: maxs *= 0.75        # drifting ice
+	elif inf and not w.wires.is_empty():
+		if ticks_road <= 0: ticks_road = 8; on_road = w.in_wire(p2)
+		ticks_road -= 1; if on_road: maxs *= 0.3
+	if frenzy > w.time: maxs *= 1.15
 	var tgt := 0.0; var moving := false
 	if pi < path.size():
 		moving = true
@@ -259,7 +384,7 @@ func _move(dt: float) -> bool:
 		if e == self or e.is_b or e.layer != layer or e.armor == "drone" or e.dead: continue
 		var dv: Vector2 = p2 - e.p2; var dd := dv.length(); var mn: float = r + e.r
 		if dd < mn:
-			if inf and not e.inf and w.foe(team, e.team) and absf(e.speed) > 3.0 and e.armor == "heavy" and dd < e.r * 0.8: w.hurt(self, 999.0, "blast", e.team, e, dv); return false
+			if inf and not e.inf and w.foe(team, e.team) and absf(e.speed) > 3.0 and e.armor == "heavy" and dd < e.r * 0.8: down = 0.0; w.hurt(self, 999.0, "blast", e.team, e, dv); return false
 			if dd < 0.05: dv = Vector2(randf() - 0.5, randf() - 0.5); dd = maxf(dv.length(), 0.01)
 			var share := 0.5 if inf == e.inf else (1.0 if inf else 0.0)
 			if arrived and not e.arrived: share *= 1.5
@@ -300,7 +425,8 @@ func _pose(dt: float, moving: bool, fighting: bool) -> void:
 	var y := w.land.height(p2.x, p2.y) if inf else w.land.drive(p2.x, p2.y)
 	if beat == 1: position = Vector3(p2.x, maxf(y, position.y - 12.0 * dt), p2.y)
 	if inf:
-		if moving: guard_t = 0.0; if not guards.is_empty(): guards.clear()
+		if moving:
+			guard_t = 0.0; if not guards.is_empty(): guards.clear()
 		else:
 			guard_t -= dt
 			if guard_t <= 0.0: guard_t = 2.5; Shelter.look_round(w, self)
@@ -336,13 +462,16 @@ func _process(_dt: float) -> void:
 ## Chooses the movement of a soldier: what a person would do here. Only for the eye, the rules do not use it.
 func _act(dt: float, moving: bool, fighting: bool) -> void:
 	alert = 9.0 if fighting or (target and not moving) or w.time - last_hit < 0.5 else maxf(0.0, alert - dt); calm -= dt; kick = move_toward(kick, 0.0, dt * 9.0); melt = maxf(0.0, melt - dt / (0.20 if moving else 0.32)); var n := act_n; var k := id % 5
-	if moving and speed > 0.3:
+	if down > 0.0: n = "die1" if id % 2 else "die2"; alert = 0.0
+	elif order == "help" and arrived: n = "kneel"
+	elif moving and speed > 0.3:
 		n = "run2" if speed > 3.3 else ("run" if speed > 2.4 else ("sneak" if alert > 0.0 else "walk"))
-	elif kind == "droneop": n = "kneel" if drone else "idle"
+	elif kind == "droneop": n = "kneel" if is_instance_valid(drone) else "idle"
+	elif stun > w.time: n = "kneel"
 	elif alert > 0.0:
 		if inside: n = "aim"
 		elif act_n not in ["kneel", "aim", "prone"]: n = "aim" if k == 3 and guards.is_empty() else "kneel"
-		if w.time - last_hit < 2.0 and guards.is_empty() and k != 0 and kind == "rifle" and not inside: n = "prone"       # under fire in the open: down
+		if w.time - last_hit < 2.0 and guards.is_empty() and k != 0 and Men.hold(kind) == "rifle" and not inside: n = "prone"       # under fire in the open: down
 	elif calm <= 0.0 or not n.begins_with("idle"): n = "idle2" if randf() < 0.4 else "idle"; calm = randf_range(6.0, 15.0)
 	if n != act_n:
 		was = act if not act.is_empty() else Men.clip(kind, n); was_at = at; act = Men.clip(kind, n); melt = 1.0

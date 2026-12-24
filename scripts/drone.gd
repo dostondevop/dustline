@@ -9,6 +9,11 @@ var yaw := 0.0
 var tilt := -0.1
 var throttle := 0.6
 var age := 0.0
+var goal := Vector2.INF        # fly here first when there is no target yet
+var jam_t := -9.0             # an enemy jammer reaches it until then
+var jammed := 0.0
+var recon := false             # watches, carries no bomb
+var spot := Vector2.ZERO
 
 func setup(world: World, t: int, p: Vector3, tg: Ent, o: Unit) -> void:
 	data = {"name": "FPV drone", "cost": 100}; hp = Data.DRONE.hp; maxhp = hp; armor = "drone"; r = 0.7; sight = 34.0; kind = "drone"; op = o; target = tg
@@ -34,6 +39,7 @@ func steer(m: Vector2) -> void:
 	yaw -= m.x * 0.0022; tilt = clampf(tilt - m.y * 0.0022, -1.45, 0.9)
 
 func signal_q() -> float:
+	if jam_t > w.time: return 0.12
 	if not is_instance_valid(op) or op.dead: return clampf(1.0 - age / 60.0, 0.0, 0.7)
 	var d := position.distance_to(op.position); return clampf(1.15 - d / (190.0 if w.land.season != "autumn" else 135.0) - (0.12 if position.y - w.land.ground(p2.x, p2.y) < 2.0 else 0.0), 0.0, 1.0)
 
@@ -41,13 +47,21 @@ func tick(dt: float) -> void:
 	age += dt; life -= dt
 	if not is_instance_valid(op): op = null
 	var g := w.land.ground(p2.x, p2.y); var want: Vector3
+	if jam_t > w.time:                                      # no signal: it tumbles and falls after a moment
+		jammed += dt; if jammed > 2.2: vel = vel.lerp(Vector3(vel.x, -14, vel.z), dt * 2.0); position += vel * dt; p2 = Vector2(position.x, position.z); rotation += Vector3(dt * 4.0, dt * 6.0, 0); if position.y < g + 0.4: w.kill(self, -1, null)
+		if jammed > 2.2: return
+	else: jammed = maxf(0.0, jammed - dt)
+	if recon: _watch(dt, g); return
+	if w.netted(p2) and position.y < g + 3.4: burst_now(); return      # caught in a camouflage net
 	if pilot: _steer(dt)
 	else:
 		if target == null or not is_instance_valid(target) or target.dead:
 			target = null
 			for e in w.foes_near(team, p2, 45.0, 1):
 				if e.armor != "drone" and e.armor != "air": target = e; break
-			if target == null: want = Vector3(0, -6, 0) if age > 2.0 else Vector3.ZERO
+			if target == null and goal != Vector2.INF:
+				var tg := goal - p2; want = Vector3(tg.x, 0, tg.y).limit_length(1.0) * Data.DRONE.speed + Vector3(0, clampf(g + 14.0 - position.y, -6, 6), 0); if tg.length() < 6.0: goal = Vector2.INF
+			elif target == null: want = Vector3(0, -6, 0) if age > 2.0 else Vector3.ZERO
 		if target:
 			var to := target.mid() - position; var h := Vector2(to.x, to.z).length()
 			if h > 15.0: want = Vector3(to.x, 0, to.z).normalized() * Data.DRONE.speed + Vector3(0, clampf(g + 12.0 - position.y, -6, 6), 0)
@@ -68,7 +82,14 @@ func tick(dt: float) -> void:
 	if pilot:
 		for t in w.land.trees_near(p2, 0.45): if position.y < w.land.ground(p2.x, p2.y) + 6.0: burst_now(); return
 
+func _watch(dt: float, g: float) -> void:
+	var c := spot + Vector2(cos(age * 0.35), sin(age * 0.35)) * 14.0; var to := c - p2; var want := Vector3(to.x, 0, to.y).limit_length(1.0) * minf(20.0, to.length() * 1.5) + Vector3(0, clampf(g + 24.0 - position.y, -7, 7), 0)
+	if life < 6.0 and is_instance_valid(op): want = (op.position + Vector3(0, 2, 0) - position).normalized() * 22.0
+	vel = vel.lerp(want, 1.0 - exp(-dt * 3.0)); position += vel * dt; p2 = Vector2(position.x, position.z); yaw = lerp_angle(yaw, atan2(-vel.x, -vel.z), dt * 3.0); rotation = Vector3(clampf(-vel.length() * 0.012, -0.4, 0.2), yaw, 0)
+	if life <= 0.0: w.gone(self)
+
 func burst_now(e: Ent = null) -> void:
+	if recon: w.kill(self, -1, null); return
 	if dead: return
 	if e == null:                                           # a near miss right beside the hull still counts
 		for x: Ent in w.near(p2, 3.0): if x is Unit and w.foe(team, x.team) and position.distance_to(x.mid()) < x.r + 1.3: e = x; break

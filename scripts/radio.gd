@@ -86,9 +86,23 @@ func grab(n: String, i: int, lang: String) -> AudioStream:
 func _process(_d: float) -> void:
 	if waiting != "" and not voice.playing and Time.get_ticks_msec() / 1000.0 >= free_at: var n := waiting; waiting = ""; say(n, true)
 
+## Units of other countries speak with the voice of the same trade.
+func _voice(k: String) -> String:
+	if SAY.has("move_" + k): return k
+	var d: Dictionary = Data.UNITS.get(k, {}); if d.is_empty(): return "rifle"
+	if d.has("builder"): return "digger"
+	if d.has("haul"): return "truck"
+	if d.has("jet"): return "jet"
+	if d.get("layer", "") == "air": return "heli"
+	if d.has("inf"): return "rpg" if Men.hold(k) == "rpg" else "rifle"
+	var wp: Dictionary = Data.WEAPONS.get(d.get("weapon", "mg"), {})
+	if wp.has("min"): return "arty"
+	if d.has("jam") or d.get("weapon", "") == "sam": return "aa"
+	return "tank" if d.armor == "heavy" else "gun"
+
 ## The answer of one kind of unit. Those without weapons just say that they are going.
 func answer(what: String, kind: String) -> void:
-	var who: String = WHO.get(kind, kind); say(what + "_" + who if SAY.has(what + "_" + who) else "move_" + who)
+	var who: String = WHO.get(kind, _voice(kind)); say(what + "_" + who if SAY.has(what + "_" + who) else "move_" + who)
 
 ## Orders are answered at once; news waits until the radio is free.
 func say(n: String, news := false) -> void:

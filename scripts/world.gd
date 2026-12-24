@@ -56,6 +56,18 @@ var ticks := 0
 var events := []               # what happened since the last network message (host only)
 var shot_log := []
 var net_on := false
+var smokes := []               # {k, p, r, t} clouds nobody can aim through
+var smoky := false
+var fields := []               # {k, p, r, t, dps, team} burning ground
+var guards := []               # units that shoot missiles down
+var jammers := []
+var watches := []              # {side, p, r, t} places seen from above
+var plans := []                # {t, f} things that happen later
+var wires := []
+var nets := []
+var planes := []               # flyovers without bombs
+var wounded := true            # soldiers may be saved by medics
+var _aura_t := 0.0
 
 ## The usual two-player setup against the computer.
 static func duel(map := "river", season := "summer", tod := "day", diff := 1, ai_mask := 2) -> Dictionary:
@@ -70,7 +82,7 @@ func setup(c: Dictionary) -> void:
 	fx = FX.new(); add_child(fx); fx.setup(land)
 	audio = Snd.new(); audio.w = self; add_child(audio)
 	for i in 8:
-		var p := P.new(); p.id = i; var s: Dictionary = c.players[i] if i < c.players.size() else {}; p.on = s.get("on", true) and not s.is_empty(); p.name = s.get("name", ""); p.start = s.get("start", i); side[i] = s.get("side", i)
+		var p := P.new(); p.id = i; var s: Dictionary = c.players[i] if i < c.players.size() else {}; p.on = s.get("on", true) and not s.is_empty(); p.name = s.get("name", ""); p.start = s.get("start", i); side[i] = s.get("side", i); p.set_army(s.get("army", "uz"))
 		colors.append(PALETTE[s.get("color", i)]); players.append(p); if p.on and not sides.has(side[i]): sides.append(side[i])
 	colors.append(Color(0.62, 0.60, 0.55)); land.side_of = side; land.eye_side = side[me]; _hour(0.0)
 	for i in 8: zones.append({}); foes.append({})
@@ -91,9 +103,10 @@ func setup(c: Dictionary) -> void:
 func _base(i: int) -> void:
 	var b: Vector2 = land.BASES[players[i].start]; players[i].home = b; var yaw := atan2(b.x, b.y); var turn := roundf(yaw / (PI * 0.5)) * PI * 0.5; var f := func(v: Vector2) -> Vector2: return b + v.rotated(-turn)
 	add_building("hq", i, b, PI, true)
-	for k in 2: add_unit("digger", i, f.call(Vector2(-6 + k * 12, -15)), yaw)
-	add_unit("truck", i, f.call(Vector2(-14, 6)), yaw); squads += 1
-	for k in 4: add_unit("rifle", i, f.call(Vector2(14 + k * 1.6, -14)), yaw).squad = squads
+	var pl := players[i]
+	for k in 2: add_unit(pl.role("builder"), i, f.call(Vector2(-6 + k * 12, -15)), yaw)
+	add_unit(pl.role("haul"), i, f.call(Vector2(-14, 6)), yaw); squads += 1
+	for k in 4: add_unit(pl.role("takes"), i, f.call(Vector2(14 + k * 1.6, -14)), yaw).squad = squads
 
 func give_ai(i: int, diff: int) -> void:
 	var p := players[i]; p.ai = AI.new(); p.ai.setup(self, p, diff)
@@ -134,6 +147,7 @@ func spawn_drone(t: int, p: Vector3, tg: Ent, op: Unit, pilot := false, id := 0)
 
 func gone(e: Ent) -> void:
 	if e is Unit and is_instance_valid(e.inside): e.inside.holds.erase(e)
+	if not e.holds.is_empty(): Shelter.empty(self, e)
 	e.dead = true; e.sel = false; ents.erase(e); by_id.erase(e.id); ev(["g", e.id]); e.queue_free()
 
 func near(p: Vector2, rad: float) -> Array[Ent]:
@@ -170,7 +184,7 @@ func _foe_side(s: int) -> void:
 		if own > 7:                                          # a house counts as an enemy while enemy soldiers hold it
 			if not e.is_b or e.holds.is_empty(): continue
 			own = Shelter.owner(e); if own < 0: continue
-		if side[own] == s or not land.visible_to_side(s, e.p2): continue
+		if side[own] == s or not land.visible_to_side(s, e.p2) or e.hidden_from(s): continue
 		var c := floori(e.p2.y / 24.0) * 1000 + floori(e.p2.x / 24.0); var l: Variant = g.get(c)
 		if l == null: g[c] = [e]
 		else: l.append(e)
@@ -203,6 +217,7 @@ func _physics_process(dt: float) -> void: step(dt)
 func step(dt: float) -> void:
 	time += dt; ticks += 1; path_us = 0; refresh(); _hour(dt)
 	if puppet:
+		if players[me].dirty: players[me].dirty = false; for e in ents: if e.team == me and not (e is Drone): e.fit()
 		for e in ents: if not e.dead: e.puppet_tick(dt)
 	else:
 		for p in players: p.clock = time
@@ -214,6 +229,10 @@ func step(dt: float) -> void:
 				continue
 			if not is_instance_valid(e.target): e.target = null       # it may have been removed since last step
 			e.beat = n; e.call("tick", dt * n)
+	_aura_t -= dt
+	if _aura_t <= 0.0 and not puppet: _aura_t = 0.5; Skills.auras(self)
+	if not smokes.is_empty() or not fields.is_empty(): Skills.step_clouds(self, dt)
+	for i in range(plans.size() - 1, -1, -1): if plans[i].t <= time: var pn: Dictionary = plans[i]; plans.remove_at(i); pn.f.call()
 	_shots(dt); _air(dt); _crates(dt)
 	if puppet:
 		if ticks % 8 == 0: _fog_side(side[me]); _seen()
@@ -229,7 +248,7 @@ func step(dt: float) -> void:
 		if income_t >= Data.TOWN_EVERY:
 			income_t = 0.0
 			for d in dumps: if d.left < d.full and d.left > 0 or (d.left == 0 and randf() < 0.3): d.left += 1; show_dump(d)
-			for t in towns: if t.owner < 8: players[t.owner].earn(Data.TOWN_INCOME)
+			for t in towns: if t.owner < 8: players[t.owner].earn(Data.TOWN_INCOME * (1.5 if players[t.owner].flag("silk") else 1.0))
 	for p in players:
 		if not p.on: continue
 		for k in p.powers: p.powers[k] = maxf(0.0, p.powers[k] - dt)
@@ -257,14 +276,20 @@ func _fog_side(s: int) -> void:
 	var eyes := []
 	for e in ents: if e.team < 8 and side[e.team] == s: eyes.append([e.p2, sight_of(e)])
 	for tw in towns: if tw.owner < 8 and side[tw.owner] == s: eyes.append([tw.p, 36.0])
+	for i in range(watches.size() - 1, -1, -1):
+		var q: Dictionary = watches[i]
+		if q.t < time: watches.remove_at(i)
+		elif q.side == s:
+			eyes.append([q.p, q.r])
+			for e in near(q.p, q.r): if e.cloaked: e.spotted |= 1 << s
 	land.update_fog(s, eyes); _foe_side(s)
 
 func _seen() -> void:
 	if headless: return
 	var full: float = [24.0, 60.0, 110.0, 190.0][Cfg.v.quality]
 	for e in ents:
-		var v := mine(e) or (land.visible_to(me, e.p2) and not e.net_hidden)
-		if e.is_b: e.known = e.known or v or e.civ; e.visible = e.known
+		var v := mine(e) or (land.visible_to(me, e.p2) and not e.net_hidden and not e.hidden_from(side[me]))
+		if e.is_b: e.known = e.known or v or e.civ; e.visible = e.known and not e.hidden_from(side[me])
 		else: e.visible = v and not e.hid
 		if cam and v: e.set_lod(0 if cam.position.distance_to(e.position) - e.r * 1.5 < (full * 1.4 if e.is_b else full) else 1)
 	if cam: land.plant_lod(cam.position)
@@ -289,7 +314,7 @@ func _towns(dt: float) -> void:
 	for t in towns:
 		var by := -1; var mixed := false
 		for e in near(t.p, 13.0):
-			if e.team < 8 and not e.is_b and e.kind == "rifle":
+			if e.team < 8 and not e.is_b and e.data.has("takes") and e.down <= 0.0 and not e.hid:
 				if by >= 0 and foe(by, e.team): mixed = true
 				if by < 0 or e.team == t.owner: by = e.team
 		if mixed: continue
@@ -297,7 +322,7 @@ func _towns(dt: float) -> void:
 			if t.by != by: t.by = by; t.prog = 0.0
 			t.prog += dt / 8.0
 			if t.prog >= 1.0:
-				var old: int = t.owner; t.owner = by; players[by].taken += 1; t.prog = 0.0; t.by = -1; paint_town(t); players[by].add_xp(300, self); say(by, "Town captured: +$%d a minute" % int(Data.TOWN_INCOME * 60 / Data.TOWN_EVERY), t.p); ring_bell(by, "ready")
+				var old: int = t.owner; t.owner = by; players[by].taken += 1; t.prog = 0.0; t.by = -1; paint_town(t); players[by].add_xp(300, self); say(by, "Town captured: +$%d a minute" % int(Data.TOWN_INCOME * (1.5 if players[by].flag("silk") else 1.0) * 60 / Data.TOWN_EVERY), t.p); ring_bell(by, "ready")
 				if old < 8: say(old, "%s took one of your towns" % players[by].name, t.p, true); ring_bell(old, "alarm")
 		else: t.prog = maxf(0.0, t.prog - dt / 8.0)
 
@@ -368,15 +393,16 @@ func shoot(by: Ent, tg: Ent, wp: Dictionary, from: Vector3) -> void:
 	if not wp.has("arc") and not wp.has("only_air"):       # a wall or a hill in the way takes the shot
 		var st := stopped(from, to, by.inside.id if by is Unit and by.inside else by.id, tg.id)
 		if not st.is_empty(): to = st[0]; ok = false
-	if net_on: shot_log.append([by.id, tg.id, Data.WEAPONS.values().find(wp), to, ok, by.p2, tg.p2])
-	fire(by, tg, wp, from, to, ok, wp.dmg * by.vet().dmg)
+	if smoky and not wp.has("arc") and veiled(by.p2, tg.p2): ok = false; to += Vector3(randf_range(-4, 4), 0, randf_range(-4, 4))
+	if net_on: shot_log.append([by.id, tg.id, wp.i, to, ok, by.p2, tg.p2])
+	fire(by, tg, wp, from, to, ok, wp.dmg * by.vet().dmg * by.m_dmg)
 
 ## The visible part of a shot; the same on every PC.
 func fire(by: Ent, tg: Ent, wp: Dictionary, from: Vector3, to: Vector3, ok: bool, dmg: float) -> void:
 	var dist := from.distance_to(to); var dir := (to - from).normalized()
-	shots.append({"a": from, "b": to, "t": 0.0, "d": maxf(dist / wp.speed, 0.02), "w": wp, "by": by, "team": by.team, "tg": tg, "ok": ok, "arc": dist * (0.30 if wp.has("arc") else 0.012), "dmg": dmg, "p": from, "smoke": 0.0})
+	shots.append({"a": from, "b": to, "t": 0.0, "d": maxf(dist / wp.speed, 0.02), "w": wp, "by": by, "team": by.team, "tg": tg, "ok": ok, "arc": dist * (0.30 if wp.has("arc") else (0.42 if wp.has("dive") and dist > 14.0 else 0.012)), "dmg": dmg, "p": from, "smoke": 0.0})
 	if eye(by.p2):
-		if by is Unit and by.inf: by.kick = 1.0; if not by.hid and not by.act.is_empty(): from = by.body.global_transform * (Men.bone(int(Men.row(by.act, by.at)), Men.GUN) * Vector3(0, 0.1, -0.78 if by.kind == "rifle" else -0.9))
+		if by is Unit and by.inf: by.kick = 1.0; if not by.hid and not by.act.is_empty(): from = by.body.global_transform * (Men.bone(int(Men.row(by.act, by.at)), Men.GUN) * Vector3(0, 0.1, -0.78 if Men.hold(by.kind) == "rifle" else -0.9))
 		fx.muzzle(from, dir if not wp.has("arc") else (dir + Vector3(0, 0.9, 0)).normalized(), 1.5 if wp.has("recoil") else (0.8 if wp.has("trail") else 0.38)); snd(wp.snd, by.p2)
 		if lamps and dark > 0.1: lamps.flash(by.p2 + Vector2(dir.x, dir.z) * by.r, 16.0 if wp.has("recoil") else 6.0, Color(1.0, 0.7, 0.35) * (1.0 if wp.has("recoil") else 0.5), 0.12)
 	if wp.has("recoil") and by is Unit:
@@ -388,12 +414,17 @@ func _shots(dt: float) -> void:
 		var s: Dictionary = shots[i]; s.t += dt; var f: float = s.t / s.d; var wp: Dictionary = s.w
 		var tg: Ent = s.tg if is_instance_valid(s.tg) else null
 		if tg and not tg.dead and s.ok and wp.has("trail") and not tg.is_b: s.b = s.b.lerp(tg.mid(), 0.2 if not wp.has("only_air") else 0.4)
+		if wp.has("trail") and s.team < 8 and not guards.is_empty() and f > 0.15 and f < 1.0:
+			var g := _guard_for(s)
+			if g:
+				shots[i] = shots[-1]; shots.pop_back(); ev(["zap", g.id, s.p]); zap(g, s.p); continue
 		if f >= 1.0:
 			shots[i] = shots[-1]; shots.pop_back(); var by: Ent = s.by if is_instance_valid(s.by) else null
 			var hits: bool = tg != null and not tg.dead and s.ok and (tg.is_b or tg.mid().distance_to(s.b) < tg.r + 1.4)
+			if wp.has("field") and not puppet: Skills.burn(self, wp.field[0], Vector2(s.b.x, s.b.z), wp.field[1], wp.field[2], wp.field[3], s.team, by)
 			if wp.has("splash"):
 				if hits: hurt(tg, s.dmg, wp.type, s.team, by, Vector2(s.b.x - s.a.x, s.b.z - s.a.z))
-				blast(s.b, wp.splash, s.dmg * (0.55 if not wp.has("arc") else 0.9), wp.type, s.team, by, 1.9 if wp.has("arc") else (1.05 if wp.has("recoil") else 0.85), tg if hits else null)
+				blast(s.b, wp.splash, s.dmg * (0.55 if not wp.has("arc") else 0.9), wp.type, s.team, by, (1.9 if wp.has("arc") else (1.05 if wp.has("recoil") else 0.85)) * wp.get("big", 1.0), tg if hits else null)
 			else:
 				if hits: hurt(tg, s.dmg, wp.type, s.team, by, Vector2(s.b.x - s.a.x, s.b.z - s.a.z))
 				if eye(Vector2(s.b.x, s.b.z)): fx.hit(s.b, hits and tg.armor != "infantry" and not tg.is_b)
@@ -401,7 +432,8 @@ func _shots(dt: float) -> void:
 		var q: Vector3 = s.a.lerp(s.b, f); q.y += 4.0 * s.arc * f * (1.0 - f)
 		var d: Vector3 = (q - s.p).normalized() if s.t > dt else (s.b - s.a).normalized()
 		if show and eye(Vector2(q.x, q.z)):
-			if wp.has("trail"):
+			if wp.has("beam"): draw.append([s.a.lerp(s.b, 0.5), (s.b - s.a).normalized(), s.a.distance_to(s.b), 0.10, wp.beam])
+			elif wp.has("trail"):
 				draw.append([q, d, 1.6, 0.16, Color(1.0, 0.7, 0.3)])
 				for k in 2: fx.puff(q.lerp(s.p, k * 0.5), fx.rnd(0.4), 0.25, 1.3, 1.4, Color(0.75, 0.73, 0.7, 0.42))
 				if lamps and dark > 0.1: lamps.flash(Vector2(q.x, q.z), 7.0, Color(1.0, 0.6, 0.3) * 0.5, 0.08)
@@ -409,23 +441,35 @@ func _shots(dt: float) -> void:
 			elif wp.has("recoil"): draw.append([q, d, 5.0, 0.16, Color(1.0, 0.62, 0.25)])
 			else: draw.append([q, d, 4.0, 0.045, Color(1.0, 0.78, 0.4)])
 		s.p = q
+	for i in range(beams.size() - 1, -1, -1):
+		var b: Dictionary = beams[i]; b.t -= dt; draw.append([b.a.lerp(b.b, 0.5), (b.b - b.a).normalized(), b.a.distance_to(b.b), b.w, b.c])
+		if b.t <= 0.0: beams.remove_at(i)
 	if show and cam: fx.tracers(draw, cam.position)
 
 func hurt(e: Ent, amount: float, type: String, team: int, by: Ent, dir := Vector2.ZERO) -> void:
 	if e.dead or puppet: return
 	if e.armor == "infantry": amount *= Shelter.share(e, type, dir)
 	elif e.is_b and not e.holds.is_empty(): Shelter.pass_on(self, e, amount, type, team, by, dir)
-	e.hp -= Data.damage(amount, type, e.armor); e.last_hit = time
-	if e.team < 8 and foe(e.team, team) and (e.is_b or e.kind == "truck" or e.kind == "digger"):
+	amount *= e.guard_now()
+	if e.data.has("era") and type in ["rocket", "shell"]: amount *= e.data.era
+	if type == "drone" and e.data.has("cage"): amount *= e.data.cage
+	if e is Unit and e.layer == "" and not e.inf and in_pit(e.p2): amount *= 0.55
+	if e is Unit and e.layer == "" and not e.inf and dir.length() > 1.0 and type in ["shell", "rocket"]:       # thick in front, thin behind
+		var c: float = -dir.normalized().dot(e.fwd()); amount *= 0.85 if c > 0.6 else (1.4 if c < -0.6 else 1.0)
+	e.hp -= Data.damage(amount, type, e.armor); e.last_hit = time; e.hit_team = team
+	if e.team < 8 and foe(e.team, team) and (e.is_b or e.data.has("haul") or e.data.has("builder")):
 		var p := players[e.team]
 		if time - p.last_alarm > 14.0: p.last_alarm = time; say(e.team, "Under attack: %s" % e.data.name, e.p2, true); ring_bell(e.team, "alarm")
-	if e.hp <= 0.0: kill(e, team, by, dir); return
+	if e.hp <= 0.0:
+		if wounded and e is Unit and e.inf and e.down <= 0.0 and not e.data.has("robot") and e.inside == null and e.team < 8 and e.hp > -e.maxhp * 1.2 and (e.data.has("hero") or randf() < 0.5): e.fall(); ev(["dn", e.id]); return
+		kill(e, team, by, dir); return
 	if by and not by.dead and foe(by.team, e.team) and e is Unit and e.target == null and e.can_hit(by) and e.order == "idle" and e.inside == null and e.gap_to(by) < 75.0:
 		e.target = by
 		if not e.in_range(by) or not e.clear_to(by): e.give("amove", by.p2, by.p2)
 
 func kill(e: Ent, team: int, by: Ent, dir := Vector2.ZERO) -> void:
 	if e.dead: return
+	if e is Unit and not e.holds.is_empty() and not puppet: _bail(e, team, by)
 	e.dead = true; by_id.erase(e.id); var cost: float = e.data.get("cost", 0) / float(e.data.get("count", 1)); ev(["k", e.id, dir, e.boom if e is Unit else 0.0, by.id if by and not by.dead else 0])
 	if team >= 0 and team < 8 and foe(team, e.team):
 		players[team].killed += 1; players[team].razed += int(e.is_b); players[team].add_xp(cost * 0.8, self)
@@ -463,10 +507,12 @@ func kill(e: Ent, team: int, by: Ent, dir := Vector2.ZERO) -> void:
 func drop_wreck(wk: Dictionary) -> void: wk.t = 0.0; ev(["wr", wk.id])
 
 func _collapse(b: Building) -> void:
-	if b.data.has("open"):                                 # a trench caves in; the scar in the ground stays
+	if not b.civ: works_changed.call_deferred()
+	if b.data.has("open") or b.data.has("low"):                                 # a trench caves in; the scar in the ground stays
 		if eye(b.p2): for i in 8: fx.puff(b.position + Vector3(randf_range(-6, 6), 0.4, 0).rotated(Vector3.UP, b.rotation.y), fx.rnd(1.5) + Vector3(0, 2, 0), 1.5, 5.0, 2.5, Color(fx.dust, 0.6), 0, 0.1, 1.2)
 		if b.team == me: message.emit("Lost: %s" % b.data.name, b.p2, true)
-		ents.erase(b); by_id.erase(b.id); b.queue_free(); return
+		ents.erase(b); by_id.erase(b.id); _stand(b, false); if not b.data.has("open"): land.block_rect(b.p2, b.data.size, b.rotation.y, false, 0.8)
+		b.queue_free(); return
 	var show := eye(b.p2) or (b.civ and not headless); var sz: Vector2 = b.data.size
 	if show:
 		for i in int(sz.x * sz.y / 24.0) + 3:
@@ -478,7 +524,7 @@ func _collapse(b: Building) -> void:
 	if b.kind == "works2":                                 # fuel goes up in one huge ball of fire
 		if show: fx.explosion(b.position + Vector3(0, 3, 0), 5.0)
 		if not puppet: blast.call_deferred(b.position + Vector3(0, 1, 0), 17.0, 260.0, "blast", NOBODY, null, 2.5)
-	var n := MeshInstance3D.new(); n.mesh = Art.get_model("ruin_" + b.kind, 0).hull; n.position = b.position; n.rotation.y = b.rotation.y; n.scale.y = 0.05; add_child(n); n.set_instance_shader_parameter("tint", Color(0.5, 0.5, 0.5, 0.25))
+	var n := MeshInstance3D.new(); n.mesh = Art.get_model("ruin_" + (b.kind if b.civ or Data.BUILDINGS0.has(b.kind) else "factory"), 0).hull; n.position = b.position; n.rotation.y = b.rotation.y; n.scale.y = 0.05; add_child(n); n.set_instance_shader_parameter("tint", Color(0.5, 0.5, 0.5, 0.25))
 	ruins.append({"n": n, "h": b, "t": 0.0, "civ": b.civ}); land.paint(b.p2, sz.length() * 0.6, 1, 0.6)
 	ents.erase(b); by_id.erase(b.id); _stand(b, false)
 	for c in b.get_children(): if c is StaticBody3D: c.queue_free()
@@ -557,7 +603,7 @@ func _remains(dt: float) -> void:
 func best_depot(team: int, p: Vector2) -> Building:
 	var best: Building = null; var bd := 1e9
 	for e in ents:
-		if e.is_b and e.team == team and e.done and e.kind == "depot" and e.p2.distance_to(p) < bd: bd = e.p2.distance_to(p); best = e
+		if e.is_b and e.team == team and e.done and e.kind == "depot" and not e.dead and e.p2.distance_to(p) < bd: bd = e.p2.distance_to(p); best = e
 	return best
 
 func send_truck(u: Unit) -> void:
@@ -566,7 +612,7 @@ func send_truck(u: Unit) -> void:
 	for d in dumps:
 		if d.left <= 0: continue
 		var busy := 0
-		for e in ents: if e.kind == "truck" and e != u and e.team == u.team and e.order == "gather" and e.job == d: busy += 1
+		for e in ents: if e.data.has("haul") and e != u and e.team == u.team and e.order == "gather" and e.job == d: busy += 1
 		var s: float = c.distance_to(d.p) + busy * 9.0
 		if s < bs: bs = s; best = d
 	if best == null or from == null: u.order = "idle"; return
@@ -603,42 +649,124 @@ func _crates(dt: float) -> void:
 func use_power(t: int, n: String, p: Vector2) -> bool:
 	var pl := players[t]
 	if not pl.powers.has(n) or pl.powers[n] > 0.0: return false
-	pl.powers[n] = Data.POWERS[n].cool
-	var d: Vector2 = (p - pl.home).normalized(); if d == Vector2.ZERO: d = Vector2.UP
-	match n:
-		"drop": for i in 3: add_crate(land.cell_mid(land.free_cell(land.cell(p + Vector2(cos(i * 2.1), sin(i * 2.1)) * 4.0))), 500)
-		"strike":
-			strike(t, p, d); ev(["st", t, p, d]); _warn(t, p, "Enemy airstrike incoming")
-		"swarm":
-			var tg: Array[Ent] = []
-			for e in near(p, 32.0): if foe(e.team, t) and e.armor != "drone" and e.armor != "air": tg.append(e)
-			tg.sort_custom(func(a, b): return a.data.cost > b.data.cost)
-			for i in 6:
-				var q: Vector2 = land.clamp_in(p - d * 85.0 + d.orthogonal() * (i - 2.5) * 5.0, -8.0); var e: Ent = tg[i % tg.size()] if not tg.is_empty() else null
-				var dr := spawn_drone(t, Vector3(q.x, land.ground(q.x, q.y) + 16.0, q.y), e, null)
-				if e == null: dr.vel = Vector3(d.x, 0, d.y) * 24.0
-			_warn(t, p, "Enemy drone swarm")
-	return true
-
+	pl.powers[n] = Data.POWERS[n].cool; Skills.power(self, t, n, p); return true
 func _warn(t: int, p: Vector2, text: String) -> void:
 	for i in 8: if players[i].on and foe(i, t) and land.visible_to(i, p): say(i, text, p, true)
 
-func strike(t: int, p: Vector2, d: Vector2) -> void:
-	var m := MeshInstance3D.new(); m.mesh = Art.get_model("plane", 0).hull; add_child(m); m.position = Vector3(p.x - d.x * 260, 46, p.y - d.y * 260); m.rotation.y = atan2(-d.x, -d.y); m.reset_physics_interpolation()
-	strikes.append({"n": m, "d": d, "p": p, "s": -260.0, "team": t, "k": 0}); snd("jet", Vector2.INF)
+## Bombs from a plane: how many, how far apart, how strong.
+func bombs(t: int, p: Vector2, d: Vector2, n: int, gap: float, dmg: float, splash: float) -> void: ev(["st", t, p, d, n, gap, splash]); strike(t, p, d, n, gap, splash, dmg)
+func strike(t: int, p: Vector2, d: Vector2, n := 7, gap := 8.0, splash := 8.5, dmg := 420.0) -> void:
+	var m := _plane(p, d); strikes.append({"n": m, "d": d, "p": p, "s": -260.0, "team": t, "k": 0, "c": n, "gap": gap, "splash": splash, "dmg": dmg})
+func _plane(p: Vector2, d: Vector2) -> Node3D:
+	var m := MeshInstance3D.new(); m.mesh = Art.get_model("plane", 0).hull; add_child(m); m.position = Vector3(p.x - d.x * 260, 46, p.y - d.y * 260); m.rotation.y = atan2(-d.x, -d.y); m.reset_physics_interpolation(); snd("jet", Vector2.INF); return m
+## A plane that only flies over, or circles for twenty seconds.
+func flyby(t: int, p: Vector2, d: Vector2, rounds := false) -> void: ev(["fly", t, p, d, rounds]); planes.append({"n": _plane(p, d), "p": p, "d": d, "s": -260.0, "c": rounds, "t": time})
 
 func _air(dt: float) -> void:
 	for i in range(strikes.size() - 1, -1, -1):
-		var s: Dictionary = strikes[i]; s.s += dt * 95.0; var q: Vector2 = s.p + s.d * s.s; s.n.position = Vector3(q.x, 46.0, q.y)
-		if s.k < 7 and s.s > -70.0 + s.k * 7.0:                 # bombs keep the plane's speed as they fall
-			var a: Vector2 = s.p + s.d * (-24.0 + s.k * 8.0) + Vector2(randf_range(-2, 2), randf_range(-2, 2)); s.k += 1
-			shots.append({"a": s.n.position, "b": land.pos3(a), "t": 0.0, "d": 1.15, "w": {"type": "blast", "splash": 8.5, "arc": true, "speed": 40.0}, "by": null, "team": s.team, "tg": null, "ok": true, "arc": 6.0, "dmg": 420.0, "p": s.n.position, "smoke": 0.0})
+		var s: Dictionary = strikes[i]; s.s += dt * 95.0; var q: Vector2 = s.p + s.d * s.s; s.n.position = Vector3(q.x, 46.0, q.y); var half: float = (s.c - 1) * s.gap * 0.5
+		if s.k < s.c and s.s > -46.0 - half + s.k * s.gap:     # bombs keep the plane's speed as they fall
+			var a: Vector2 = s.p + s.d * (-half + s.k * s.gap) + Vector2(randf_range(-2, 2), randf_range(-2, 2)); s.k += 1
+			_drop_shot(s.team, s.n.position, land.pos3(a), 1.15, 6.0, s.dmg, s.splash, false, 1.0)
 		if s.s > 300.0: s.n.queue_free(); strikes.remove_at(i)
+	for i in range(planes.size() - 1, -1, -1):
+		var s: Dictionary = planes[i]; var age: float = time - s.t
+		if s.c and age > 2.6 and age < 23.0: var a: float = time * 0.35; s.n.position = s.n.position.lerp(Vector3(s.p.x + cos(a) * 60.0, 48.0, s.p.y + sin(a) * 60.0), minf(1.0, dt * 2.0)); s.n.rotation = Vector3(0, -a + PI, 0.35); s.s = 0.0; continue
+		s.s += dt * 95.0; s.n.position += Vector3(s.d.x, 0, s.d.y) * dt * 95.0
+		if s.s > 300.0: s.n.queue_free(); planes.remove_at(i)
+
+## A shot without a gun that we see: bombs, shells from far behind, missiles of superweapons.
+func _drop_shot(t: int, a: Vector3, b: Vector3, d: float, arc: float, dmg: float, splash: float, trail: bool, big: float) -> void:
+	var wp := {"type": "blast", "splash": splash, "arc": true, "speed": 40.0, "big": big}; if trail: wp["trail"] = true
+	shots.append({"a": a, "b": b, "t": 0.0, "d": d, "w": wp, "by": null, "team": t if not trail else NOBODY if big > 1.0 else t, "tg": null, "ok": true, "arc": arc, "dmg": dmg, "p": a, "smoke": 0.0})
+func shell(t: int, home: Vector2, p: Vector2, d: float, dmg: float, splash: float, trail := false, big := 1.0) -> void:
+	var dir := (p - home).normalized(); var a := land.pos3(p - dir * 70.0) + Vector3(0, 95.0, 0); var b := land.pos3(p); ev(["sh", a, b, d, trail, big]); _drop_shot(t, a, b, d, 4.0, dmg, splash, trail, big)
+func sky_shot(t: int, a: Vector3, b: Vector3, d: float, dmg: float, splash: float) -> void: ev(["sh", a, b, d, false, 0.5]); _drop_shot(t, a, b, d, 0.0, dmg, splash, false, 0.5 if splash < 3.0 else 0.8)
+func _sky(a: Vector3, b: Vector3, d: float, trail: bool, big: float) -> void: _drop_shot(NOBODY, a, b, d, 4.0, 0.0, 3.0, trail, big)
+
+func later(sec: float, f: Callable) -> void: plans.append({"t": time + sec, "f": f})
+## A thrown grenade: flies in an arc, then something happens.
+func lob(u: Unit, p: Vector2, sec: float, f: Callable) -> void:
+	if eye(u.p2): fx.chunk(u.mid() + Vector3(0, 0.6, 0), (land.pos3(p) - u.mid()) / sec + Vector3(0, 4.9 * sec, 0), null, Color(0.1, 0.12, 0.08, 0.4), sec + 0.2)
+	later(sec, f)
+
+## Does smoke, dust or snow stand between two places?
+func veiled(a: Vector2, b: Vector2) -> bool:
+	for s in smokes: if Geometry2D.get_closest_point_to_segment(s.p, a, b).distance_to(s.p) < s.r * 0.85: return true
+	return false
+
+func _guard_for(s: Dictionary) -> Ent:
+	for g in guards:
+		if not is_instance_valid(g) or g.dead or g.guard_t2 > time or not foe(g.team, s.team) or g.mid().distance_to(s.p) > g.data.guard: continue
+		g.guard_t2 = time + (2.2 if g.is_b else 3.2); return g
+	return null
+func zap(g: Ent, p: Vector3) -> void:
+	if not eye(g.p2): return
+	var a := g.mid() + Vector3(0, 1.6, 0); beams.append({"a": a, "b": p, "t": 0.18, "c": Color(0.55, 1.0, 0.75), "w": 0.09}); fx.explosion(p, 0.4); snd("laser", g.p2, -4.0)
+var beams := []
+var sun: MeshInstance3D
+## The mirrors' light: one column of fire from the sky for eight seconds.
+func sunbeam(from: Vector2, p: Vector2) -> void:
+	if headless: return
+	beams.append({"a": land.pos3(from) + Vector3(0, 11, 0), "b": land.pos3(p) + Vector3(0, 70, 0), "t": 8.0, "c": Color(1.0, 0.86, 0.5), "w": 1.2}); beams.append({"a": land.pos3(p) + Vector3(0, 70, 0), "b": land.pos3(p), "t": 8.0, "c": Color(1.0, 0.80, 0.42), "w": 5.0}); fx.light(land.pos3(p) + Vector3(0, 9, 0), 14.0, 60.0); shake(p, 0.8)
+
+# --- wire, nets, tank pits: small lists that are asked very often --------------------------------------------------
+
+func works_changed() -> void:
+	wires.clear(); nets.clear(); pits.clear()
+	for e in ents:
+		if not (e is Building) or e.dead or not e.done or e.civ: continue
+		if e.data.has("wire"): wires.append(e)
+		elif e.data.has("net"): nets.append(e)
+		elif e.data.has("pit"): pits.append(e)
+var pits := []
+func _within(l: Array, p: Vector2) -> bool:
+	for e in l:
+		if not is_instance_valid(e) or e.dead: continue
+		var q: Vector2 = (p - e.p2).rotated(e.rotation.y).abs(); if q.x < e.data.size.x * 0.5 and q.y < e.data.size.y * 0.5: return true
+	return false
+func in_wire(p: Vector2) -> bool: return _within(wires, p)
+func in_pit(p: Vector2) -> bool: return not pits.is_empty() and _within(pits, p)
+func netted(p: Vector2) -> bool: return not nets.is_empty() and _within(nets, p)
+
+## Field works along a line drawn on the ground: one piece after another.
+func line(k: String, a: Vector2, b: Vector2, e: Ent, t: int) -> bool:
+	if not (e is Unit) or e.team != t or not e.data.has("builder") or not Data.BUILDINGS.has(k) or not Data.BUILDINGS[k].has("line"): return false
+	var stp: float = Data.BUILDINGS[k].size.x - 0.4; var n := clampi(roundi(a.distance_to(b) / stp) + 1, 1, 12); var d := (b - a).normalized() if a.distance_to(b) > 1.0 else Vector2.RIGHT; var yaw := atan2(-d.y, d.x); var ok := false
+	for i in n: if place(k, land.clamp_in(a + d * stp * i), yaw, e): ok = true
+	if not ok: say(t, "Can't build there")
+	return ok
+
+# --- research, kits, taking buildings over ---------------------------------------------------------------------------
+
+func _learn(b: Building, q: String) -> bool:
+	var n := q.substr(1); var pl := players[b.team]; if not pl.d.ups.has(n) or pl.ups.has(n) or not b.done: return false
+	var u: Dictionary = pl.d.ups[n]; if u.at != b.kind or b.queue.size() >= 8 or ents.any(func(e): return e is Building and e.team == b.team and e.queue.has(q)) or not pl.pay(u.cost): return false
+	b.queue.append(q); ev(["q", b.id, b.queue, b.qt]); return true
+func learned(b: Building, n: String) -> void: players[b.team].add_up(n, self); ev(["q", b.id, b.queue, 0.0]); say(b.team, "%s is ready" % Army.UPGRADES[n].name, b.p2); ring_bell(b.team, "ready")
+func _kit(u: Unit, n: String) -> void:
+	if u.addon != "" or not u.data.get("addons", []).has(n): return
+	if not near(u.p2, 45.0).any(func(e): return e.is_b and e.team < 8 and e.done and side[e.team] == side[u.team] and not e.data.has("field")): say(u.team, "Kits are fitted near your buildings", u.p2); return
+	if not players[u.team].pay(Army.ADDONS[n].cost): return
+	u.addon = n; u.fit(); ev(["kt", u.id, n]); snd("build", u.p2)
+func convert(b: Building, t: int) -> void:
+	var old := b.team; Shelter.empty(self, b); b.queue.clear(); b.team = t; b.cap = 0.0; b.target = null; b.fit(); b.tint(0.0); ev(["own", b.id, t]); ev(["q", b.id, b.queue, 0.0])
+	players[old].recount(self); players[t].recount(self); players[t].add_xp(b.data.cost * 0.4, self); say(t, "%s captured" % b.data.name, b.p2); say(old, "The enemy took your %s" % b.data.name, b.p2, true); ring_bell(old, "alarm")
+func announce(b: Building) -> void: say(-1, "%s has a %s" % [players[b.team].name, b.data.name], b.p2, foe(b.team, me))
+func cry(u: Unit) -> void: snd("hurt", u.p2, -6.0)
+
+## People jump out of a burning vehicle, some of them hurt.
+func _bail(e: Unit, team: int, by: Ent) -> void:
+	for u in Shelter.people(e):
+		Shelter.leave(self, u)
+		if e.layer == "air" or randf() < 0.25: kill(u, team, by)
+		else: hurt(u, u.maxhp * randf_range(0.2, 0.9), "blast", team, by)
 
 # --- orders (used by the player and by the computer) ---------------------------------------------------
 
 func can_place(k: String, p: Vector2, yaw: float, team: int) -> bool:
-	var s: Vector2 = Data.BUILDINGS[k].size; var lo := 1e9; var hi := -1e9
+	var s: Vector2 = Data.BUILDINGS[k].size; if Data.BUILDINGS[k].has("line"): s.x -= 2.6 if k != "wire" else 2.4
+	var lo := 1e9; var hi := -1e9
 	if maxf(absf(p.x), absf(p.y)) > Terrain.HALF - 10.0 or not land.visible_to(team, p): return false
 	for j in range(-3, 4):
 		for i in range(-3, 4):
@@ -667,30 +795,38 @@ func has(team: int, k: String) -> bool:
 	return false
 
 func place(k: String, p: Vector2, yaw: float, digger: Unit) -> Building:
-	var d: Dictionary = Data.BUILDINGS[k]
+	var own := players[digger.team]; if not own.d.buildings.has(k): return null
+	var d: Dictionary = own.eff(k)
 	if d.has("needs") and not has(digger.team, d.needs): return null
+	if d.has("super") and has(digger.team, k): return null
 	if not can_place(k, p, yaw, digger.team) or not players[digger.team].pay(d.cost): return null
 	var b := add_building(k, digger.team, p, yaw)
 	for e in near(p, d.size.length() * 0.5 + 3.0):          # own units step aside
 		if e is Unit and e.armor != "air" and land.nav.is_point_solid(land.cell(e.p2)): e.p2 = land.cell_mid(land.free_cell(land.cell(e.p2)))
-	digger.give("build", b.edge(digger.p2), b); return b
+	if digger.order == "build" and is_instance_valid(digger.job) and not digger.job.done: digger.todo.append(b)
+	else: digger.give("build", b.edge(digger.p2), b)
+	return b
 
 func train(b: Building, k: String) -> bool:
-	var d: Dictionary = Data.UNITS[k]; var pl := players[b.team]
+	var pl := players[b.team]
+	if k.begins_with("+"): return _learn(b, k)
+	if not pl.d.units.has(k): return false
+	var d: Dictionary = pl.eff(k)
+	if d.has("hero") and ents.any(func(e): return e.team == b.team and (e.kind == k or (e is Building and e.queue.has(k)))): say(b.team, "%s is already with you" % d.name); return false
 	if not b.done or d.from != b.kind or b.queue.size() >= 8 or (d.has("needs") and not has(b.team, d.needs)): return false
 	if pl.units >= Data.MAX_UNITS: say(b.team, "Your army is full (%d units)" % Data.MAX_UNITS); return false
 	if not pl.pay(d.cost): return false
-	b.queue.append(k); ev(["q", b.id, b.queue, b.qt]); return true
+	b.queue.append(k); pl.made_one(k); ev(["q", b.id, b.queue, b.qt]); return true
 
 func untrain(b: Building, i: int) -> void:
 	if i < 0 or i >= b.queue.size(): return
-	players[b.team].money += Data.UNITS[b.queue[i]].cost; b.queue.remove_at(i)
+	players[b.team].money += players[b.team].item(b.queue[i]).cost; b.queue.remove_at(i)
 	if i == 0: b.qt = 0.0
 	ev(["q", b.id, b.queue, b.qt])
 
 func sell(b: Building) -> void:
 	players[b.team].money += int(b.data.cost * (0.5 if b.done else 1.0 - 0.5 * b.prog))
-	for k in b.queue: players[b.team].money += Data.UNITS[k].cost
+	for k in b.queue: players[b.team].money += players[b.team].item(k).cost
 	Shelter.empty(self, b)
 	kill(b, -1, null)
 
@@ -703,8 +839,8 @@ func deploy(b: Building, k: String) -> void:
 		if layer == "air": p = b.p2 + Vector2(randf_range(-8, 8), randf_range(-4, 4)).rotated(-b.rotation.y)
 		elif layer == "": p = land.cell_mid(land.free_cell(land.cell(out + Vector2(i * 1.3 - n * 0.6, 0)))) + Vector2(randf_range(-0.7, 0.7), randf_range(-0.7, 0.7))
 		var u := add_unit(k, b.team, p, b.rotation.y); u.squad = squads; players[b.team].trained += 1; list.append(u)
-	if k == "truck": send_truck(list[0])
-	elif k == "jet": pass
+	if d.has("haul"): send_truck(list[0])
+	elif d.has("jet"): pass
 	elif b.rally != Vector2.INF: order_move(list, b.rally, false)
 	elif layer == "": order_move(list, out + Vector2(randf_range(-7, 7), -randf_range(3, 9)).rotated(-b.rotation.y), false)
 	ring_bell(b.team, "ready")
@@ -742,7 +878,7 @@ func cmd(n: String, a: Array) -> void:
 	if puppet: Net.send_cmd(n, a)
 	else: do_cmd(me, n, a)
 
-const CMD_ARGS := {"move": [TYPE_ARRAY, TYPE_VECTOR2, TYPE_BOOL], "attack": [TYPE_ARRAY, TYPE_INT], "work": [TYPE_ARRAY, TYPE_INT], "gather": [TYPE_ARRAY, TYPE_INT], "home": [TYPE_ARRAY], "salvage": [TYPE_ARRAY, TYPE_INT], "enter": [TYPE_ARRAY, TYPE_INT], "empty": [TYPE_INT], "stop": [TYPE_ARRAY], "auto": [TYPE_ARRAY, TYPE_BOOL], "train": [TYPE_INT, TYPE_STRING], "untrain": [TYPE_INT, TYPE_INT], "sell": [TYPE_INT], "rally": [TYPE_INT, TYPE_VECTOR2], "place": [TYPE_STRING, TYPE_VECTOR2, TYPE_FLOAT, TYPE_INT], "power": [TYPE_STRING, TYPE_VECTOR2], "buy": [TYPE_STRING], "fly": [TYPE_INT, TYPE_FLOAT], "boom": [TYPE_INT], "unpilot": [TYPE_INT], "quit": []}
+const CMD_ARGS := {"move": [TYPE_ARRAY, TYPE_VECTOR2, TYPE_BOOL], "attack": [TYPE_ARRAY, TYPE_INT], "work": [TYPE_ARRAY, TYPE_INT], "gather": [TYPE_ARRAY, TYPE_INT], "home": [TYPE_ARRAY], "salvage": [TYPE_ARRAY, TYPE_INT], "enter": [TYPE_ARRAY, TYPE_INT], "empty": [TYPE_INT], "stop": [TYPE_ARRAY], "auto": [TYPE_ARRAY, TYPE_BOOL], "train": [TYPE_INT, TYPE_STRING], "untrain": [TYPE_INT, TYPE_INT], "sell": [TYPE_INT], "skill": [TYPE_ARRAY, TYPE_STRING, TYPE_VECTOR2, TYPE_INT], "capture": [TYPE_ARRAY, TYPE_INT], "kit": [TYPE_ARRAY, TYPE_STRING], "super": [TYPE_INT, TYPE_VECTOR2], "scout": [TYPE_INT, TYPE_VECTOR2], "line": [TYPE_STRING, TYPE_VECTOR2, TYPE_VECTOR2, TYPE_INT], "drop": [TYPE_ARRAY], "rally": [TYPE_INT, TYPE_VECTOR2], "place": [TYPE_STRING, TYPE_VECTOR2, TYPE_FLOAT, TYPE_INT], "power": [TYPE_STRING, TYPE_VECTOR2], "buy": [TYPE_STRING], "fly": [TYPE_INT, TYPE_FLOAT], "boom": [TYPE_INT], "unpilot": [TYPE_INT], "quit": []}
 
 func do_cmd(t: int, n: String, a: Array) -> bool:
 	if over or t < 0 or t > 7 or players[t].out or not CMD_ARGS.has(n) or a.size() != CMD_ARGS[n].size(): return false
@@ -756,7 +892,7 @@ func do_cmd(t: int, n: String, a: Array) -> bool:
 		for id in a[0]: if id is int: var e := get_ent(id); if e is Unit and e.team == t: u.append(e)
 		if u.is_empty(): return false
 	var b: Building = null
-	if n in ["train", "untrain", "sell", "rally"]: var e := get_ent(a[0]); if e is Building and e.team == t: b = e
+	if n in ["train", "untrain", "sell", "rally", "super"]: var e := get_ent(a[0]); if e is Building and e.team == t: b = e
 	match n:
 		"move": order_move(u, a[1], a[2])
 		"attack":
@@ -766,24 +902,24 @@ func do_cmd(t: int, n: String, a: Array) -> bool:
 			var rest := u.filter(func(x): return not f.has(x) and x.kind != "droneop"); if not rest.is_empty(): order_move(rest, e.p2, false)
 		"work":
 			var e := get_ent(a[1]); if not (e is Building) or e.team > 7 or foe(e.team, t): return false
-			for x in u: if x.kind == "digger": x.give("build" if not e.done else "repair", e.edge(x.p2), e)
+			for x in u: if x.data.has("builder"): x.give("build" if not e.done else "repair", e.edge(x.p2), e)
 		"gather":
 			if a[1] < 0 or a[1] >= dumps.size(): return false
-			var d: Dictionary = dumps[a[1]]; for x in u: if x.kind == "truck": x.give("gather", d.p + (x.p2 - d.p).normalized() * 7.0, d)
-		"home": for x in u: if x.kind == "truck" and x.load_n > 0: x.order = "gather"; x.phase = "home"; x.job = dumps[0]; x._home()
-		"salvage": for k in wrecks: if k.id == a[1] and k.value > 0: for x in u: if x.kind == "digger": x.give("salvage", k.p, k)
+			var d: Dictionary = dumps[a[1]]; for x in u: if x.data.has("haul"): x.give("gather", d.p + (x.p2 - d.p).normalized() * 7.0, d)
+		"home": for x in u: if x.data.has("haul") and x.load_n > 0: x.order = "gather"; x.phase = "home"; x.job = dumps[0]; x._home()
+		"salvage": for k in wrecks: if k.id == a[1] and k.value > 0: for x in u: if x.data.has("builder"): x.give("salvage", k.p, k)
 		"enter":
-			var e := get_ent(a[1]); if not (e is Building): return false
+			var e := get_ent(a[1]); if e == null or not (e is Building or e.data.has("carry")): return false
 			return Shelter.send(self, u, e)
-		"empty": var e := get_ent(a[0]); if e is Building: Shelter.empty(self, e, t)
+		"empty": var e := get_ent(a[0]); if e and (e is Building or e.team == t): Shelter.empty(self, e, t)
 		"stop": for x in u: x.give("idle"); x.target = null
 		"auto": for x in u: x.auto_drone = a[1]
-		"train": return b != null and Data.UNITS.has(a[1]) and train(b, a[1])
+		"train": return b != null and (Data.UNITS.has(a[1]) or Army.UPGRADES.has(a[1].trim_prefix("+"))) and train(b, a[1])
 		"untrain": if b: untrain(b, a[1])
 		"sell": if b: sell(b)
 		"rally": if b: b.rally = land.clamp_in(a[1])
 		"place":
-			var e := get_ent(a[3]); if not (e is Unit) or e.team != t or e.kind != "digger" or not Data.BUILDINGS.has(a[0]) or place(a[0], a[1], a[2], e) == null: say(t, "Can't build there"); return false
+			var e := get_ent(a[3]); if not (e is Unit) or e.team != t or not e.data.has("builder") or not Data.BUILDINGS.has(a[0]) or place(a[0], a[1], a[2], e) == null: say(t, "Can't build there"); return false
 		"power": return Data.POWERS.has(a[0]) and use_power(t, a[0], land.clamp_in(a[1]))
 		"buy": return Data.POWERS.has(a[0]) and players[t].buy(a[0])
 		"fly":
@@ -791,6 +927,17 @@ func do_cmd(t: int, n: String, a: Array) -> bool:
 			e.halt(); e.order = "idle"; e.launch(null, true, a[1])
 		"boom": var e := get_ent(a[0]); if e is Drone and e.team == t and e.pilot and e.age > 0.6: e.burst_now()
 		"unpilot": var e := get_ent(a[0]); if e is Drone and e.team == t: e.pilot = false
+		"skill":
+			if not Army.ABIL.has(a[1]): return false
+			var tg := get_ent(a[3]); var ab: Dictionary = Army.ABIL[a[1]]; if ab.at == "ent" and (tg == null or not land.visible_to(t, tg.p2) or tg.hidden_from(side[t])): return false
+			for x in u: if Skills.order(self, x, a[1], land.clamp_in(a[2]), tg): return true
+			return false
+		"capture": var e := get_ent(a[1]); if e is Building and not e.civ and foe(e.team, t) and not e.data.has("field"): for x in u: if x.data.has("capture"): x.give("capture", e.edge(x.p2), e)
+		"kit": for x in u: _kit(x, a[1])
+		"super": return b != null and Skills.launch(self, b, land.clamp_in(a[1]))
+		"scout": var e := get_ent(a[0]); if e is Unit and e.team == t and e.kind == "droneop" and e.down <= 0.0 and e.inside == null and e.abil_cd.get("scout", 0.0) <= time: e.scout(a[1])
+		"line": return line(a[0], a[1], a[2], get_ent(a[3]), t)
+		"drop": for x in u: Shelter.empty(self, x, t)
 		"quit": knock_out(t)
 	return true
 
@@ -803,14 +950,14 @@ func apply(a: Array) -> void:
 		"d":
 			if by_id.has(a[2]): return
 			var op := get_ent(a[4]) as Unit; var d := spawn_drone(a[1], a[3], null, op, a[5], a[2])
-			if op: op.drone = d; op.drone_cd = Data.DRONE.reload
+			if op: if op.drone == null: op.drone = d; op.drone_cd = Data.DRONE.reload
 		"k":
 			var e := get_ent(a[1])
 			if e is Unit: e.boom = a[3]
 			var by := get_ent(a[4]); if by: by.downs += 1
 			if e: kill(e, -1, null, a[2])
 		"g": var e := get_ent(a[1]); if e: gone(e)
-		"in": var e := get_ent(a[1]); var b := get_ent(a[2]); if e is Unit and b is Building: Shelter.leave(self, e); Shelter.enter(self, e, b, a[3])
+		"in": var e := get_ent(a[1]); var b := get_ent(a[2]); if e is Unit and b: Shelter.leave(self, e); Shelter.enter(self, e, b, a[3])
 		"out": var e := get_ent(a[1]); if e is Unit: Shelter.leave(self, e); e.p2 = a[2]; e.net_p = a[2]; e.position = land.pos3(a[2]); e.reset_physics_interpolation()
 		"x": blast_fx(a[1], a[2], a[3])
 		"t": if a[1] >= 0 and a[1] < land.trees.size(): fell(land.trees[a[1]], a[2])
@@ -818,12 +965,28 @@ func apply(a: Array) -> void:
 		"cx": for i in crates.size(): if crates[i].id == a[1]: crates[i].node.queue_free(); crates.remove_at(i); break
 		"q": var e := get_ent(a[1]); if e is Building: e.queue.assign(a[2]); e.qt = a[3]
 		"done": var e := get_ent(a[1]); if e is Building and not e.done: e.finish()
-		"st": strike(a[1], a[2], a[3])
+		"st": strike(a[1], a[2], a[3], a[4], a[5], a[6], 0.0)
 		"dump": dumps[a[1]].left = a[2]; show_dump(dumps[a[1]])
 		"wr": for k in wrecks: if k.id == a[1]: k.t = 0.0
 		"say": if a[1] == me or a[1] == -1: message.emit(a[2], a[3], a[4])
 		"bell": if a[1] == me: snd(a[2], Vector2.INF)
 		"vet": var e := get_ent(a[1]); if e: e.level = a[2]; e.maxhp = a[3]
 		"gone": players[a[1]].out = true
+		"cl": Skills.cloud(self, a[1], a[2], a[3], a[4])
+		"bu": Skills.burn(self, a[1], a[2], a[3], a[4], 0.0, NOBODY, null)
+		"pu": Skills.show_pulse(self, a[1], a[2])
+		"sun": sunbeam(a[1], a[2])
+		"zap": var e := get_ent(a[1]); if e: zap(e, a[2])
+		"sh": _sky(a[1], a[2], a[3], a[4], a[5])
+		"fly": flyby(a[1], a[2], a[3], a[4])
+		"dn": var e := get_ent(a[1]); if e is Unit: e.fall()
+		"up": var e := get_ent(a[1]); if e is Unit: e.down = 0.0
+		"mk": var e := get_ent(a[1]); if e: e.marked = time + 15.0
+		"cd": var e := get_ent(a[1]); if e is Unit: e.abil_cd[a[2]] = time + Army.ABIL[a[2]].cool
+		"su": var e := get_ent(a[1]); if e is Building: e.charge = 0.0
+		"rec": var e := get_ent(a[1]); if e is Drone: e.recon = true
+		"kt": var e := get_ent(a[1]); if e: e.addon = a[2]; e.fit()
+		"own": var e := get_ent(a[1]); if e is Building: e.team = a[2]; e.fit(); e.tint(0.0)
+		"ch": var e := get_ent(a[1]); if e is Unit: e.drop(a[2])
 		"sum": for i in 8: players[i].tally = a[1][i]
 		"end": over = true; winner = a[1]; ended.emit(a[1] == side[me])

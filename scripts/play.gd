@@ -100,31 +100,56 @@ func order_at(p: Vector2, e: Ent, attack := false) -> void:
 	if not attack and not (e and w.foe(e.team, w.me)) and e is Building and Shelter.may_enter(w, e, w.me) and u.any(func(x): return x.inf): hud.radio.say("enter")
 	else: hud.radio.answer("attack" if attack or (e and w.foe(e.team, w.me)) else "move", u[0].kind)
 	if e is Building and Shelter.owner(e) >= 0 and w.foe(Shelter.owner(e), w.me): attack = true
+	if e and e is Unit and e.team == w.me and e.data.has("carry") and u.any(func(x): return x.inf and x != e): w.cmd("enter", [ids(u.filter(func(x): return x.inf)), e.id]); mark(e.p2, UI.GREEN); return
 	if e and (w.foe(e.team, w.me) or (e.team == World.NOBODY and attack)): w.cmd("attack", [ids(u), e.id]); mark(e.p2, UI.RED); return
 	if e is Building and w.mine(e) and (not e.done or e.hp < e.maxhp):
-		var dg := u.filter(func(x): return x.kind == "digger")
+		var dg := u.filter(func(x): return x.data.has("builder"))
 		if not dg.is_empty(): w.cmd("work", [ids(dg), e.id]); mark(e.p2, UI.GOLD); return
 	if e is Building and Shelter.may_enter(w, e, w.me):
 		var so := u.filter(func(x): return x.inf)
 		if not so.is_empty(): w.cmd("enter", [ids(so), e.id]); mark(e.p2, UI.GREEN); u = u.filter(func(x): return not x.inf); if u.is_empty(): return
-	var tr := u.filter(func(x): return x.kind == "truck")
-	if e is Building and own(e) and e.kind == "depot" and not tr.is_empty(): w.cmd("home", [ids(tr)]); u = u.filter(func(x): return x.kind != "truck"); tr = []
+	var tr := u.filter(func(x): return x.data.has("haul"))
+	if e is Building and own(e) and e.kind == "depot" and not tr.is_empty(): w.cmd("home", [ids(tr)]); u = u.filter(func(x): return not x.data.has("haul")); tr = []
 	for d in w.dumps:
-		if d.p.distance_to(p) < 7.0 and d.left > 0 and not tr.is_empty(): w.cmd("gather", [ids(tr), d.i]); mark(d.p, UI.GOLD); u = u.filter(func(x): return x.kind != "truck"); break
+		if d.p.distance_to(p) < 7.0 and d.left > 0 and not tr.is_empty(): w.cmd("gather", [ids(tr), d.i]); mark(d.p, UI.GOLD); u = u.filter(func(x): return not x.data.has("haul")); break
 	for k in w.wrecks:
 		if k.p.distance_to(p) < 3.5 and k.t > 0 and k.value > 0:
-			var dg := u.filter(func(x): return x.kind == "digger")
+			var dg := u.filter(func(x): return x.data.has("builder"))
 			if not dg.is_empty(): w.cmd("salvage", [[dg[0].id], k.id]); u.erase(dg[0]); mark(k.p, UI.GOLD); break
 	if not u.is_empty(): w.cmd("move", [ids(u), p, attack]); mark(p, UI.RED if attack else UI.GREEN)
 
 func click_ground(p: Vector2) -> void:
 	if aim == "amove": order_at(p, null, true)
+	elif aim.begins_with("s:"): _use(aim.substr(2), p, pick(mouse()))
+	elif aim.begins_with("super:"): w.cmd("super", [int(aim.substr(6)), p]); mark(p, UI.RED)
+	elif aim == "scout":
+		var o := units().filter(func(x): return x.kind == "droneop"); if not o.is_empty(): w.cmd("scout", [o[0].id, p]); mark(p, UI.GOLD)
+	elif aim == "capture":
+		var e := pick(mouse()); if e is Building and w.foe(e.team, w.me): w.cmd("capture", [ids(units()), e.id]); mark(e.p2, UI.GOLD)
 	elif Data.POWERS.has(aim): w.cmd("power", [aim, p]); mark(p, UI.GOLD)
 	aim = ""
 
 func power(k: String) -> void:
 	if not me().powers.has(k): w.cmd("buy", [k]); return
-	if me().powers[k] <= 0.0: cancel(); aim = k
+	if me().powers[k] <= 0.0 and Data.POWERS[k].has("cool"): cancel(); aim = k
+
+## Use an ability: at once, on a place, or on somebody.
+func skill(n: String) -> void:
+	if Army.ABIL[n].at == "": _use(n, sel[0].p2, null)
+	else: cancel(); aim = "s:" + n
+func _use(n: String, p: Vector2, e: Ent) -> void:
+	if Army.ABIL[n].at == "ent" and (e == null or not w.foe(e.team, w.me)): w.say(w.me, "Click on an enemy"); return
+	w.cmd("skill", [ids(units()), n, p, e.id if e else 0]); mark(p, UI.GOLD)
+func ready_skill(n: String) -> bool: return units().any(func(u): return u.data.get("abil", []).has(n) and u.abil_cd.get(n, 0.0) <= w.time and u.inside == null)
+func aim_radius() -> float:
+	if aim.begins_with("s:"): return {"stun": 7.0, "smoke": 8.5, "pulse": 15.0, "callair": 12.0, "layline": 6.0}.get(aim.substr(2), 3.0)
+	if aim.begins_with("super:"): var b := w.get_ent(int(aim.substr(6))); return Army.SUPER[b.data.super[0]].r if b else 10.0
+	return 14.0 if aim == "scout" else Data.POWERS.get(aim, {}).get("r", 3.0)
+
+func aim_name() -> String:
+	if aim.begins_with("s:"): return Army.ABIL[aim.substr(2)].name
+	if aim.begins_with("super:"): return "Superweapon"
+	return {"scout": "Scout drone", "capture": "Capture building"}.get(aim, Data.POWERS.get(aim, {}).get("name", ""))
 
 func train(k: String) -> void:
 	if sel.size() > 0 and sel[0] is Building: w.cmd("train", [sel[0].id, k]); hud.sig = ""
@@ -136,6 +161,7 @@ func empty() -> void:
 	for e in sel:
 		if e is Building: l[e.id] = true
 		elif e.inside: l[e.inside.id] = true
+		elif not e.holds.is_empty(): l[e.id] = true
 	for i in l: w.cmd("empty", [i])
 func stop() -> void: w.cmd("stop", [ids(units())])
 func ready_op() -> Unit:
@@ -147,13 +173,19 @@ func toggle_auto() -> void:
 	w.cmd("auto", [ids(l), on]); hud.sig = ""
 
 func start_place(k: String) -> void:
-	var d: Dictionary = Data.BUILDINGS[k]
+	var d: Dictionary = me().eff(k)
 	if me().money < d.cost: w.say(w.me, "Not enough money"); return
-	if d.has("needs") and not w.has(w.me, d.needs): w.say(w.me, "Build this first: %s" % Data.BUILDINGS[d.needs].name); return
-	cancel(); place_kind = k; ghost = Node3D.new(); w.add_child(ghost); ghost_mat = StandardMaterial3D.new(); ghost_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; ghost_mat.emission_enabled = true; var m := Art.get_model(k, 1)
+	if d.has("needs") and not w.has(w.me, d.needs): w.say(w.me, "Build this first: %s" % me().eff(d.needs).name); return
+	cancel(); place_kind = k; ghost = Node3D.new(); w.add_child(ghost); ghost_mat = StandardMaterial3D.new(); ghost_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; ghost_mat.emission_enabled = true; var m := Art.get_model(Models.look_of(k, me().d.of), 1)
 	var h := MeshInstance3D.new(); h.mesh = m.hull; h.material_override = ghost_mat; ghost.add_child(h); ghost.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; ghost.position.y = -90
 
+## Space holds the battle still. You can look round and give orders; they start when it goes on.
+var still := false
+func calm() -> void:
+	still = not still; w.set_physics_process(not still); Engine.time_scale = 1.0; w.say(w.me, "Time stands still. Space goes on" if still else "The battle goes on")
+
 func cancel() -> bool:
+	line_a = Vector2.INF
 	if ghost: ghost.queue_free(); ghost = null; place_kind = ""; return true
 	if aim != "": aim = ""; return true
 	return false
@@ -226,19 +258,24 @@ func _button(e: InputEventMouseButton) -> void:
 		MOUSE_BUTTON_WHEEL_DOWN: cam.zoom(-1.0, e.position)
 		MOUSE_BUTTON_LEFT:
 			if e.pressed:
-				if place_kind != "": _place(e.shift_pressed); return
+				if place_kind != "":
+					if Data.BUILDINGS[place_kind].has("line"): line_a = mouse_ground().snapped(Vector2.ONE)
+					else: _place(e.shift_pressed)
+					return
 				if aim != "": click_ground(mouse_ground()); return
 				pressing = true; drag = false; d0 = e.position; d1 = d0
 				if e.double_click:
 					var c := pick(e.position); pressing = false
 					if own(c): select(w.ents.filter(func(x): return x.team == w.me and x.kind == c.kind and x.visible and get_viewport().get_visible_rect().has_point(cam.unproject_position(x.position))))
+			elif line_a != Vector2.INF:
+				var a := line_a; line_a = Vector2.INF; if place_kind != "": _place(e.shift_pressed, a)
 			elif pressing:
 				pressing = false
 				if drag:
 					drag = false; var r := Rect2(d0, d1 - d0).abs(); var l := w.ents.filter(func(x): return x.team == w.me and x is Unit and not x.hid and r.has_point(cam.unproject_position(x.mid())))
 					var more := []
 					for u in l: for q in squad(u): if not more.has(q): more.append(q)
-					var fight := more.filter(func(x): return x.kind != "truck" and x.kind != "digger"); select(fight if not fight.is_empty() else more, e.shift_pressed)
+					var fight := more.filter(func(x): return not x.data.has("haul") and not x.data.has("builder")); select(fight if not fight.is_empty() else more, e.shift_pressed)
 				else:
 					var c := pick(e.position)
 					if c is Building and c.civ: select(Shelter.people(c).filter(own), e.shift_pressed); return
@@ -246,10 +283,14 @@ func _button(e: InputEventMouseButton) -> void:
 		MOUSE_BUTTON_RIGHT:
 			if e.pressed and not cancel(): order_at(mouse_ground(), pick(e.position), e.ctrl_pressed)
 
-func _place(keep: bool) -> void:
+var line_a := Vector2.INF
+func _place(keep: bool, from := Vector2.INF) -> void:
 	var p := mouse_ground().snapped(Vector2.ONE); var dg: Unit = null; var bd := 1e9
-	for u in w.ents: if u.team == w.me and u.kind == "digger" and (u.sel or not units().any(func(x): return x.kind == "digger")): var d: float = u.p2.distance_to(p) + (60.0 if u.order == "build" else 0.0); if d < bd: bd = d; dg = u
+	for u in w.ents: if u.team == w.me and u.data.has("builder") and (u.sel or not units().any(func(x): return x.data.has("builder"))): var d: float = u.p2.distance_to(p) + (60.0 if u.order == "build" else 0.0); if d < bd: bd = d; dg = u
 	if dg == null: cancel(); return
+	if from != Vector2.INF and from.distance_to(p) > 4.0:
+		w.cmd("line", [place_kind, from, p, dg.id]); w.snd("order", Vector2.INF); hud.radio.say("build"); if not keep: cancel()
+		return
 	if not w.can_place(place_kind, p, place_yaw, w.me): w.say(w.me, "Can't build there" if place_kind != "yard" else "A shipyard needs deep water next to it"); return
 	w.cmd("place", [place_kind, p, place_yaw, dg.id]); w.snd("order", Vector2.INF); hud.radio.say("build")
 	if not keep: cancel()
@@ -259,6 +300,7 @@ func _key(e: InputEventKey) -> void:
 	if k == KEY_ESCAPE:
 		if not cancel(): pause(true)
 	elif k == KEY_TAB: place_yaw = wrapf(place_yaw + PI * 0.25, 0, TAU)
+	elif k == KEY_SPACE and not w.net_on: calm()
 	elif k == KEY_SPACE: cam.at = w.last_alert; cam.want = minf(cam.want, 90.0)
 	elif k == KEY_DELETE: sell()
 	elif k >= KEY_1 and k <= KEY_9:
@@ -269,17 +311,26 @@ func _key(e: InputEventKey) -> void:
 			last_key[k] = Time.get_ticks_msec()
 	else:
 		var c := OS.get_keycode_string(k)
-		for n in Data.POWERS: if Data.POWERS[n].key == c and (me().powers.has(n) or me().points >= Data.POWERS[n].cost): power(n); return
+		if hud.pw_open: for n in me().d.powers: if me().d.powers[n].key == c and (me().powers.has(n) or (me().points > 0 and me().can_buy(n))): power(n); return
+		if c == "P" or k == KEY_QUOTELEFT: hud.pw_open = not hud.pw_open; return
 		if sel.is_empty(): return
 		var s := sel[0]
 		if s is Building and s.done:
-			for n in Data.UNITS: if Data.UNITS[n].from == s.kind and Data.UNITS[n].key == c: train(n); return
-		elif s.kind == "digger" and units().all(func(x): return x.kind == "digger"):
-			for n in Data.BUILDINGS: if Data.BUILDINGS[n].key == c: start_place(n); return
+			for n in me().d.units: if me().d.units[n].from == s.kind and me().d.units[n].key == c: train(n); return
+		elif s.data.has("builder") and units().all(func(x): return x.data.has("builder")):
+			for n in me().d.buildings: if Army.FIELD.has(n) == hud.works and me().d.buildings[n].key == c: start_place(n); return
+			if c == "Y": hud.flip()
 		elif c == "A": aim = "amove"
 		elif c == "S" or c == "G": stop()
 		elif c == "F": fly()
 		elif c == "D": toggle_auto()
+		elif c == "R" and units().any(func(x): return x.kind == "droneop"): cancel(); aim = "scout"
+		elif c == "C" and units().any(func(x): return x.data.has("capture")): cancel(); aim = "capture"
+		elif c == "U": empty()
+		elif c == "T" or c == "V":
+			var ab := {}; for x in sel: for q in x.data.get("abil", []): ab[q] = true
+			var l := ab.keys(); if c == "T" and l.size() > 0: skill(l[0])
+			elif c == "V" and l.size() > 1: skill(l[1])
 
 func _process(dt: float) -> void:
 	if w == null: return
@@ -288,7 +339,7 @@ func _process(dt: float) -> void:
 	if sel.size() != n: hud.sig = ""
 	if flying: _fly(dt); return
 	w.look.follow(cam.dist)
-	hud.hint.text = Lang.t("Attack where?") if aim == "amove" else (Lang.f("%s: click the target", Lang.t(Data.POWERS[aim].name)) if aim != "" else (Lang.t("Click to build    Tab turns it    Shift keeps building") if place_kind != "" else ""))
+	hud.hint.text = Lang.t("Attack where?") if aim == "amove" else (Lang.f("%s: click the target", Lang.t(aim_name())) if aim != "" else (Lang.t("Click to build    Tab turns it    Shift keeps building") if place_kind != "" else ""))
 	if ended or paused: return
 	var vs := get_viewport().get_visible_rect().size; var m := mouse(); var v := Vector2(Input.get_axis("ui_left", "ui_right"), Input.get_axis("ui_up", "ui_down"))
 	if Cfg.on("mod_edge") and get_window().has_focus() and not pressing and Rect2(-2, -2, vs.x + 4, vs.y + 4).has_point(m) and not autotest:
@@ -300,7 +351,8 @@ func _process(dt: float) -> void:
 	if v != Vector2.ZERO: cam.pan(v.limit_length() * dt * 1.1)
 	hover = pick(m) if get_viewport().gui_get_hovered_control() == null else null
 	if ghost:
-		var p := mouse_ground().snapped(Vector2.ONE); ghost.position = w.land.pos3(p); ghost.rotation.y = place_yaw; var ok := w.can_place(place_kind, p, place_yaw, w.me); ghost_mat.albedo_color = Color(0.4, 0.9, 0.5, 0.45) if ok else Color(0.95, 0.25, 0.2, 0.45); ghost_mat.emission = ghost_mat.albedo_color * 0.4
+		var p := mouse_ground().snapped(Vector2.ONE); if line_a != Vector2.INF and line_a.distance_to(p) > 4.0: var ld := p - line_a; place_yaw = atan2(-ld.y, ld.x)
+		ghost.position = w.land.pos3(p); ghost.rotation.y = place_yaw; var ok := w.can_place(place_kind, p, place_yaw, w.me); ghost_mat.albedo_color = Color(0.4, 0.9, 0.5, 0.45) if ok else Color(0.95, 0.25, 0.2, 0.45); ghost_mat.emission = ghost_mat.albedo_color * 0.4
 
 # --- pause and end ---------------------------------------------------------------------------------------
 

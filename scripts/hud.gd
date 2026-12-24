@@ -35,7 +35,9 @@ var btns := []
 var shown_money := 0.0
 var radio := Radio.new()
 var hp_was := {}
-const TIPS := [["generator", "Select a digger (yellow) and build a Generator"], ["depot", "Build a Supply depot close to the crates"], ["barracks", "Build a Barracks and train a Rifle team"], ["town", "Send riflemen to a flag to take the town"], ["factory", "Build a Vehicle factory"], ["win", "Destroy every enemy building"]]
+const TIPS := [["generator", "Select your builder and build: %s"], ["depot", "Close to the crates, build: %s"], ["barracks", "Train riflemen in: %s"], ["town", "Send riflemen to a flag to take the town"], ["factory", "For vehicles, build: %s"], ["win", "Destroy every enemy building"]]
+var works := false            # builder: buildings or field works
+var pw_open := false
 
 func setup(play: Play) -> void:
 	g = play; w = g.w; layer = 5; process_mode = PROCESS_MODE_ALWAYS
@@ -155,17 +157,19 @@ func _tips() -> void:
 	var first := true
 	for i in TIPS.size():
 		var k: String = TIPS[i][0]; var done: bool = w.towns.any(func(q): return q.owner == w.me) if k == "town" else (w.over if k == "win" else w.has(w.me, k)); var l: Label = tips.get_child(i)
-		l.visible = not done and (first or k == "win"); l.text = Lang.t("Next:" if first and k != "win" else "Goal:") + "  " + Lang.t(TIPS[i][1]); l.add_theme_color_override("font_color", UI.GOLD if first else UI.DIM); l.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.8)); l.add_theme_constant_override("shadow_outline_size", 2)
+		l.visible = not done and (first or k == "win"); l.text = Lang.t("Next:" if first and k != "win" else "Goal:") + "  " + (Lang.t(TIPS[i][1]) if not TIPS[i][1].contains("%s") else Lang.f(TIPS[i][1], Lang.t(g.me().eff(k).name))); l.add_theme_color_override("font_color", UI.GOLD if first else UI.DIM); l.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.8)); l.add_theme_constant_override("shadow_outline_size", 2)
 		if not done: first = false
 
 func _powers(p: P) -> void:
 	if pw_box.get_child_count() == 0:
-		for k in Data.POWERS:
-			var b := UI.button("", func(): g.power(k), 18, 220); b.alignment = HORIZONTAL_ALIGNMENT_LEFT; b.tooltip_text = Lang.t(Data.POWERS[k].desc); b.set_meta("k", k); pw_box.add_child(b)
+		var head := UI.button("", func(): pw_open = not pw_open, 18, 220); head.alignment = HORIZONTAL_ALIGNMENT_LEFT; pw_box.add_child(head)
+		for k in p.d.powers:
+			var b := UI.button("", func(): g.power(k), 17, 220); b.alignment = HORIZONTAL_ALIGNMENT_LEFT; b.tooltip_text = Lang.t(Data.POWERS[k].desc); b.set_meta("k", k); pw_box.add_child(b)
 	for b in pw_box.get_children():
-		var k: String = b.get_meta("k"); var d: Dictionary = Data.POWERS[k]; var own := p.powers.has(k); var key: String = "[%s]  " % d.key if Cfg.on("mod_hotkeys") else ""
-		b.visible = own or p.points >= d.cost; b.disabled = own and p.powers[k] > 0.0
-		b.text = key + Lang.t(d.name) + ("" if own and p.powers[k] <= 0.0 else ("   %ds" % int(p.powers[k]) if own else "   " + Lang.f("unlock (%d)", d.cost)))
+		if not b.has_meta("k"): b.text = "[P]  " + Lang.t("Command") + ("   " + Lang.f("points: %d", p.points) if p.points > 0 else ""); b.add_theme_color_override("font_color", UI.GOLD if p.points > 0 else UI.INK); continue
+		var k: String = b.get_meta("k"); var d: Dictionary = p.d.powers[k]; var own := p.powers.has(k); var key: String = "[%s]  " % d.key if Cfg.on("mod_hotkeys") else ""
+		var more: bool = p.points > 0 and p.can_buy(k); b.visible = (pw_open and (own or p.rank + 1 >= d.rank)) or (own and p.powers[k] <= 0.0); b.disabled = own and p.powers[k] > 0.0 or (not own and not more)
+		b.text = key + Lang.t(d.name) + ("" if own and p.powers[k] <= 0.0 else ("   %ds" % int(p.powers[k]) if own else "   " + Lang.t("unlock")))
 
 func _selection() -> void:
 	var s := g.sel; var k := "" if s.is_empty() else ("%s%d" % [s[0].kind, s.size()]); var b: Building = s[0] if s.size() == 1 and s[0] is Building else null
@@ -179,7 +183,8 @@ func _selection() -> void:
 	if s.size() == 1 and e is Unit and e.inf: desc_l.text += "    " + Lang.t("In a trench" if e.inside and not e.hid else ("Inside" if e.hid else ("In cover" if not e.guards.is_empty() else "")))
 	if s.size() == 1 and (not b or b.done): desc_l.text += _facts(e)
 	if b:
-		prog.visible = not b.done or not b.queue.is_empty(); prog.value = b.prog if not b.done else (b.qt / Data.UNITS[b.queue[0]].time if not b.queue.is_empty() else 0.0)
+		prog.visible = not b.done or not b.queue.is_empty(); prog.value = b.prog if not b.done else (b.qt / g.me().item(b.queue[0]).time if b.team == w.me and not b.queue.is_empty() else 0.0)
+		if b.data.has("super") and b.done: prog.visible = true; prog.value = b.charge / b.data.super[1]
 		if not b.done: desc_l.text = Lang.f("Under construction  %d %%", int(b.prog * 100))
 	else: prog.visible = false
 	var pl := g.me()
@@ -188,7 +193,7 @@ func _selection() -> void:
 ## Weapon, speed and sight of one selected unit or building.
 func _facts(e: Ent) -> String:
 	var l := []; var wp: Dictionary = e.weap if e.kind != "droneop" else Data.DRONE
-	if wp.has("dmg"): l.append(Lang.f("Damage %d", roundi(wp.dmg * e.vet().dmg * wp.get("burst", 1)))); l.append(Lang.f("Range %d m", roundi(wp.range if e.kind != "droneop" else e.drone_range())))
+	if wp.has("dmg"): l.append(Lang.f("Damage %d", roundi(wp.dmg * e.vet().dmg * e.m_dmg * wp.get("burst", 1)))); l.append(Lang.f("Range %d m", roundi(wp.range * e.m_rng if e.kind != "droneop" else e.drone_range())))
 	if e is Unit: l.append(Lang.f("Speed %d km/h", roundi(e.data.speed * 3.6)))
 	l.append(Lang.f("Sight %d m", roundi(w.sight_of(e))))
 	if e.downs > 0: l.append(Lang.f("Kills %d", e.downs))
@@ -199,41 +204,57 @@ func _rebuild(b: Building) -> void:
 	for c in grid.get_children() + chips.get_children() + qbox.get_children(): c.queue_free()
 	btns.clear(); bar.visible = not g.sel.is_empty()
 	if g.sel.is_empty(): return
-	var small := Cfg.on("mod_compact"); var e := g.sel[0]; portrait.texture = Icons.tex.get(e.kind); portrait.custom_minimum_size = Vector2(96, 76) if small else Vector2(150, 120); grid.columns = 9 if small else 7
+	var small := Cfg.on("mod_compact"); var e := g.sel[0]; portrait.texture = Icons.tex.get(_ic(e)); portrait.custom_minimum_size = Vector2(96, 76) if small else Vector2(150, 120); grid.columns = 9 if small else 7
 	var kinds := {}
 	for x in g.sel: kinds[x.kind] = kinds.get(x.kind, 0) + 1
 	name_l.text = Lang.t(e.data.name) if kinds.size() == 1 else Lang.f("%d units", g.sel.size())
-	if e.kind == "rifle" or e.kind == "rpg": if kinds.size() == 1: name_l.text += "  x%d" % g.sel.size()
+	if e.data.has("inf"): if kinds.size() == 1: name_l.text += "  x%d" % g.sel.size()
 	if g.sel.size() > 1: desc_l.text = Lang.t(e.data.get("desc", "")) if kinds.size() == 1 else ""
 	if kinds.size() > 1:
 		for k in kinds: var h := VBoxContainer.new(); var i := TextureRect.new(); i.texture = Icons.tex.get(k); i.custom_minimum_size = Vector2(48, 38); i.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; h.add_child(i); h.add_child(UI.label(str(kinds[k]), 16, UI.DIM)); chips.add_child(h)
 	if e.team != w.me: return
 	if b:
 		if b.done:
-			for k in Data.UNITS: if Data.UNITS[k].from == b.kind: var d: Dictionary = Data.UNITS[k]; _cmd(k, d.name, d.cost, d.key, d.desc + ("\nNeeds: " + Data.BUILDINGS[d.needs].name if d.has("needs") else ""), g.train.bind(k), func(p): return p.money >= d.cost and (not d.has("needs") or w.has(w.me, d.needs)) and b.queue.size() < 8)
-			for i in b.queue.size(): var q := Button.new(); q.icon = Icons.tex.get(b.queue[i]); q.expand_icon = true; q.custom_minimum_size = Vector2(46, 40); q.tooltip_text = Lang.t("Click to cancel and get the money back"); q.focus_mode = Control.FOCUS_NONE; q.pressed.connect(func(): g.untrain(b, i)); qbox.add_child(q)
+			var pl := g.me()
+			if b.data.has("super"): _cmd("", "Launch", 0, "", b.data.desc, func(): g.cancel(); g.aim = "super:%d" % b.id, func(_p): return b.charge >= b.data.super[1])
+			for k in pl.d.units: if pl.d.units[k].from == b.kind and (k not in ["boat", "ship"] or w.land.has_sea): var d: Dictionary = pl.eff(k); _cmd(k, d.name, d.cost, d.key, d.desc + ("\nNeeds: " + pl.eff(d.needs).name if d.has("needs") else ""), g.train.bind(k), func(p): return p.money >= d.cost and p.lacks(d, w) == "" and b.queue.size() < 8)
+			for k in pl.d.ups: if pl.d.ups[k].at == b.kind and not pl.ups.has(k) and not b.queue.has("+" + k): var d: Dictionary = pl.d.ups[k]; _cmd("", d.name, d.cost, "", d.desc, g.train.bind("+" + k), func(p): return p.money >= d.cost and b.queue.size() < 8, true)
+			for i in b.queue.size():
+				var q := Button.new(); q.icon = Icons.tex.get(b.queue[i]); if q.icon == null: q.text = "+"
+				q.expand_icon = true; q.custom_minimum_size = Vector2(46, 40); q.tooltip_text = Lang.t("Click to cancel and get the money back"); q.focus_mode = Control.FOCUS_NONE; q.pressed.connect(func(): g.untrain(b, i)); qbox.add_child(q)
 		if Shelter.room(b) > 0 and not Shelter.people(b).is_empty(): _cmd("", "Everyone out", 0, "", "Soldiers leave", g.empty, func(_p): return true)
 		_cmd("", "Sell" if b.done else "Cancel", 0, "Del", "Get part of the cost back", g.sell, func(_p): return true)
-	elif kinds.has("digger") and kinds.size() == 1:
-		for k in Data.BUILDINGS:
+	elif e.data.has("builder") and kinds.size() == 1:
+		_cmd("", "Buildings" if works else "Field works", 0, "Y", "Trenches, wire, mines, nets and nests. Pull a line with the mouse" if not works else "Buildings of the base", flip, func(_p): return true)
+		for k in g.me().d.buildings:
+			if Army.FIELD.has(k) != works: continue
 			if k == "yard" and not w.land.has_sea: continue
-			var d: Dictionary = Data.BUILDINGS[k]; _cmd(k, d.name, d.cost, d.key, d.desc + "\nPower %+d" % d.power + ("\nNeeds: " + Data.BUILDINGS[d.needs].name if d.has("needs") else ""), g.start_place.bind(k), func(p): return p.money >= d.cost and (not d.has("needs") or w.has(w.me, d.needs)))
+			var d: Dictionary = g.me().eff(k); _cmd(k if Army.FIELD.has(k) else k + "@" + Models.look_of(k, g.me().d.of), d.name, d.cost, d.key, d.desc + ("\nPower %+d" % d.power if d.power != 0 else "") + ("\nNeeds: " + g.me().eff(d.needs).name if d.has("needs") else ""), g.start_place.bind(k), func(p): return p.money >= d.cost and (not d.has("needs") or w.has(w.me, d.needs)))
 	else:
 		_cmd("", "Attack move", 0, "A", "Fight everything on the way", func(): g.aim = "amove", func(_p): return true); _cmd("", "Stop", 0, "S", "Stop and hold here", g.stop, func(_p): return true)
 		if g.sel.any(func(x): return x is Unit and x.inside != null): _cmd("", "Leave", 0, "", "Come out of the building or trench", g.empty, func(_p): return true)
 		if kinds.has("droneop"):
-			_cmd("drone", "Fly FPV", 0, "F", "Fly the drone yourself. Ready every %d seconds" % int(Data.DRONE.reload), g.fly, func(_p): return g.ready_op() != null)
+			_cmd("drone", "Fly FPV", 0, "F", "Fly the drone yourself. Ready every %d seconds" % int(Data.DRONE.reload), g.fly, func(_p): return g.ready_op() != null); _cmd("", "Scout drone", 0, "R", "A second drone that watches a place and finds hidden enemies", func(): g.cancel(); g.aim = "scout", func(_p): return g.units().any(func(x): return x.kind == "droneop" and x.abil_cd.get("scout", 0.0) <= w.time))
 			_cmd("", "Auto: on" if g.sel.any(func(x): return x.kind == "droneop" and x.auto_drone) else "Auto: off", 0, "D", "Operators launch drones by themselves", g.toggle_auto, func(_p): return true)
+		var ab := {}; var kt := {}
+		for x in g.sel:
+			for n in x.data.get("abil", []): ab[n] = true
+			if x.addon == "": for n in x.data.get("addons", []): kt[n] = true
+		for n in ab: var a: Dictionary = Army.ABIL[n]; _cmd("", a.name, 0, "T" if ab.keys()[0] == n else "V", a.desc + "\nEvery %d seconds" % int(a.cool), g.skill.bind(n), func(_p): return g.ready_skill(n), true)
+		if g.sel.any(func(x): return x.data.has("capture")): _cmd("", "Capture building", 0, "C", "Riflemen take over an enemy building", func(): g.cancel(); g.aim = "capture", func(_p): return true)
+		if g.sel.any(func(x): return x.data.has("carry") and not x.holds.is_empty()): _cmd("", "Unload", 0, "U", "Soldiers get out here", g.empty, func(_p): return true)
+		for n in kt: var a: Dictionary = Army.ADDONS[n]; _cmd("", a.name, a.cost, "", a.desc + "\nFitted near your buildings", func(): w.cmd("kit", [g.ids(g.units()), n]); sig = "", func(p): return p.money >= a.cost, true)
 
-func _cmd(ic: String, n: String, cost: int, key: String, tip: String, f: Callable, can: Callable) -> void:
+func _cmd(ic: String, n: String, cost: int, key: String, tip: String, f: Callable, can: Callable, special := false) -> void:
 	var small := Cfg.on("mod_compact"); var b := Button.new(); b.custom_minimum_size = Vector2(84, 62) if small else Vector2(118, 92); b.focus_mode = Control.FOCUS_NONE; b.tooltip_text = Lang.t(n) + ("   $%d" % cost if cost > 0 else "") + "\n" + Lang.t(tip); b.pressed.connect(func(): w.snd("click", Vector2.INF); f.call()); b.clip_contents = true
-	if ic != "": var i := TextureRect.new(); i.texture = Icons.tex.get(ic); i.set_anchors_preset(Control.PRESET_FULL_RECT); i.offset_bottom = -24 if not small else -8; i.offset_top = 3; i.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; i.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED; i.mouse_filter = Control.MOUSE_FILTER_IGNORE; b.add_child(i)
+	if ic != "": var i := TextureRect.new(); i.texture = Icons.tex.get(ic, Icons.tex.get(ic.get_slice("@", 1) if ic.contains("@") else ic)); i.set_anchors_preset(Control.PRESET_FULL_RECT); i.offset_bottom = -24 if not small else -8; i.offset_top = 3; i.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; i.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED; i.mouse_filter = Control.MOUSE_FILTER_IGNORE; b.add_child(i)
 	var l := UI.label(n, 13 if small else 15); l.set_anchors_preset(Control.PRESET_BOTTOM_WIDE if ic != "" else Control.PRESET_FULL_RECT); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; l.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM if ic != "" else VERTICAL_ALIGNMENT_CENTER; l.offset_bottom = -4; l.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	if small and ic != "": l.text = ""
 	else: _fit(l, 80.0 if small else 114.0)
 	b.add_child(l)
 	if Cfg.on("mod_hotkeys"): var q := UI.label(key, 15, UI.GOLD, true); q.position = Vector2(7, 3); b.add_child(q)
 	if cost > 0: var c := UI.label(str(cost), 14, UI.DIM); c.set_anchors_preset(Control.PRESET_TOP_RIGHT); c.offset_left = -50; c.offset_right = -6; c.offset_top = 3; c.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; b.add_child(c)
+	if special: l.add_theme_color_override("font_color", UI.GOLD)
 	b.disabled = not can.call(g.me()); grid.add_child(b); btns.append([b, can])
 
 ## Smaller letters when a word is longer than its button.
@@ -255,7 +276,7 @@ func _overlay() -> void:
 		if w.foe(e.team, w.me): c = Color(0.95, 0.35, 0.28)
 		over.draw_rect(Rect2(p.x - wd * 0.5 - 1, p.y - 1, wd + 2, 5), Color(0, 0, 0, 0.65)); over.draw_rect(Rect2(p.x - wd * 0.5, p.y, wd * f, 3), c)
 		for i in e.level: over.draw_colored_polygon(PackedVector2Array([p + Vector2(-wd * 0.5 + i * 9, -4), p + Vector2(-wd * 0.5 + 4 + i * 9, -10), p + Vector2(-wd * 0.5 + 8 + i * 9, -4)]), UI.GOLD)
-		if e.sel and e.kind == "truck" and e.load_n > 0: for i in e.load_n: over.draw_rect(Rect2(p.x - wd * 0.5 + i * 7, p.y + 6, 5, 5), UI.GOLD)
+		if e.sel and e.data.has("haul") and e.load_n > 0: for i in e.load_n: over.draw_rect(Rect2(p.x - wd * 0.5 + i * 7, p.y + 6, 5, 5), UI.GOLD)
 	for e in w.ents:                                       # one mark for each place in an occupied house, bunker or trench
 		if not e.is_b or e.holds.is_empty() or not (w.land.visible_to(w.me, e.p2)): continue
 		var n := Shelter.people(e).size(); if n == 0: continue
@@ -267,7 +288,7 @@ func _overlay() -> void:
 	if Cfg.on("mod_ranges"):
 		var n := 0
 		for e in g.sel:
-			var rg: float = e.weap.get("range", 0.0) if e.kind != "droneop" else e.drone_range()
+			var rg: float = e.weap.get("range", 0.0) * e.m_rng if e.kind != "droneop" else e.drone_range()
 			if rg <= 0.0 or (e is Unit and e.inf and n > 0 and e.kind != "droneop"): continue
 			n += 1; if n > 5: break
 			_circle(e.p2, rg, Color(1, 1, 1, 0.28)); if e.weap.has("min"): _circle(e.p2, e.weap.min, Color(1, 0.4, 0.3, 0.3))
@@ -276,7 +297,35 @@ func _overlay() -> void:
 		if b.rally != Vector2.INF: var a := cam.unproject_position(b.position); var c := cam.unproject_position(w.land.pos3(b.rally)); over.draw_dashed_line(a, c, Color(1, 1, 1, 0.5), 1.5, 8); over.draw_circle(c, 5, UI.GREEN)
 	for m in g.marks: _circle(m[0], 0.6 + m[1] * 2.6, Color(m[2], m[1] * 2.0))
 	if g.drag: var r := Rect2(g.d0, g.d1 - g.d0).abs(); over.draw_rect(r, Color(0.7, 0.9, 1.0, 0.10)); over.draw_rect(r, Color(0.8, 0.95, 1.0, 0.8), false, 1.2)
-	if g.aim != "" and g.aim != "amove" and Data.POWERS.has(g.aim): _circle(g.mouse_ground(), 9.0 if g.aim == "drop" else (26.0 if g.aim == "strike" else 32.0), UI.GOLD)
+	if g.aim != "" and g.aim != "amove": _circle(g.mouse_ground(), g.aim_radius(), UI.GOLD)
+	_signs()
+
+func _ic(e: Ent) -> String: return e.kind if not (e is Building) or e.civ or Icons.tex.has(e.kind) and e.kind == e.mdl else e.kind + "@" + e.mdl
+func flip() -> void: works = not works; sig = ""
+
+## Small marks: wounded men with their time, incoming drones, hidden own units, superweapon clocks, unspent orders.
+func _signs() -> void:
+	var cam := g.cam; var f := UI.theme.default_font
+	for e in w.ents:
+		if not e.visible or e.team > 7: continue
+		var ours: bool = not w.foe(e.team, w.me)
+		if e is Drone and not ours:
+			if cam.is_position_behind(e.position): continue
+			var p := cam.unproject_position(e.position); var c := Color(1.0, 0.25, 0.15, 0.9)
+			for s in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]: over.draw_line(p + s * 13.0, p + s * 13.0 - Vector2(s.x * 6.0, 0), c, 2.0); over.draw_line(p + s * 13.0, p + s * 13.0 - Vector2(0, s.y * 6.0), c, 2.0)
+		elif e is Unit and e.down > 0.0 and ours:
+			var p := cam.unproject_position(e.position + Vector3(0, 1.0, 0)); var c := UI.RED if e.down < 14.0 else UI.GOLD
+			over.draw_circle(p, 9.0, Color(0, 0, 0, 0.6)); over.draw_rect(Rect2(p - Vector2(5.5, 1.7), Vector2(11, 3.4)), Color.WHITE); over.draw_rect(Rect2(p - Vector2(1.7, 5.5), Vector2(3.4, 11)), Color.WHITE)
+			over.draw_arc(p, 11.5, -PI / 2, -PI / 2 + TAU * clampf(e.down / Data.DOWN_TIME, 0, 1), 28, c, 2.5); if e.aid > 0.01: over.draw_arc(p, 14.5, -PI / 2, -PI / 2 + TAU * minf(1.0, e.aid), 28, UI.GREEN, 2.5)
+		elif e.cloaked and ours and not e.is_b and (e.sel or cam.dist < 90.0):
+			var p := cam.unproject_position(e.position + Vector3(0, 2.7 if e.armor == "infantry" else 4.0, 0)); over.draw_arc(p, 6.0, PI * 1.15, PI * 1.85, 10, Color(0.8, 0.95, 1.0, 0.9), 2.0); over.draw_circle(p + Vector2(0, -3.4), 2.0, Color(0.8, 0.95, 1.0, 0.9)); over.draw_line(p + Vector2(-6, 2), p + Vector2(6, -8), Color(0.8, 0.95, 1.0, 0.9), 1.6)
+		if e is Building and e.cap > 0.02: var p := cam.unproject_position(e.position + Vector3(0, e.height_top() + 2.0, 0)); over.draw_arc(p, 16.0, -PI / 2, -PI / 2 + TAU * e.cap, 32, w.colors[e.cap_by].lightened(0.4), 5.0)
+	var y := 0
+	for e in w.ents:
+		if not (e is Building) or not e.done or not e.data.has("super"): continue
+		if w.foe(e.team, w.me) and not e.known: continue
+		var left: float = e.data.super[1] - e.charge; var tx := "%s  %s" % [Lang.t(e.data.name), "%d:%02d" % [int(left) / 60, int(left) % 60] if left > 0.5 else Lang.t("ready")]
+		over.draw_string_outline(f, Vector2(over.size.x - 330, over.size.y - 40 - y * 24), tx, HORIZONTAL_ALIGNMENT_RIGHT, 314, 18, 5, Color(0, 0, 0, 0.7)); over.draw_string(f, Vector2(over.size.x - 330, over.size.y - 40 - y * 24), tx, HORIZONTAL_ALIGNMENT_RIGHT, 314, 18, w.colors[e.team].lightened(0.45)); y += 1
 
 func _circle(c: Vector2, r: float, col: Color) -> void:
 	var pts := PackedVector2Array(); var n := 56

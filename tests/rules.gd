@@ -9,7 +9,7 @@ func t(name: String, c: bool, extra: Variant = "") -> void:
 func run(sec: float) -> void: for i in int(sec * 30): w.step(1.0 / 30)
 func fresh(season := "summer", tod := "day") -> void:
 	if w: w.free()
-	w = World.new(); add_child(w); w.set_physics_process(false); w.setup(World.duel("river", season, tod, 1, 0))
+	w = World.new(); add_child(w); w.set_physics_process(false); w.setup(World.duel("river", season, tod, 1, 0)); w.wounded = false
 ## A strip of open ground (from, to) of this length near p: no houses or trees on it.
 func strip(p: Vector2, ln: float) -> Array:
 	for rad in range(0, 100, 6):
@@ -27,9 +27,10 @@ func _ready() -> void:
 	var t0 := Time.get_ticks_msec(); var part := 0
 	for a in OS.get_cmdline_user_args(): if a.begins_with("part="): part = int(a.trim_prefix("part="))
 	if part < 2: battle()
-	if part != 1 and part != 3: seasons()
-	if part != 1 and part != 2: shelter()
-	if part != 1 and part != 2: eight()
+	if part == 0 or part == 2: seasons()
+	if part == 0 or part == 3: shelter(); eight()
+	if part >= 40: armies(Army.COUNTRIES.keys()[part - 40])
+	if part == 5: care()
 	print("RULES part ", part, " ok=", ok, " bad=", bad, " ms=", Time.get_ticks_msec() - t0); get_tree().quit(bad)
 
 func battle() -> void:
@@ -77,7 +78,7 @@ func battle() -> void:
 	# town
 	clear_units(); var rf := w.add_unit("rifle", 0, w.towns[0].p + Vector2(3, 3)); run(10); t("town captured", w.towns[0].owner == 0); m0 = pl.earned; run(11); t("town pays", pl.earned > m0)
 	# powers
-	pl.points = 5; t("buy power", pl.buy("strike") and pl.points == 4); t("not twice", not pl.buy("strike")); pl.buy("drop"); pl.buy("swarm")
+	pl.set_army("usa"); pl.points = 5; pl.rank = 0; t("no power above the rank", not pl.buy("strike")); pl.rank = 1; t("buy power", pl.buy("strike") and pl.points == 4); t("a second level", pl.buy("strike") and not pl.buy("strike")); t("not from another country", not pl.buy("swarm"))
 	var hs := w.near(Vector2(-60, 60), 0.0).size(); var v := []; for i in 5: v.append(w.add_unit("truck", 1, Vector2(-70 + i * 5, 70)))
 	w.refresh(); t("strike used", w.use_power(0, "strike", Vector2(-60, 70))); t("cooldown", not w.use_power(0, "strike", Vector2(-60, 70))); run(8); var dead := 0
 	for x in v: if not is_instance_valid(x) or x.dead: dead += 1
@@ -103,7 +104,7 @@ func battle() -> void:
 
 func at(id: String, season := "summer", tod := "day", mask := 0) -> void:
 	if w: w.free()
-	w = World.new(); add_child(w); w.set_physics_process(false); w.setup(World.duel(id, season, tod, 1, mask))
+	w = World.new(); add_child(w); w.set_physics_process(false); w.setup(World.duel(id, season, tod, 1, mask)); w.wounded = false
 
 func seasons() -> void:
 	# ways across the river, by season
@@ -190,3 +191,72 @@ func eight() -> void:
 	run(1); t("not over while one enemy is left", not w.over)
 	for e in w.ents.duplicate(): if e is Building and e.team == 7: w.hurt(e, 99999, "blast", 0, null)
 	run(1); t("team wins", w.over and w.winner == 0, [w.over, w.winner])
+
+## Two empty armies of the wanted kind, rich and with every rank, on open ground.
+func rich(a: String, b := "uz") -> void:
+	if w: w.free()
+	w = World.new(); add_child(w); w.set_physics_process(false); var c := World.duel("river", "summer", "day", 1, 0); c.players[0].army = a; c.players[1].army = b; w.setup(c); w.players[0].money = 200000; w.players[0].rank = 4; w.players[0].points = 60
+
+## Every army can really build, train, learn, launch and call everything it is promised.
+func armies(land: String) -> void:
+	for a in Army.list():
+		if Army.country(a) != land: continue
+		rich(a); var pl := w.players[0]; var home := pl.home; var blds := {}; var i := 0
+		for k in pl.d.buildings:
+			var d: Dictionary = pl.eff(k); if d.has("needs"): t(a + " " + k + " needs something it can build", pl.d.buildings.has(d.needs), d.needs)
+			t(a + " " + k + " has a place", d.has("size") and d.cost > 0 and d.has("desc"))
+			if k == "yard": continue
+			blds[k] = w.add_building(k, 0, home + Vector2.from_angle(i * 2.4) * (24.0 + i * 1.5) if k != "hq" else home + Vector2(0, 30), 0.0, true); i += 1
+		run(0.3)
+		for k in pl.d.units:
+			var d: Dictionary = pl.eff(k); if d.from == "yard": continue
+			t(a + " " + k + " comes from a building it has", blds.has(d.from), d.from); if not blds.has(d.from): continue
+			t(a + " trains " + k, w.train(blds[d.from], k), [d.get("needs", ""), blds[d.from].queue.size()]); blds[d.from].queue.clear(); w.deploy(blds[d.from], k)
+		for n in pl.d.ups: var at2: String = pl.d.ups[n].at; t(a + " learns " + n, blds.has(at2) and w.train(blds[at2], "+" + n), at2); if blds.has(at2): blds[at2].queue.clear(); w.learned(blds[at2], n)
+		run(1.0); var kinds := {}; for e in w.ents: if e.team == 0 and e is Unit: kinds[e.kind] = true
+		for k in pl.d.units: if pl.d.units[k].from != "yard": t(a + " " + k + " is there", kinds.has(k))
+		var foes := []; for q in 6: foes.append(w.add_unit(["tank", "gun", "rifle"][q % 3], 1, home + Vector2(34 + q * 3, 0)))
+		w.refresh()
+		for n in pl.d.powers: t(a + " buys " + n, pl.buy(n)); if pl.powers.has(n) and Army.POWERS[n].has("cool"): t(a + " uses " + n, w.use_power(0, n, home + Vector2(40, 0)))
+		for e in w.ents.duplicate():
+			if not (e is Unit) or e.team != 0: continue
+			for n in e.data.get("abil", []): if Skills.ready(w, e, n): Skills.order(w, e, n, home + Vector2(36, 0), foes[0] if is_instance_valid(foes[0]) and not foes[0].dead else null)
+			for n in e.data.get("addons", []): if e.addon == "": w._kit(e, n)
+		var sup: Building; for k in blds: if Data.BUILDINGS[k].has("super"): sup = blds[k]
+		t(a + " has a superweapon", sup != null); run(1.0)
+		if sup and not sup.dead: sup.charge = 999.0; t(a + " fires it", Skills.launch(w, sup, home + Vector2(44, 0)))
+		run(12.0); t(a + " hits the enemy", foes.any(func(e): return not is_instance_valid(e) or e.dead or e.hp < e.maxhp))
+		print(a, ": ", pl.d.units.size(), " units, ", pl.d.buildings.size(), " buildings, ", pl.d.ups.size(), " upgrades, ", pl.d.powers.size(), " powers")
+
+func care() -> void:
+	# a soldier falls, a medic brings him back
+	fresh(); w.wounded = true; clear_units(); var L := strip(Vector2(-100, 70), 40.0); seed(4); var men := []
+	for i in 12: men.append(w.add_unit("rifle", 0, L[0] + Vector2(i % 4, i / 4) * 2.0))
+	var md := w.add_unit("medic", 0, L[0] + Vector2(8, 0)); for u in men: w.hurt(u, 61.0, "bullet", 1, null)
+	var lie: Array = men.filter(func(u): return is_instance_valid(u) and not u.dead and u.down > 0.0); t("some soldiers are wounded, not dead", lie.size() >= 3, lie.size()); t("the wounded do not count as fighters", lie.all(func(u): return u.find_target(50.0) == null))
+	run(38); var up: int = lie.filter(func(u): return is_instance_valid(u) and not u.dead and u.down <= 0.0).size(); t("the medic brings men back", up >= 2, [up, md.order, md.p2])
+	clear_units(); men = []; for i in 12: men.append(w.add_unit("rifle", 0, L[0] + Vector2(i % 4, i / 4) * 2.0))
+	for u in men: w.hurt(u, 61.0, "bullet", 1, null)
+	run(60); t("without help they die", men.all(func(u): return not is_instance_valid(u) or u.dead or u.down <= 0.0), men.filter(func(u): return is_instance_valid(u) and u.down > 0.0).size())
+	# riding in vehicles
+	rich("usa"); clear_units(); var st := w.add_unit("us_stryker", 0, L[0]); men = []; for i in 4: men.append(w.add_unit("us_rifles", 0, L[0] + Vector2(6, i * 1.5)))
+	w.refresh(); w.do_cmd(0, "enter", [men.map(func(u): return u.id), st.id]); run(8); t("soldiers get into the carrier", Shelter.people(st).size() == 4, Shelter.people(st).size()); st.give("move", L[1]); run(9); t("they travel with it", men.all(func(u): return is_instance_valid(u) and u.p2.distance_to(st.p2) < 5.0) and st.p2.distance_to(L[0]) > 15.0, [st.p2, L])
+	w.do_cmd(0, "empty", [st.id]); run(1); t("and get out again", men.all(func(u): return is_instance_valid(u) and u.inside == null)); var he := w.add_unit("us_medevac", 0, L[1] + Vector2(6, 0)); run(1); w.do_cmd(0, "enter", [men.map(func(u): return u.id), he.id]); run(12); t("the helicopter lands and takes them", Shelter.people(he).size() == 4, [Shelter.people(he).size(), he.position.y])
+	# capture
+	var b := w.add_building("generator", 1, L[0] + Vector2(-12, 0), 0.0, true); men = []; for i in 4: men.append(w.add_unit("us_rifles", 0, L[0] + Vector2(-2, i * 1.5)))
+	w.refresh(); w.do_cmd(0, "capture", [men.map(func(u): return u.id), b.id]); run(35); t("riflemen capture a building", is_instance_valid(b) and b.team == 0, [b.team, b.cap] if is_instance_valid(b) else 0)
+	# hidden units and what finds them
+	rich("usa", "nordic"); clear_units(); var sn := w.add_unit("nu_marksman", 1, L[1]); sn.weap = {}; var rf := w.add_unit("us_rifles", 0, L[0].lerp(L[1], 0.55)); run(6); t("a marksman is hidden", sn.hidden_from(w.side[0]) and rf.find_target(60.0) != sn); var rc := w.add_unit("us_recon", 0, rf.p2 + Vector2(2, 0)); run(2.5); t("recon finds him", not sn.hidden_from(w.side[0]) or sn.dead, rc.p2.distance_to(sn.p2))
+	# smoke blocks the view
+	rich("usa"); clear_units(); var a1 := w.add_unit("us_abrams", 0, L[0]); var b1 := w.add_unit("tank", 1, L[1]); w.refresh(); t("sees it", not w.veiled(a1.p2, b1.p2)); Skills.cloud(w, "smoke", L[0].lerp(L[1], 0.5), 9.0, 12.0); t("smoke hides it", w.veiled(a1.p2, b1.p2)); run(13); t("smoke goes away", not w.veiled(L[0], L[1]))
+	# wire slows men, tanks flatten nothing but pass; mines go off
+	clear_units(); w.add_building("mines", 1, L[0].lerp(L[1], 0.5), 0.0, true); var car := w.add_unit("us_ltv", 0, L[0]); car.give("move", L[1]); run(9); t("mines stop a car", not is_instance_valid(car) or car.dead or car.hp < car.maxhp * 0.7, car.hp if is_instance_valid(car) else 0)
+	# drones: nets and jammers
+	rich("usa"); clear_units(); var op := w.add_unit("droneop", 0, L[0]); op.auto_drone = false; var tk := w.add_unit("tank", 1, L[1]); tk.weap = {}; var jm := w.add_unit("aa", 1, L[1] + Vector2(4, 0)); jm.weap = {}; w.refresh(); var dr := op.launch(tk); run(1.0); t("a drone flies", dr != null and is_instance_valid(dr)); run(9); print("jammed drone: tank ", tk.hp / tk.maxhp)
+	op.drone_cd = 0.0; op.abil_cd.clear(); w.do_cmd(0, "scout", [op.id, L[1]]); run(6); t("the scout drone watches", w.ents.any(func(e): return e is Drone and e.recon and e.team == 0) and w.land.visible_to(0, L[1]))
+	# superweapon and pulse
+	Skills.pulse(w, 0, L[1], 20.0, 5.0); t("electronics stop", tk.stun > w.time if is_instance_valid(tk) else true)
+	# assembly lines get cheaper, field works in a line
+	rich("china"); var pl := w.players[0]; var c0: int = pl.eff("cn_light").cost; for i in 3: pl.made_one("cn_light")
+	t("a series gets cheaper", pl.eff("cn_light").cost < c0, [c0, pl.eff("cn_light").cost]); var dg: Unit; for e in w.ents: if e.team == 0 and e.data.has("builder"): dg = e
+	w.land.vis[0].fill(255) if w.land.get("vis") is Array else null; dg.p2 = L[0]; run(0.5); t("wire along a line", w.line("wire", L[0] + Vector2(3, 0), L[0].lerp(L[1], 0.5), dg, 0)); run(60); var n: int = w.ents.filter(func(e): return e.kind == "wire" and e.done).size(); t("the whole line gets built", n >= 2 and w.ents.all(func(e): return e.kind != "wire" or e.done), n)

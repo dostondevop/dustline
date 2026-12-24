@@ -4,7 +4,7 @@ signal changed
 const PATH := "user://settings.cfg"
 var v := {
 	"quality": 1, "fullscreen": true, "volume": 0.7, "difficulty": 1, "map": "river", "season": "summer", "time": "day",
-	"scale": 1.0, "fps_cap": 60, "name": "", "ip": "", "lang": "en", "voices": true,
+	"scale": 1.0, "fps_cap": 60, "name": "", "ip": "", "lang": "en", "army": "uz", "foe": "any", "voices": true,
 	"mod_compact": false, "mod_hotkeys": true, "mod_ranges": true, "mod_insignia": false,
 	"mod_edge": true, "mod_info": true,
 }
@@ -33,7 +33,9 @@ func _ready() -> void:
 			var x: Variant = c.get_value("s", k, v[k])
 			if typeof(x) == typeof(v[k]): v[k] = x
 	v.difficulty = clampi(v.difficulty, 0, 3); v.quality = clampi(v.quality, 0, 3); if not Maps.valid(v.map): v.map = "river"
-	if v.lang not in Lang.CODES: v.lang = "en"
+	v.lang = "en"                                           # this version is English; the other languages come later
+	if not Army.ARMIES.has(v.army): v.army = "uz"
+	if v.foe != "any" and not Army.ARMIES.has(v.foe): v.foe = "any"
 	if not Seasons.RULES.has(v.season): v.season = "summer"
 
 func put(k: String, x: Variant) -> void:

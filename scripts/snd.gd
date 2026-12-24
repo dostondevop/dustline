@@ -2,7 +2,7 @@ class_name Snd
 extends Node
 ## Plays sounds: random variants, a duller echoing version for far away, left/right placement, engine beds for what is on the screen.
 const SETS := {"rifle": 4, "mg": 4, "autocannon": 3, "cannon": 3, "boom": 4, "pop": 3, "splash": 2, "rocket": 2, "missile": 2}
-const ONE := ["collapse", "drone", "jet", "ready", "alarm", "rank", "cash", "hurt", "click", "static", "order"]
+const ONE := ["laser", "flame", "build", "select", "collapse", "drone", "jet", "ready", "alarm", "rank", "cash", "hurt", "click", "static", "order"]
 const GAP := {"rifle": 55, "mg": 50, "autocannon": 60, "cannon": 70, "boom": 60, "pop": 60, "hurt": 200, "rocket": 80, "missile": 80, "click": 20}
 const LOUD := {"rifle": -9.0, "mg": -7.0, "autocannon": -5.0, "cannon": -1.0, "boom": 0.0, "pop": -6.0, "rocket": -5.0, "missile": -5.0, "collapse": 0.0, "hurt": -9.0, "splash": -5.0, "jet": 1.0, "drone": -11.0}
 const BEDS := {"tank": -13.0, "car": -17.0, "heli": -9.0, "boat": -14.0, "drone": -17.0}
@@ -61,7 +61,7 @@ func _process(dt: float) -> void:
 			if e.is_b or not e.visible or e.dead: continue
 			var d2: float = e.p2.distance_squared_to(w.cam.at)
 			if d2 > r2: continue
-			var n := "heli" if e.kind == "heli" else ("drone" if e.armor == "drone" else ("boat" if e.data.get("layer", "") == "sea" else ("" if e.armor == "infantry" or e.kind == "jet" else ("car" if e.armor == "light" else "tank"))))
+			var n := "heli" if e.layer == "air" and not e.data.has("jet") and not e.data.has("plane") else ("drone" if e.armor == "drone" else ("boat" if e.data.get("layer", "") == "sea" else ("" if e.armor == "infantry" or e.data.has("jet") or e.data.has("plane") else ("car" if e.armor == "light" else "tank"))))
 			if n != "": sum[n] += (1.0 if n == "heli" or n == "drone" or (e is Unit and absf(e.speed) > 0.6) else 0.22) / (1.0 + (d2 + h * h) / 900.0)
 		for n in BEDS: beds[n][1] = minf(sqrt(sum[n]), 1.6)
 		beds.wind[1] = 0.55 - 0.25 * w.dark; beds.night[1] = 0.5 * smoothstep(0.55, 0.85, w.dark) if w.land.season != "winter" else 0.0

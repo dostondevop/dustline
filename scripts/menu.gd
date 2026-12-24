@@ -85,12 +85,30 @@ func _solo(v: Control) -> void:
 	v.add_child(UI.label("Battle", 34)); _maps(v, Cfg.v.map, Cfg.v.season, Cfg.v.time, func(k, x): Cfg.put(k, x); show_page("solo"); look_changed.emit())
 	var n: int = Maps.def(Cfg.v.map).players - 1; enemies = clampi(enemies, 1, n)
 	_pick(_row(v, "Opponents"), range(1, n + 1).map(func(i): return str(i)), enemies - 1, func(i): enemies = i + 1; show_page("solo"), 60)
+	_army_row(v, "Your army", Cfg.v.army, func(a): Cfg.put("army", a); show_page("solo"))
+	_army_row(v, "Enemies", Cfg.v.foe, func(a): Cfg.put("foe", a); show_page("solo"), true)
 	if n > 1: _pick(_row(v, "Teams"), ["Everyone alone", "Two teams"], int(teams), func(i): teams = i == 1; show_page("solo"), 180)
 	_pick(_row(v, "Strength"), ["Easy", "Normal", "Hard", "Brutal"], Cfg.v.difficulty, func(i): Cfg.put("difficulty", i); show_page("solo")); v.add_child(UI.button("Start", func(): battle.emit(solo_cfg()), 28))
 
+## Country first, then one of its doctrines. Used for the battle page.
+func _army_row(v: Control, t: String, at: String, f: Callable, any := false) -> void:
+	var h := _row(v, t); var c := "" if at == "any" else Army.country(at); var small := OptionButton.new(); small.focus_mode = Control.FOCUS_NONE; small.custom_minimum_size = Vector2(300, 38)
+	var names := Army.COUNTRIES.keys().map(func(k): return Army.COUNTRIES[k].name); if any: names.push_front("Surprise me")
+	_pick(h, names, 0 if c == "" else Army.COUNTRIES.keys().find(c) + int(any), func(i): f.call("any" if any and i == 0 else Army.COUNTRIES.keys()[i - int(any)]), 132)
+	if c == "": return
+	var l := Army.list().filter(func(a): return Army.ARMIES[a].of == c)
+	for i in l.size(): small.add_item(Lang.t("Regular army" if i == 0 else Army.ARMIES[l[i]].name.get_slice("  ", 1)))
+	small.select(l.find(at)); small.item_selected.connect(func(i): f.call(l[i])); h.add_child(small)
+	if not any: var d := UI.label(Lang.t(Army.COUNTRIES[c].about if at == c else Army.ARMIES[at].about), 17, UI.GOLD); d.custom_minimum_size.x = 940; d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; v.add_child(d)
+
+func _lobby_army(q: int, mine: bool, s: Dictionary) -> void:
+	var a: String = Army.list()[q]
+	if mine: Cfg.put("army", a); Net.edit("army", a)
+	else: _ai_edit(s, "army", a)
+
 func solo_cfg() -> Dictionary:
 	var c := World.duel(Cfg.v.map, Cfg.v.season, Cfg.v.time, Cfg.v.difficulty); var l: Array = c.players
-	for i in l.size(): l[i].on = i <= enemies; l[i].ai = i > 0; if teams and enemies > 1: l[i].side = i % 2
+	for i in l.size(): l[i].on = i <= enemies; l[i].ai = i > 0; l[i].army = Cfg.v.army if i == 0 else (Cfg.v.foe if Cfg.v.foe != "any" else Army.list().pick_random()); if teams and enemies > 1: l[i].side = i % 2
 	return c
 
 func _net(v: Control) -> void:
@@ -129,6 +147,9 @@ func _lobby(v: Control) -> void:
 		else: var l := UI.label({"human": s.name, "open": "Open", "ai": "Computer", "closed": "Closed"}[s.kind], 20, UI.INK if s.kind == "human" else UI.DIM); l.custom_minimum_size.x = 260; h.add_child(l)
 		if s.kind in ["open", "closed"]: continue
 		var c := UI.button(World.COLOR_NAMES[s.color], func(): _next_color(i), 18, 120); c.add_theme_color_override("font_color", World.PALETTE[s.color].lightened(0.45)); c.add_theme_color_override("font_disabled_color", World.PALETTE[s.color].lightened(0.45)); c.disabled = not ed; h.add_child(c)
+		var ar := OptionButton.new(); ar.focus_mode = Control.FOCUS_NONE; ar.custom_minimum_size = Vector2(300, 36); ar.clip_text = true; ar.disabled = not ed; h.add_child(ar)
+		for a in Army.list(): ar.add_item(Army.ARMIES[a].name)
+		ar.select(maxi(0, Army.list().find(s.get("army", "uz")))); ar.item_selected.connect(_lobby_army.bind(mine, s))
 		var t := UI.button("Team %d" % (s.side + 1), func(): Net.edit("side", (s.side + 1) % lb.slots.size()) if mine else _ai_edit(s, "side", (s.side + 1) % lb.slots.size()), 18, 110); t.disabled = not ed; h.add_child(t)
 		if s.kind == "ai": var d := UI.button(["Easy", "Normal", "Hard", "Brutal"][s.diff], func(): _ai_edit(s, "diff", (s.diff + 1) % 4), 18, 110); d.disabled = not Net.host; h.add_child(d)
 		elif i > 0: h.add_child(UI.label("Ready" if s.ready else "Not ready", 19, UI.GREEN if s.ready else UI.DIM))
@@ -142,7 +163,7 @@ func _lobby(v: Control) -> void:
 func _lobby_opt(k: String, x: String) -> void:
 	if k == "map": Net.set_map(x)
 	else: Net.lobby[k] = x; Net.push()
-func _ai_edit(s: Dictionary, k: String, x: int) -> void: s[k] = x; Net.push()
+func _ai_edit(s: Dictionary, k: String, x: Variant) -> void: s[k] = x; Net.push()
 func _next_color(i: int) -> void:
 	var l: Array = Net.lobby.slots; var c: int = l[i].color
 	for k in 8:

@@ -17,7 +17,7 @@ static func ready() -> void:
 	if not Cfg.headless: moves = ImageTexture.create_from_image(im); Art.surface.set_shader_parameter("moves", moves); Art.surface.set_shader_parameter("moves_n", float(rows))
 	im.convert(Image.FORMAT_RGBAF); raw = im.get_data().to_float32_array()
 
-static func hold(k: String) -> String: return {"rpg": "rpg", "droneop": "pad"}.get(k, "rifle")
+static func hold(k: String) -> String: return {"rpg": "rpg", "us_javelin": "rpg", "cn_at": "rpg", "nu_at": "rpg", "droneop": "pad"}.get(k, "rifle")
 static func clip(k: String, n: String) -> Array: return clips[hold(k) + "_" + n]
 ## Row in the picture for a moment of a movement. at = seconds, or steps for walking (1 = both feet once).
 static func row(c: Array, at: float) -> float:
@@ -35,9 +35,9 @@ static func on(m: MeshKit, b: int, b2 := -1, w := 1.0) -> MeshKit: m.turn(9, Vec
 
 static func build(n: String, l: int) -> ArrayMesh:
 	ready(); var m := MeshKit.new(l); m.men = true; var c := pal(n); skin(m, bodies[mini(l, 1)], c); kit(m, n, c, l == 0); on(m, GUN)
-	match n:
+	match hold(n):
 		"rpg": launcher(m, c, l == 0)
-		"droneop": pad(m, c, l == 0)
+		"pad": pad(m, c, l == 0)
 		_: rifle(m, c, l == 0)
 	m.still(); return m.done()
 

@@ -8,7 +8,7 @@ signal closed(why: String)
 signal left(slot: int, who: String)
 const PORT := 47771
 const FIND := 47772
-const VER := "dustline-4"
+const VER := "dustline-5"
 const RATE := 0.1
 const SPAN := 640.0
 var on := false
@@ -53,13 +53,13 @@ func _nets() -> Array:
 func open(map: String, season: String, tod: String, port := PORT) -> bool:
 	close(); var p := ENetMultiplayerPeer.new()
 	if p.create_server(port, 7, 4) != OK: return false
-	multiplayer.multiplayer_peer = p; on = true; host = true; slot = 0; lobby = {"map": map, "season": season, "time": tod, "slots": []}; set_map(map); lobby.slots[0] = _human(my_name(), 0, 0)
+	multiplayer.multiplayer_peer = p; on = true; host = true; slot = 0; lobby = {"map": map, "season": season, "time": tod, "slots": []}; set_map(map); lobby.slots[0] = _human(my_name(), 0, 0); lobby.slots[0].army = Cfg.v.army
 	udp = PacketPeerUDP.new(); udp.set_broadcast_enabled(true); udp.set_dest_address("255.255.255.255", FIND); return true
 
-func _human(n: String, color: int, sd: int) -> Dictionary: return {"kind": "human", "name": n, "color": color, "side": sd, "diff": 1, "ready": false}
+func _human(n: String, color: int, sd: int) -> Dictionary: return {"kind": "human", "name": n, "color": color, "side": sd, "diff": 1, "ready": false, "army": "uz"}
 func set_map(map: String) -> void:
 	lobby.map = map; var n: int = Maps.def(map).players; var l: Array = lobby.slots
-	while l.size() < n: l.append({"kind": "open", "name": "", "color": l.size(), "side": l.size(), "diff": 1, "ready": false})
+	while l.size() < n: l.append({"kind": "open", "name": "", "color": l.size(), "side": l.size(), "diff": 1, "ready": false, "army": "uz"})
 	for i in range(l.size() - 1, n - 1, -1):                    # people move into free places of a smaller map
 		if l[i].kind == "human":
 			for j in n:
@@ -113,7 +113,8 @@ func _patience(p: int) -> void:
 	var e: ENetPacketPeer = (multiplayer.multiplayer_peer as ENetMultiplayerPeer).get_peer(p); if e: e.set_timeout(64, 20000, 60000)
 
 @rpc("authority", "call_remote", "reliable")
-func _lobby(l: Dictionary, my: int) -> void: lobby = l; slot = my; _patience(1); lobby_changed.emit()
+func _lobby(l: Dictionary, my: int) -> void:
+	var first := lobby.is_empty(); lobby = l; slot = my; _patience(1); lobby_changed.emit(); if first: edit("army", Cfg.v.army)
 @rpc("authority", "call_remote", "reliable")
 func _bye(why: String) -> void: _shut(why)
 
@@ -128,6 +129,7 @@ func _apply_edit(i: int, k: String, x: Variant) -> void:
 	if k == "color" and x is int and x >= 0 and x < 8 and not lobby.slots.any(func(q): return q != s and q.kind != "open" and q.color == x): s.color = x
 	elif k == "side" and x is int and x >= 0 and x < 8: s.side = x
 	elif k == "ready" and x is bool: s.ready = x
+	elif k == "army" and x is String and Army.ARMIES.has(x): s.army = x
 	push()
 
 func can_start() -> String:
@@ -138,7 +140,7 @@ func can_start() -> String:
 
 func make_cfg(my: int) -> Dictionary:
 	var l := []
-	for i in lobby.slots.size(): var s: Dictionary = lobby.slots[i]; l.append({"name": s.name if s.kind == "human" else "Computer %d" % i, "color": s.color, "side": s.side, "ai": s.kind == "ai", "diff": s.diff, "start": i, "on": s.kind == "human" or s.kind == "ai"})
+	for i in lobby.slots.size(): var s: Dictionary = lobby.slots[i]; l.append({"name": s.name if s.kind == "human" else "Computer %d" % i, "color": s.color, "side": s.side, "ai": s.kind == "ai", "diff": s.diff, "army": s.get("army", "uz"), "start": i, "on": s.kind == "human" or s.kind == "ai"})
 	return {"map": lobby.map, "season": lobby.season, "time": lobby.time, "players": l, "me": my, "net": true, "puppet": my != 0}
 
 func begin() -> void:
@@ -166,7 +168,7 @@ func _go() -> void: if w: w.set_physics_process(true); go.emit()
 func _gone(p: int) -> void:
 	if not host or not peers.has(p): return
 	var i: int = peers[p]; var n: String = lobby.slots[i].name; peers.erase(p); sent.erase(p); waiting.erase(p)
-	if not playing: lobby.slots[i] = {"kind": "open", "name": "", "color": i, "side": i, "diff": 1, "ready": false}; push(); return
+	if not playing: lobby.slots[i] = {"kind": "open", "name": "", "color": i, "side": i, "diff": 1, "ready": false, "army": "uz"}; push(); return
 	if w and is_instance_valid(w) and not w.over:               # the others play on; the computer takes the army over
 		if not w.players[i].out: w.give_ai(i, 1); w.say(-1, "%s left. The computer takes over" % n, w.players[i].home, true)
 		for e in w.ents: if e is Drone and e.team == i: e.pilot = false
@@ -211,6 +213,7 @@ func _snap(b: PackedByteArray) -> void:
 			e.net_yaw = b[o + 6] / 256.0 * TAU
 			if e.armor == "drone" or e.armor == "air": e.net_y = x * 0.25 - 4.0
 			elif e is Unit: e.load_n = x
+			if e is Unit: e.cloaked = f & 8 > 0; e.stun = w.time + 0.6 if f & 16 else e.stun
 			var d: float = e.p2.distance_to(q); if d > 25.0 and not e.armor in ["drone", "air"]: e.p2 = q; e.reset_physics_interpolation()
 			e.net_p = q; e.net_v = d / (RATE * 1.15)
 			if e is Unit and e.kind == "droneop": e.drone_cd = b[o + 12] * 0.25
@@ -218,7 +221,7 @@ func _snap(b: PackedByteArray) -> void:
 @rpc("authority", "call_remote", "unreliable", 2)
 func _shots(b: PackedByteArray) -> void:
 	bytes_in += b.size(); if w == null or not is_instance_valid(w): return
-	var all := Data.WEAPONS.values()
+	var all := Data.WLIST
 	for i in b.size() / 12:
 		var o := i * 12; var by: Variant = w.by_id.get(b.decode_u16(o)); var tg: Variant = w.by_id.get(b.decode_u16(o + 2)); if not is_instance_valid(by) or by.dead or not is_instance_valid(tg) or tg.dead: continue
 		var k := b[o + 4]; if k >= all.size(): continue
@@ -231,8 +234,8 @@ func _rec(e: Ent) -> PackedByteArray:
 	var x := 0; var fight := false
 	if e.is_b: x = int(clampf(e.prog, 0, 1) * 255.0)
 	elif e.armor == "drone" or e.armor == "air": x = clampi(int((e.position.y + 4.0) * 4.0), 0, 255); fight = e is Air and not e.parked
-	else: x = e.load_n; fight = e.crouch > 0.5 or (e.kind == "digger" and e.order == "build" and e.arrived)
-	b[8] = (2 if e.lit else 0) | (4 if fight else 0); b[9] = x; b.encode_u16(10, e.target.id if is_instance_valid(e.target) and not e.target.dead else 0)
+	else: x = e.load_n; fight = e.crouch > 0.5 or (e.data.has("builder") and e.order == "build" and e.arrived)
+	b[8] = (2 if e.lit else 0) | (4 if fight else 0) | (8 if e.cloaked else 0) | (16 if e.stun > w.time else 0); b[9] = x; b.encode_u16(10, e.target.id if is_instance_valid(e.target) and not e.target.dead else 0)
 	if e is Unit and e.kind == "droneop": b[12] = clampi(int(ceilf(e.drone_cd * 4.0)), 0, 255)
 	return b
 
@@ -256,8 +259,8 @@ func _units() -> void:
 		var old: Dictionary = sent[p]; var out := PackedByteArray()
 		for id in recs:
 			var e: Ent = recs[id][0]; var r: PackedByteArray = recs[id][1]
-			if e.team < 8 and w.side[e.team] != sd and not w.land.visible_to(t, e.p2):       # never tell a player about units they cannot see
-				if e.is_b: continue
+			if e.team < 8 and w.side[e.team] != sd and (not w.land.visible_to(t, e.p2) or e.hidden_from(sd)):       # never tell a player about units they cannot see
+				if e.is_b and not e.cloaked: continue
 				r = hid.duplicate(); r.encode_u16(0, id)
 			if old.get(id) == r and (id + slow) % 12 != 0: continue     # unchanged; repeated now and then in case a packet was lost
 			old[id] = r; out.append_array(r); if out.size() > 1170: _snap.rpc_id(p, out); bytes_out += out.size(); out = PackedByteArray()
