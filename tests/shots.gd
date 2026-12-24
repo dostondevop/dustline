@@ -5,12 +5,14 @@ var P0: Play
 var a := {"map": "river", "season": "summer", "time": "day", "q": "1", "pre": "", "list": "base,close,town,fight", "scale": "1.0", "out": "D:/zero-hour/shots/"}
 func snap(n: String) -> void:
 	await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_jpg("%s%s%s.jpg" % [a.out, a.pre, n], 0.9)
-func wait(s: float) -> void: await get_tree().create_timer(s, true, false, true).timeout
+func wait(s: float) -> void:                             # nothing is drawn while time passes, so slow machines still see the whole battle
+	RenderingServer.render_loop_enabled = false; await get_tree().create_timer(s, true, false, true).timeout; RenderingServer.render_loop_enabled = true
 func fps(n: String) -> void:
 	Engine.max_fps = 0; var t := Time.get_ticks_usec(); var k := 0
 	while Time.get_ticks_usec() - t < 1000000: await get_tree().process_frame; k += 1
 	print(n, " fps %.1f draws %d ktris %d" % [k * 1e6 / (Time.get_ticks_usec() - t), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1000]); Engine.max_fps = 25
-func view(n: String, p: Vector2, d: float, s := 1.2, yaw := 0.0) -> void: var c := P0.cam; c.at = p; c.dist = d; c.want = d; c.yaw = yaw; await wait(s); P0.w._seen(); await wait(0.1); await fps(n); await snap(n)
+func view(n: String, p: Vector2, d: float, s := 1.2, yaw := 0.0) -> void: var c := P0.cam; c.at = p; c.dist = d; c.want = d; c.yaw = yaw; await wait(s); P0.w._seen(); await wait(0.1); if not "fast" in a.list: await fps(n)
+	await snap(n)
 func spot(p: Vector2) -> Vector2: return P0.w.land.cell_mid(P0.w.land.free_cell(P0.w.land.cell(P0.w.land.clamp_in(p, 8))))
 func army(t: int, p: Vector2, yaw: float, kinds: Array, step := 7.0) -> Array:
 	var l := []; for i in kinds.size(): l.append(P0.w.add_unit(kinds[i], t, spot(p + Vector2((i % 6 - 2.5) * step, (i / 6) * step * 0.8 * (1 if yaw == 0.0 else -1)).rotated(0)), yaw))

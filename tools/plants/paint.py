@@ -1,5 +1,5 @@
 """Paints the plant pictures of the game (our own, made from nothing but numbers): 4 x 2 cells.
-0 broad leaves, 1 loose broad leaves, 2 pine branch, 3 bare twigs, 4 grass tuft, 5 tall seeded grass, 6 weeds, 7 pine tip
+0 broad leaves, 1 loose broad leaves, 2 pine branch, 3 bare twigs, 4 grass tuft, 5 tall seeded grass, 6 weeds, 7 palm frond
 Grey = light and shade (the game adds the colour), alpha = shape.   python paint.py out.png"""
 import sys, math, numpy as np
 from PIL import Image, ImageDraw
@@ -60,7 +60,13 @@ def weeds():
     for k in range(9): twig(d, W * (.5 + rng.uniform(-.12, .12)), W * .985, -math.pi / 2 + (k - 4) * .20, W * rng.uniform(.45, .72), 10, 2, e, .5)
     for i, (x, y, a) in enumerate([e[j] for j in rng.integers(0, len(e), 700)]): leaf(d, x, y, a + rng.normal(0, .9), rng.uniform(45, 85), rng.uniform(9, 15), rng.uniform(.45, 1.0))
     return im
-cells = [broad(2100, 66, 58), broad(900, 70, 44), pine(), bare(), grass(120, .80, 1.0, 9), grass(95, .97, .55, 6.5, True), weeds(), pine(True)]
+def frond():
+    im, d = cell(); n = 58
+    for i in range(n):
+        t = i / n; y = W * (.985 - .90 * t); ln = W * .50 * math.sin(math.pi * min(1, .16 + .84 * t)) ** .55 * rng.uniform(.88, 1.03)
+        for s in (-1, 1): a = -math.pi / 2 + s * (1.12 - .55 * t + rng.normal(0, .05)); leaf(d, W / 2, y, a, ln, 13, rng.uniform(.5, .95))
+    d.line([(W / 2, W), (W / 2, W * .06)], fill=(g(.85), 255), width=13); return im
+cells = [broad(2100, 66, 58), broad(900, 70, 44), pine(), bare(), grass(120, .80, 1.0, 9), grass(95, .97, .55, 6.5, True), weeds(), frond()]
 out = Image.new("LA", (N * 4, N * 2))
 for i, c in enumerate(cells):
     a = np.asarray(c, np.float32) / 255; al = a[..., 1].reshape(N, Z, N, Z).mean((1, 3)); lum = (a[..., 0] * a[..., 1]).reshape(N, Z, N, Z).mean((1, 3)); hard = np.where(al > .02, lum / np.maximum(al, .02), 0)

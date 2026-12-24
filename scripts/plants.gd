@@ -4,10 +4,11 @@ var V := PackedVector3Array()
 var N := PackedVector3Array()
 var C := PackedColorArray()
 var X := PackedVector2Array()
-static func has(n: String) -> bool: return n in ["leaf0", "leaf1", "leaf2", "pine", "bush", "reed"]
+static func has(n: String) -> bool: return n in ["leaf0", "leaf1", "leaf2", "pine", "bush", "reed", "palm", "palm0", "palm1"]
 static func build(n: String, l: int) -> ArrayMesh:
 	var p := Plants.new()
 	if n == "pine": p.pine(l)
+	elif n.begins_with("palm"): p.palm(l, 8 if n == "palm1" else 5, 5.2 if n == "palm1" else 7.0)
 	elif n == "bush": p.bush(l)
 	elif n == "reed": p.reed(l)
 	else: p.leaf(int(n.right(1)), l)
@@ -57,7 +58,7 @@ func pine(l: int) -> void:
 			var shade := func(p: Vector3) -> Array: var o := Vector2(p.x, p.z).length() / r; return [(d * 0.75 + Vector3(0, 0.75, 0)).normalized(), lerpf(0.38, 1.10, clampf(o, 0.0, 1.0)) * lerpf(0.78, 1.1, f)]
 			var root := Vector3(0, y, 0); var kink := root + u * q * 0.55; card2(root, kink, kink + (u + Vector3(0, 0.22, 0)).normalized() * q * 0.45, s, 2, c0.lerp(c1, g.randf()), shade)
 	var sh := func(p: Vector3) -> Array: return [Vector3(p.x, 0.6, p.z).normalized(), 0.95]
-	for i in (3 if l == 0 else 2): var a := PI * i / (3.0 if l == 0 else 2.0); card(Vector3(0, h * (0.80 if l == 0 else 0.12), 0), Vector3(0, h * (0.24 if l == 0 else 0.90), 0), Vector3(cos(a), 0, sin(a)) * (1.0 if l == 0 else 4.6), 7, c0.lerp(c1, 0.5), sh)
+	for i in (3 if l == 0 else 2): var a := PI * i / (3.0 if l == 0 else 2.0); card(Vector3(0, h * (0.80 if l == 0 else 0.12), 0), Vector3(0, h * (0.24 if l == 0 else 0.90), 0), Vector3(cos(a), 0, sin(a)) * (1.0 if l == 0 else 4.6), 2, c0.lerp(c1, 0.5), sh)
 
 ## The same with a bend in the middle, for boughs that hang and lift again at the tip.
 func card2(a: Vector3, b: Vector3, e: Vector3, side: Vector3, pic: int, c: Color, shade: Callable) -> void:
@@ -77,3 +78,17 @@ func reed(l: int) -> void:
 	var g := RandomNumberGenerator.new(); g.seed = 12; var pal: Array = [Color(0.30, 0.25, 0.14), Color(0.40, 0.34, 0.20)] if Art.season in ["winter", "autumn"] else [Color(0.12, 0.16, 0.05), Color(0.24, 0.24, 0.09)]
 	var sh := func(p: Vector3) -> Array: return [Vector3(p.x * 0.4, 0.9, p.z * 0.4).normalized(), 0.5 + 0.35 * p.y]
 	for i in (8 if l == 0 else 3): var a := g.randf() * TAU; var d := Vector3(cos(a), 0, sin(a)); var z := g.randf_range(1.4, 2.1); card(d * g.randf() * 0.55, Vector3(d.x * 0.10, 1, d.z * 0.10) * z, Vector3(-d.z, 0, d.x) * 1.35, 5, pal[0].lerp(pal[1], g.randf()), sh)
+
+## Date palm: a ringed trunk, arching fronds and dry ones hanging below.
+func palm(l: int, sd: int, tall: float) -> void:
+	var g := RandomNumberGenerator.new(); g.seed = sd; var p := Vector3(0, -0.2, 0); var n := 8 if l == 0 else 3; var bark := Color(0.20, 0.155, 0.105); var lean := 0.7 if sd == 5 else -1.1
+	for i in n: var f := float(i + 1) / n; var q := Vector3(lean * f * f, tall * f, 0.15 * sin(f * 3.0)); limb(p, q, 0.27 - 0.09 * f + 0.05, 0.25 - 0.10 * f, bark * (0.85 + 0.3 * float(i % 2)), 9 if l == 0 else 4); p = q
+	var cnt := 34 if l == 0 else 13; var green := Color(0.085, 0.125, 0.036); var dry := Color(0.27, 0.20, 0.10); var sg := 5 if l == 0 else 3
+	for i in cnt:
+		var a := i * 2.39996 + g.randf() * 0.3; var t := (i + 0.5) / cnt; var up := lerpf(1.35, -0.75, t); var ln := g.randf_range(2.7, 3.4) * (0.85 + 0.15 * sin(PI * t)); var d := Vector3(cos(a), 0, sin(a)); var side := Vector3(-d.z, 0, d.x); var c := green.lerp(Color(0.16, 0.175, 0.055), g.randf()); if t > 0.80: c = dry * g.randf_range(0.7, 1.1)
+		var pts := []; for k in sg + 1: var u := float(k) / sg; pts.append(p + (d * cos(up) + Vector3(0, sin(up), 0)) * ln * u + Vector3(0, -1.25 * u * u * (1.2 - 0.4 * up) if t < 0.8 else -0.5 * u, 0))
+		for k in sg:
+			var e: Vector3 = pts[k + 1] - pts[k]; var nn := side.cross(e).normalized(); nn = nn if nn.y > 0.0 else -nn; var w := side * 1.15; var u0 := 0.752; var sh := lerpf(0.55, 1.05, float(k) / sg) * lerpf(1.1, 0.8, t); var cc := Color(c.r * sh, c.g * sh, c.b * sh, 1.0); var v0 := 0.997 - 0.494 * k / sg; var v1 := 0.997 - 0.494 * (k + 1) / sg; var dn := nn * -0.16      # leaflets fold down from the rib
+			for s in [-0.5, 0.5]:
+				var q := [[pts[k], Vector2(u0 + 0.123, v0)], [pts[k] + w * s + dn, Vector2(u0 + 0.123 + 0.246 * s, v0)], [pts[k + 1] + w * s + dn, Vector2(u0 + 0.123 + 0.246 * s, v1)], [pts[k + 1], Vector2(u0 + 0.123, v1)]]
+				for z in [0, 1, 2, 0, 2, 3]: V.append(q[z][0]); N.append((nn + side * s * 0.7 + d * 0.2).normalized()); C.append(cc); X.append(q[z][1])

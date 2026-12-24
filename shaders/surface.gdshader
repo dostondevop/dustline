@@ -92,7 +92,8 @@ void fragment() {
 	if (bk.y > 0.5) {                            // camouflage, soft-edged like sprayed paint
 		vec3 cp = op * (bk.y > 1.5 ? 1.35 : 0.21); float ca = texture(noise_tex, cp.xz * 1.0).a * 0.5 + texture(noise_tex, cp.zy * 1.1 + 0.4).a * 0.5; float cb = texture(noise_tex, cp.xz * 1.2 + 0.61).a * 0.5 + texture(noise_tex, cp.yx * 1.1 + 0.13).a * 0.5;
 		float cs = bk.y > 1.5 ? 0.62 : 0.20, ce = bk.y > 1.5 ? 0.02 : 0.05;      // men wear a pattern, machines are nearly plain
-		c = mix(c, camo_a.rgb, smoothstep(0.515, 0.515 + ce, ca) * cs); c = mix(c, camo_b.rgb, smoothstep(0.545, 0.545 + ce, cb) * cs);
+		vec3 c0 = c; float fb = bk.y > 1.5 ? 0.75 : 0.0;       // on cloth the colours stay close to the base, so men do not turn black in the shade
+		c = mix(c, mix(camo_a.rgb, c0 * vec3(0.74, 0.66, 0.54), fb), smoothstep(0.515, 0.515 + ce, ca) * cs); c = mix(c, mix(camo_b.rgb, c0 * vec3(0.60, 0.62, 0.54), fb), smoothstep(0.545, 0.545 + ce, cb) * cs);
 	}
 	c *= 0.92 + 0.16 * n.r;                       // broad stains
 	c *= 0.90 + 0.20 * f.g;                       // fine grain

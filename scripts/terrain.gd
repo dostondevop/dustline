@@ -331,8 +331,8 @@ func drop_tree(t: Dictionary) -> void:
 
 ## Grass that follows the camera. All of it is one draw call and is placed by the graphics card.
 func _grass() -> void:
-	var q: int = Cfg.v.quality; var r: float = [0.0, 46.0, 64.0, 90.0][q]; var n: int = [0, 15000, 40000, 100000][q]; var k := Seasons.look(biome, season)
-	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = Models.grass_clump(2 if q < 2 else 3); mm.instance_count = n; var rng := RandomNumberGenerator.new(); rng.seed = 3
+	var q: int = Cfg.v.quality; var r: float = [0.0, 46.0, 64.0, 90.0][q]; var n: int = [0, 14000, 42000, 100000][q]; var k := Seasons.look(biome, season)
+	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = Models.grass_clump(3 if q < 2 else 4); mm.instance_count = n; var rng := RandomNumberGenerator.new(); rng.seed = 3
 	var buf := PackedFloat32Array(); buf.resize(n * 16)
 	for i in n:
 		var o := i * 16; buf[o] = 1; buf[o + 5] = 1; buf[o + 10] = 1; buf[o + 3] = rng.randf_range(-r, r); buf[o + 11] = rng.randf_range(-r, r); for c in 4: buf[o + 12 + c] = rng.randf()
