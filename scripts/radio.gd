@@ -55,6 +55,7 @@ var last := {}
 var free_at := 0.0
 var past := -1
 var waiting := ""                 # one piece of news that came while somebody was speaking
+var cache := {}                   # a line is read from disk once, then kept
 
 func _ready() -> void:
 	process_mode = PROCESS_MODE_ALWAYS; voice.volume_db = -5.0
@@ -65,6 +66,21 @@ func _ready() -> void:
 	voice.bus = "Radio"; add_child(voice)
 
 static func file(n: String, i: int, lang: String) -> String: return "res://audio/voice/%s/%s%d.wav" % [lang, n, i + 1]
+static func pack_dir() -> String: return OS.get_executable_path().get_base_dir().path_join("voices")   # the player's own voices, next to the game
+
+## The sound for a line: a file the player dropped in voices/<language>/<name><number>.(ogg|wav|mp3), or the built-in one.
+func grab(n: String, i: int, lang: String) -> AudioStream:
+	var key := "%s/%s%d" % [lang, n, i]
+	if cache.has(key): return cache[key]
+	var s: AudioStream = null; var base := pack_dir().path_join(lang).path_join("%s%d" % [n, i + 1])
+	for ext in [".ogg", ".wav", ".mp3"]:
+		if not FileAccess.file_exists(base + ext): continue
+		if ext == ".ogg": s = AudioStreamOggVorbis.load_from_file(base + ext)
+		elif ext == ".mp3": s = AudioStreamMP3.load_from_file(base + ext)
+		else: s = AudioStreamWAV.load_from_file(base + ext)
+		break
+	if s == null and ResourceLoader.exists(file(n, i, lang)): s = load(file(n, i, lang))
+	cache[key] = s; return s
 
 func _process(_d: float) -> void:
 	if waiting != "" and not voice.playing and Time.get_ticks_msec() / 1000.0 >= free_at: var n := waiting; waiting = ""; say(n, true)
@@ -84,5 +100,5 @@ func say(n: String, news := false) -> void:
 	if i == past and l.size() > 1: i = (i + 1) % l.size()
 	past = i; line.text = l[i].split("|")[Lang.at()]; line.modulate.a = 1.0; var tw := line.create_tween(); tw.tween_interval(2.2); tw.tween_property(line, "modulate:a", 0.0, 0.5)
 	if Cfg.headless or not Cfg.v.voices: return
-	var p := file(n, i, Cfg.v.lang)
-	if ResourceLoader.exists(p): voice.stream = load(p); voice.pitch_scale = randf_range(0.96, 1.04); voice.play()
+	var s := grab(n, i, Cfg.v.lang)
+	if s: voice.stream = s; voice.pitch_scale = randf_range(0.96, 1.04); voice.play()

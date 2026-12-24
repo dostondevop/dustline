@@ -18,6 +18,14 @@ func _ready() -> void:
 			await get_tree().create_timer(0.15).timeout
 		rec.set_recording_active(false); rec.get_recording().save_to_wav(arg("out", "user://") + c + ".wav"); print("RADIO ", c, " said ", n)
 	for k in Data.UNITS: for x in ["pick", "move"]: if not Radio.SAY.has(x + "_" + Radio.WHO.get(k, k)): no("no lines for", k)
+	# a file dropped in the voices/ folder beside the game is used instead of the built-in one
+	var vd := Radio.pack_dir().path_join("en"); DirAccess.make_dir_recursive_absolute(vd)
+	var wav := AudioStreamWAV.new(); wav.format = AudioStreamWAV.FORMAT_16_BITS; wav.mix_rate = 22050; var sil := PackedByteArray(); sil.resize(4410 * 2); wav.data = sil
+	var tmp := vd.path_join("pick_tank1.wav"); wav.save_to_wav(tmp); r.cache.clear()
+	var got := r.grab("pick_tank", 0, "en")
+	if got == null or not got is AudioStreamWAV or got.get_length() > 0.5: no("voice pack folder not used", str(got))
+	DirAccess.remove_absolute(tmp); r.cache.clear()
+	if not r.grab("pick_tank", 0, "en") is AudioStreamWAV: no("built-in voice not found after pack removed", "null")
 	# news waits for the speaker, and the end of the battle does not
 	Cfg.v.lang = "en"; r.last.clear(); r.free_at = 0.0; r.say("pick_tank"); r.say("town", true)
 	if r.waiting != "town": no("news did not wait", r.waiting)

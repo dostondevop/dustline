@@ -9,6 +9,7 @@ The code, 3D models and maps in this game were made for it. No files from any ot
 The game sounds are mixed from these recordings; engines, rotors, drones and interface sounds are synthesised.
 
 ## Voices
+- Custom voices: the game can also play sound files the player puts in a "voices" folder next to the program. Those files are the player’s own; they are not part of the game and are not distributed with it.
 - The radio voices are test voices made with the free speech program eSpeak NG, https://github.com/espeak-ng/espeak-ng (GPL-3.0). The program itself is not part of the game.
 
 ## Software
