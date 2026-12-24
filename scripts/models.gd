@@ -304,58 +304,90 @@ static func soldier(n: String, l: int) -> ArrayMesh:
 	var m := MeshKit.new(l); figure(m, n, l); return m.done()
 
 static func figure(m: MeshKit, n: String, l: int) -> void:
-	var cloth := Color(0.60, 0.60, 0.58) if Art.winter else (Color(0.40, 0.35, 0.24) if Art.biome == "desert" else Color(0.26, 0.27, 0.17))
-	var vest := Color(0.24, 0.25, 0.18); var skin := Color(0.50, 0.33, 0.23)
-	var g := n != "gunner"
+	var cloth := Color(0.62, 0.62, 0.60) if Art.winter else (Color(0.42, 0.36, 0.25) if Art.biome == "desert" else Color(0.25, 0.27, 0.16))
+	var vest := Color(0.40, 0.41, 0.38) if Art.winter else (Color(0.33, 0.29, 0.19) if Art.biome == "desert" else Color(0.17, 0.19, 0.12)); var skin := Color(0.50, 0.33, 0.23); var black := Color(0.055, 0.055, 0.052); var boot := Color(0.15, 0.11, 0.075)
+	var g := n != "gunner"; var hi := l == 0
 	for s in [-1.0, 1.0]:
 		var r := 1.0 if s > 0 else 0.0
 		if g: m.turn(2 + r, Vector3(s * 0.10, 0.92, 0))
-		m.paint(cloth, 0.95).cyl(Vector3(s * 0.115, 0.48, 0), Vector3(s * 0.10, 0.97, 0), 0.080, 0.108, 10)
-		if l == 0: m.box(Vector3(s * 0.20, 0.70, 0.0), Vector3(0.06, 0.17, 0.15), 0.02)
+		m.paint(cloth, 0.95).tube([[Vector3(s * 0.112, 0.49, 0.0), 0.070, 0.078], [Vector3(s * 0.110, 0.60, -0.004), 0.080, 0.090], [Vector3(s * 0.100, 0.78, 0.0), 0.096, 0.108], [Vector3(s * 0.090, 0.94, 0.0), 0.100, 0.116], [Vector3(s * 0.080, 1.0, 0.0), 0.080, 0.10]], 14)
+		if hi:
+			m.box(Vector3(s * 0.195, 0.70, 0.012), Vector3(0.055, 0.17, 0.14), 0.02); m.box(Vector3(s * 0.208, 0.775, 0.012), Vector3(0.05, 0.04, 0.15), 0.012)
+			if s > 0: m.paint(black.lightened(0.05), 0.7).box(Vector3(0.205, 0.80, -0.055), Vector3(0.05, 0.20, 0.09), 0.015); m.box(Vector3(0.21, 0.92, -0.06), Vector3(0.035, 0.09, 0.05), 0.012)      # pistol in a holster
 		if g: m.turn(4 + r, Vector3(s * 0.11, 0.49, 0))
-		m.cyl(Vector3(s * 0.11, 0.12, 0.01), Vector3(s * 0.115, 0.50, 0.0), 0.068, 0.084, 10)
-		if l == 0: m.paint(vest, 0.9).box(Vector3(s * 0.11, 0.49, -0.075), Vector3(0.13, 0.14, 0.06), 0.03)
-		m.paint(Color(0.14, 0.10, 0.07), 0.8).box(Vector3(s * 0.11, 0.07, -0.04), Vector3(0.12, 0.14, 0.29), 0.03, Vector2(0.95, 0.7), Vector2(0, 0.04))
+		m.paint(cloth, 0.95).tube([[Vector3(s * 0.112, 0.17, 0.012), 0.066, 0.072], [Vector3(s * 0.112, 0.22, 0.012), 0.072, 0.080], [Vector3(s * 0.112, 0.36, 0.014), 0.072, 0.082], [Vector3(s * 0.112, 0.50, 0.0), 0.071, 0.079]], 14)
+		if hi: m.paint(vest.darkened(0.25), 0.8).ball(Vector3(s * 0.112, 0.505, -0.052), Vector3(0.058, 0.080, 0.045), 12); m.tube([[Vector3(s * 0.112, 0.455, 0), 0.076, 0.084], [Vector3(s * 0.112, 0.475, 0), 0.077, 0.085]], 12)
+		m.paint(boot, 0.8).tube([[Vector3(s * 0.112, 0.05, 0.012), 0.056, 0.075], [Vector3(s * 0.112, 0.12, 0.010), 0.055, 0.068], [Vector3(s * 0.112, 0.20, 0.012), 0.060, 0.066]], 12)
+		m.ball(Vector3(s * 0.114, 0.058, -0.085), Vector3(0.054, 0.056, 0.115), 12); m.paint(boot.darkened(0.5), 0.95).box(Vector3(s * 0.113, 0.013, -0.045), Vector3(0.105, 0.028, 0.29), 0.01)
+		if hi: m.paint(boot.lightened(0.12), 0.9); for i in 4: m.box(Vector3(s * 0.112, 0.105 + i * 0.026, -0.072 + i * 0.006), Vector3(0.06, 0.008, 0.02))
 	if g: m.turn(6, Vector3.ZERO)
-	m.paint(cloth, 0.95).box(Vector3(0, 1.0, 0), Vector3(0.36, 0.2, 0.22), 0.05); m.box(Vector3(0, 1.24, 0), Vector3(0.36, 0.40, 0.22), 0.05, Vector2(1.18, 1.05))
-	m.paint(vest, 0.9).box(Vector3(0, 1.25, -0.01), Vector3(0.38, 0.36, 0.30), 0.04)
-	if l == 0:
-		for i in 3: m.box(Vector3(-0.12 + i * 0.12, 1.13, -0.18), Vector3(0.10, 0.17, 0.07), 0.02)
-		m.box(Vector3(0.0, 1.02, 0.0), Vector3(0.40, 0.07, 0.27), 0.02)
-		m.box(Vector3(-0.21, 0.98, 0.02), Vector3(0.08, 0.16, 0.14), 0.02)
-		m.paint(vest.lightened(0.08), 0.9)
-	m.box(Vector3(0, 1.27, 0.22), Vector3(0.32, 0.42, 0.17), 0.05)
-	m.paint(skin, 0.7).cyl(Vector3(0, 1.45, 0), Vector3(0, 1.55, 0), 0.06, 0.06, 8)
-	m.ball(Vector3(0, 1.64, -0.01), Vector3(0.095, 0.125, 0.11), 10)
-	var hel := Color(0.70, 0.70, 0.68) if Art.winter else (Color(0.33, 0.30, 0.20) if Art.biome == "desert" else Color(0.19, 0.21, 0.13))
-	m.paint(hel, 0.85).ball(Vector3(0, 1.665, 0.01), Vector3(0.145, 0.155, 0.165), 14, true)
-	if l == 0:
-		m.cyl(Vector3(0, 1.655, 0.01), Vector3(0, 1.675, 0.01), 0.155, 0.15, 14, false)
-		m.paint(GLASS, 0.1, 0.2).box(Vector3(0, 1.735, -0.145), Vector3(0.16, 0.06, 0.05), 0.02)
-		m.paint(vest, 0.8)
-		for s in [-1.0, 1.0]: m.box(Vector3(s * 0.12, 1.61, 0.0), Vector3(0.05, 0.10, 0.09), 0.02)
+	m.paint(cloth, 0.95).tube([[Vector3(0, 0.89, 0.005), 0.150, 0.110], [Vector3(0, 0.96, 0.005), 0.178, 0.122], [Vector3(0, 1.04, 0), 0.164, 0.112], [Vector3(0, 1.16, 0), 0.170, 0.112], [Vector3(0, 1.30, 0), 0.196, 0.122], [Vector3(0, 1.41, 0.005), 0.186, 0.106], [Vector3(0, 1.465, 0.008), 0.110, 0.078], [Vector3(0, 1.50, 0.008), 0.066, 0.062]], 18)
+	m.paint(vest.darkened(0.2), 0.85).tube([[Vector3(0, 0.99, 0), 0.183, 0.130], [Vector3(0, 1.045, 0), 0.178, 0.126]], 18)                                                     # belt
+	m.paint(vest, 0.92).tube([[Vector3(0, 1.09, 0), 0.186, 0.130], [Vector3(0, 1.23, 0), 0.198, 0.138]], 18)                                                                 # plate carrier
+	m.box(Vector3(0, 1.265, -0.128), Vector3(0.285, 0.33, 0.055), 0.03, Vector2(0.80, 1.0)); m.box(Vector3(0, 1.275, 0.128), Vector3(0.285, 0.35, 0.05), 0.03, Vector2(0.80, 1.0))
+	for s in [-1.0, 1.0]: m.box(Vector3(s * 0.108, 1.452, 0.0), Vector3(0.052, 0.034, 0.25), 0.012)
+	if hi:
+		for i in 3: m.paint(vest.darkened(0.06), 0.95).box(Vector3(-0.092 + i * 0.092, 1.165, -0.178), Vector3(0.082, 0.165, 0.052), 0.014); m.paint(vest.lightened(0.05), 0.95).box(Vector3(-0.092 + i * 0.092, 1.235, -0.184), Vector3(0.086, 0.045, 0.052), 0.01)
+		m.paint(vest.darkened(0.12), 0.95); for i in 3: m.box(Vector3(0, 1.30 + i * 0.038, -0.158), Vector3(0.22, 0.012, 0.008))                                                 # webbing
+		m.paint(black, 0.6).box(Vector3(-0.095, 1.345, -0.168), Vector3(0.05, 0.11, 0.032), 0.01); m.cyl(Vector3(-0.112, 1.40, -0.166), Vector3(-0.118, 1.56, -0.150), 0.006, 0.004, 5); m.cyl(Vector3(-0.09, 1.40, -0.16), Vector3(-0.115, 1.56, -0.02), 0.005, 0.005, 5, false)      # radio with a cord to the headset
+		m.paint(vest.darkened(0.3), 0.7); for i in 2: m.ball(Vector3(0.075 + i * 0.055, 1.31, -0.172), Vector3(0.024, 0.034, 0.024), 8)                                          # grenades
+		m.paint(vest.darkened(0.08), 0.95).box(Vector3(-0.205, 1.02, 0.02), Vector3(0.075, 0.15, 0.13), 0.025); m.box(Vector3(0.19, 1.02, 0.075), Vector3(0.075, 0.13, 0.10), 0.02); m.box(Vector3(0.0, 1.02, 0.145), Vector3(0.18, 0.12, 0.07), 0.025)
+		m.paint(cloth.darkened(0.25), 0.8).cyl(Vector3(-0.14, 0.955, 0.13), Vector3(-0.14, 1.09, 0.13), 0.04, 0.036, 10)                                                          # canteen
+	if n != "droneop":                                      # assault pack
+		m.paint(vest.lerp(cloth, 0.35), 0.95).box(Vector3(0, 1.27, 0.225), Vector3(0.29, 0.38, 0.15), 0.05, Vector2(0.86, 0.80))
+		if hi:
+			m.box(Vector3(0, 1.21, 0.315), Vector3(0.22, 0.19, 0.055), 0.022); m.box(Vector3(0, 1.45, 0.215), Vector3(0.27, 0.05, 0.16), 0.022); m.paint(vest.darkened(0.25), 0.9)
+			for s in [-1.0, 1.0]: m.box(Vector3(s * 0.075, 1.27, 0.305), Vector3(0.018, 0.36, 0.012)); m.paint(vest.darkened(0.05), 0.95).box(Vector3(s * 0.165, 1.19, 0.215), Vector3(0.05, 0.17, 0.11), 0.018); m.paint(vest.darkened(0.25), 0.9)
+			m.paint(cloth.darkened(0.12), 0.95).cyl(Vector3(-0.17, 1.045, 0.235), Vector3(0.17, 1.045, 0.235), 0.058, 0.058, 12)                                                 # rolled mat
+	m.paint(skin, 0.7).tube([[Vector3(0, 1.46, 0.008), 0.060, 0.060], [Vector3(0, 1.56, 0.0), 0.052, 0.056]], 12)
+	m.ball(Vector3(0, 1.645, -0.004), Vector3(0.083, 0.112, 0.100), 14); m.ball(Vector3(0, 1.585, -0.030), Vector3(0.062, 0.052, 0.066), 12)
+	if hi:
+		m.box(Vector3(0, 1.632, -0.106), Vector3(0.020, 0.040, 0.026), 0.008, Vector2(0.55, 0.5)); m.paint(skin.darkened(0.25), 0.7).box(Vector3(0, 1.592, -0.092), Vector3(0.042, 0.008, 0.012))
+		m.paint(cloth.lerp(vest, 0.5), 0.98).tube([[Vector3(0, 1.475, 0.0), 0.088, 0.084], [Vector3(0, 1.51, -0.004), 0.078, 0.080], [Vector3(0, 1.535, 0.0), 0.062, 0.066]], 14)       # scarf
+		m.paint(Color(0.03, 0.03, 0.035), 0.08, 0.2).box(Vector3(0, 1.655, -0.094), Vector3(0.138, 0.034, 0.028), 0.01)                                                           # shooting glasses
+		m.paint(black, 0.6); for s in [-1.0, 1.0]: m.cyl(Vector3(s * 0.078, 1.640, 0.008), Vector3(s * 0.108, 1.640, 0.008), 0.040, 0.034, 12); m.cyl(Vector3(s * 0.082, 1.60, 0.0), Vector3(s * 0.03, 1.545, -0.075), 0.005, 0.005, 4, false)      # headset and chin strap
+		m.cyl(Vector3(-0.10, 1.625, -0.01), Vector3(-0.045, 1.590, -0.108), 0.005, 0.005, 5); m.ball(Vector3(-0.036, 1.590, -0.110), Vector3(0.011, 0.009, 0.009), 6)
+	var hel := Color(0.72, 0.72, 0.70) if Art.winter else (Color(0.36, 0.32, 0.21) if Art.biome == "desert" else Color(0.18, 0.20, 0.12))
+	m.paint(hel, 0.88).ball(Vector3(0, 1.672, 0.010), Vector3(0.124, 0.142, 0.146), 18, true); m.tube([[Vector3(0, 1.660, 0.012), 0.128, 0.150], [Vector3(0, 1.682, 0.010), 0.125, 0.147]], 18)
+	if hi:
+		m.box(Vector3(0, 1.648, 0.105), Vector3(0.17, 0.055, 0.06), 0.022); m.paint(hel.darkened(0.3), 0.9).tube([[Vector3(0, 1.705, 0.010), 0.1235, 0.1445], [Vector3(0, 1.725, 0.010), 0.119, 0.139]], 18)
+		m.paint(black, 0.55, 0.2).box(Vector3(0, 1.735, -0.128), Vector3(0.045, 0.05, 0.03), 0.008); for s in [-1.0, 1.0]: m.box(Vector3(s * 0.122, 1.70, 0.0), Vector3(0.012, 0.022, 0.10), 0.004)
+		m.paint(vest.darkened(0.1), 0.9).box(Vector3(0, 1.735, 0.135), Vector3(0.075, 0.045, 0.03), 0.01)
 	# arms hold the weapon forward
 	for s in [-1.0, 1.0]:
-		var sh := Vector3(s * 0.245, 1.38, 0); var el := Vector3(s * 0.27, 1.14, -0.10) if s > 0 else Vector3(-0.25, 1.15, -0.20)
-		var hd := Vector3(0.09, 1.20, -0.27) if s > 0 else Vector3(0.05, 1.24, -0.52)
-		m.paint(cloth, 0.95).cyl(sh, el, 0.075, 0.06, 8); m.cyl(el, hd, 0.06, 0.045, 8); m.ball(sh, Vector3(0.09, 0.08, 0.09), 8)
-		if l == 0: m.ball(el, Vector3(0.062, 0.062, 0.062), 8); m.paint(Color(0.12, 0.11, 0.09), 0.9).ball(hd, Vector3(0.05, 0.05, 0.06), 8)
-		m.team().cyl(sh.lerp(el, 0.35), sh.lerp(el, 0.7), 0.081, 0.075, 8)
+		var sh := Vector3(s * 0.222, 1.385, 0.0); var el := Vector3(0.285, 1.15, -0.075) if s > 0 else Vector3(-0.255, 1.155, -0.20)
+		var hd := Vector3(0.095, 1.195, -0.255) if s > 0 else Vector3(0.050, 1.235, -0.520)
+		m.paint(cloth, 0.95).ball(sh, Vector3(0.076, 0.074, 0.078), 12); m.cyl(sh, el, 0.070, 0.054, 12); m.cyl(el, el.lerp(hd, 0.80), 0.055, 0.040, 12); m.ball(el, Vector3(0.056, 0.056, 0.056), 10)
+		if hi:
+			m.paint(vest.darkened(0.2), 0.85).ball(el + Vector3(s * 0.014, -0.012, 0.022), Vector3(0.050, 0.056, 0.045), 10); m.paint(cloth.darkened(0.12), 0.95).box(sh.lerp(el, 0.22) + Vector3(s * 0.058, 0, 0), Vector3(0.030, 0.085, 0.085), 0.012)
+			m.paint(black, 0.6).cyl(el.lerp(hd, 0.70), el.lerp(hd, 0.76), 0.046, 0.045, 10)                                                                                       # watch, glove cuff
+		var gl := Color(0.10, 0.095, 0.08) if hi else cloth.darkened(0.5); var fw := (hd - el).normalized(); m.paint(gl, 0.9).ball(hd - fw * 0.02, Vector3(0.040, 0.036, 0.048), 10)
+		if hi: for k in 4: var q := hd + Vector3(-0.014 if s > 0 else 0.016, 0.022 - k * 0.018, -0.022); m.cyl(q, q + Vector3(-0.034 if s > 0 else 0.030, 0.004, -0.012), 0.010, 0.008, 6)
+		m.team().cyl(sh.lerp(el, 0.40), sh.lerp(el, 0.72), 0.069, 0.063, 12)
 	if n == "rpg":
-		m.paint(Color(0.26, 0.28, 0.18), 0.7, 0.2).cyl(Vector3(0.17, 1.50, 0.55), Vector3(0.17, 1.50, -0.62), 0.05, 0.05, 12); m.cyl(Vector3(0.17, 1.50, 0.72), Vector3(0.17, 1.50, 0.55), 0.085, 0.05, 12)
-		m.paint(Color(0.30, 0.32, 0.20), 0.6, 0.2).cyl(Vector3(0.17, 1.50, -0.62), Vector3(0.17, 1.50, -0.80), 0.04, 0.09, 12); m.cyl(Vector3(0.17, 1.50, -0.80), Vector3(0.17, 1.50, -1.08), 0.09, 0.01, 12)
-		m.paint(Color(0.05, 0.05, 0.05), 0.6).box(Vector3(0.17, 1.40, -0.1), Vector3(0.04, 0.14, 0.05), 0.01)
-		for i in (2 if l == 0 else 0): m.paint(Color(0.30, 0.32, 0.20), 0.6, 0.2).cyl(Vector3(-0.08 + i * 0.16, 1.35, 0.33), Vector3(-0.08 + i * 0.16, 1.80, 0.36), 0.055, 0.02, 8)
+		var tube := Color(0.24, 0.26, 0.16); m.paint(tube, 0.65, 0.25).cyl(Vector3(0.17, 1.50, 0.55), Vector3(0.17, 1.50, -0.62), 0.046, 0.046, 14); m.cyl(Vector3(0.17, 1.50, 0.74), Vector3(0.17, 1.50, 0.55), 0.088, 0.047, 14)
+		m.paint(Color(0.30, 0.33, 0.19), 0.6, 0.2).cyl(Vector3(0.17, 1.50, -0.62), Vector3(0.17, 1.50, -0.78), 0.036, 0.088, 14); m.cyl(Vector3(0.17, 1.50, -0.78), Vector3(0.17, 1.50, -1.02), 0.088, 0.022, 14); m.cyl(Vector3(0.17, 1.50, -1.02), Vector3(0.17, 1.50, -1.08), 0.022, 0.012, 8)
+		if hi:
+			m.paint(Color(0.28, 0.17, 0.09), 0.75).cyl(Vector3(0.17, 1.50, 0.06), Vector3(0.17, 1.50, 0.32), 0.056, 0.056, 14); m.paint(black, 0.5, 0.35); m.cyl(Vector3(0.17, 1.50, -0.60), Vector3(0.17, 1.50, -0.56), 0.055, 0.055, 14)
+			m.box(Vector3(0.17, 1.405, -0.10), Vector3(0.032, 0.13, 0.05), 0.01); m.box(Vector3(0.17, 1.415, -0.34), Vector3(0.030, 0.11, 0.045), 0.01); m.box(Vector3(0.115, 1.565, -0.20), Vector3(0.045, 0.075, 0.15), 0.012); m.cyl(Vector3(0.115, 1.575, -0.12), Vector3(0.115, 1.575, -0.06), 0.020, 0.024, 10)
+			for i in 3: m.paint(Color(0.30, 0.33, 0.19), 0.6, 0.2).cyl(Vector3(-0.10 + i * 0.10, 1.36, 0.33), Vector3(-0.10 + i * 0.10, 1.70, 0.35), 0.026, 0.045, 10); m.cyl(Vector3(-0.10 + i * 0.10, 1.70, 0.35), Vector3(-0.10 + i * 0.10, 1.88, 0.36), 0.045, 0.012, 10)
 	elif n == "droneop":
-		m.paint(Color(0.08, 0.08, 0.08), 0.5, 0.1).box(Vector3(0.06, 1.18, -0.40), Vector3(0.28, 0.06, 0.18), 0.02); m.cyl(Vector3(0.14, 1.2, -0.46), Vector3(0.18, 1.42, -0.5), 0.012, 0.01, 5)
-		m.box(Vector3(0, 1.655, -0.13), Vector3(0.21, 0.11, 0.11), 0.03)
-		m.paint(vest.darkened(0.2), 0.8).box(Vector3(0, 1.30, 0.35), Vector3(0.40, 0.55, 0.20), 0.04); m.paint(STEEL, 0.5, 0.4).cyl(Vector3(0.15, 1.55, 0.38), Vector3(0.17, 2.15, 0.42), 0.012, 0.008, 5)
+		m.paint(black, 0.5, 0.1).box(Vector3(0.06, 1.19, -0.40), Vector3(0.26, 0.055, 0.16), 0.022); m.box(Vector3(0, 1.655, -0.135), Vector3(0.19, 0.095, 0.10), 0.03); m.paint(vest.darkened(0.15), 0.85).box(Vector3(0, 1.29, 0.27), Vector3(0.34, 0.50, 0.22), 0.045)
+		if hi:
+			m.paint(black, 0.5, 0.1); for s in [-1.0, 1.0]: m.cyl(Vector3(0.06 + s * 0.07, 1.21, -0.39), Vector3(0.06 + s * 0.07, 1.245, -0.40), 0.007, 0.007, 6); m.ball(Vector3(0.06 + s * 0.07, 1.248, -0.40), Vector3(0.012, 0.008, 0.012), 8); m.cyl(Vector3(0.06 + s * 0.10, 1.2, -0.47), Vector3(0.06 + s * 0.13, 1.40, -0.50), 0.007, 0.006, 6)
+			m.paint(Color(0.10, 0.16, 0.20), 0.1, 0.2).box(Vector3(0.06, 1.222, -0.43), Vector3(0.09, 0.006, 0.05)); m.paint(black, 0.8).tube([[Vector3(0, 1.655, 0.012), 0.131, 0.153], [Vector3(0, 1.675, 0.012), 0.131, 0.153]], 16)
+			for s in [-1.0, 1.0]: m.cyl(Vector3(s * 0.07, 1.70, -0.17), Vector3(s * 0.10, 1.80, -0.17), 0.008, 0.008, 6); m.ball(Vector3(s * 0.10, 1.81, -0.17), Vector3(0.018, 0.018, 0.018), 8)
+			for q in 4: var c := Vector3(-0.10 + (q % 2) * 0.20, 1.20 + (q / 2) * 0.20, 0.40); m.cyl(c, c + Vector3(0, 0, 0.012), 0.085, 0.085, 14)                                # a spare drone on the pack
+			m.box(Vector3(0, 1.30, 0.405), Vector3(0.09, 0.15, 0.05), 0.012); m.paint(STEEL, 0.5, 0.4).cyl(Vector3(0.14, 1.50, 0.32), Vector3(0.16, 2.12, 0.36), 0.008, 0.005, 5)
 	elif g:
-		m.paint(Color(0.07, 0.07, 0.065), 0.5, 0.35)
-		m.box(Vector3(0.08, 1.27, -0.34), Vector3(0.05, 0.085, 0.42), 0.012); m.cyl(Vector3(0.08, 1.285, -0.55), Vector3(0.08, 1.285, -0.90), 0.014, 0.014, 8)
-		if l == 0:
-			m.cyl(Vector3(0.08, 1.285, -0.90), Vector3(0.08, 1.285, -1.0), 0.024, 0.024, 8); m.box(Vector3(0.08, 1.26, -0.06), Vector3(0.04, 0.10, 0.2), 0.012)
-			m.box(Vector3(0.08, 1.16, -0.36), Vector3(0.035, 0.17, 0.07), 0.01); m.box(Vector3(0.08, 1.345, -0.30), Vector3(0.04, 0.05, 0.10), 0.01)
+		var gun := Color(0.065, 0.065, 0.062) if Art.biome != "desert" or Art.winter else Color(0.16, 0.135, 0.095); m.paint(gun, 0.5, 0.35)
+		m.box(Vector3(0.08, 1.272, -0.29), Vector3(0.042, 0.075, 0.24), 0.012); m.box(Vector3(0.08, 1.285, -0.53), Vector3(0.046, 0.056, 0.26), 0.014); m.cyl(Vector3(0.08, 1.288, -0.64), Vector3(0.08, 1.288, -0.88), 0.012, 0.011, 8); m.box(Vector3(0.08, 1.262, -0.085), Vector3(0.036, 0.10, 0.17), 0.014, Vector2(1.0, 0.9))
+		if hi:
+			m.paint(black, 0.45, 0.45).cyl(Vector3(0.08, 1.288, -0.86), Vector3(0.08, 1.288, -0.94), 0.019, 0.019, 10); m.box(Vector3(0.08, 1.319, -0.42), Vector3(0.022, 0.012, 0.46)); for k in 14: m.box(Vector3(0.08, 1.328, -0.22 - k * 0.032), Vector3(0.022, 0.008, 0.014))
+			m.box(Vector3(0.08, 1.185, -0.335), Vector3(0.028, 0.10, 0.058), 0.008); m.xf = Transform3D(Basis(Vector3.RIGHT, -0.22), Vector3(0.08, 1.105, -0.348)); m.box(Vector3.ZERO, Vector3(0.027, 0.085, 0.056), 0.008); m.xf = Transform3D.IDENTITY
+			m.xf = Transform3D(Basis(Vector3.RIGHT, 0.35), Vector3(0.085, 1.195, -0.222)); m.box(Vector3.ZERO, Vector3(0.030, 0.095, 0.042), 0.012); m.xf = Transform3D.IDENTITY; m.cyl(Vector3(0.08, 1.20, -0.52), Vector3(0.08, 1.262, -0.52), 0.014, 0.016, 8)
+			m.cyl(Vector3(0.08, 1.36, -0.235), Vector3(0.08, 1.36, -0.345), 0.024, 0.027, 12); m.box(Vector3(0.08, 1.337, -0.29), Vector3(0.024, 0.02, 0.05)); m.paint(Color(0.12, 0.05, 0.10), 0.05, 0.4).cyl(Vector3(0.08, 1.36, -0.344), Vector3(0.08, 1.36, -0.347), 0.022, 0.022, 12)
+			m.paint(vest.darkened(0.3), 0.9).cyl(Vector3(0.10, 1.25, -0.06), Vector3(0.17, 1.44, 0.02), 0.011, 0.011, 5, false); m.cyl(Vector3(0.10, 1.262, -0.62), Vector3(-0.02, 1.13, -0.30), 0.009, 0.009, 5, false)     # sling
 	m.still()
 
 static func drone(l: int) -> ArrayMesh:

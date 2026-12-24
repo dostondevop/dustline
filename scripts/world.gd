@@ -261,12 +261,12 @@ func _fog_side(s: int) -> void:
 
 func _seen() -> void:
 	if headless: return
-	var full: float = [45.0, 70.0, 105.0, 160.0][Cfg.v.quality]
+	var full: float = [55.0, 100.0, 150.0, 240.0][Cfg.v.quality]
 	for e in ents:
 		var v := mine(e) or (land.visible_to(me, e.p2) and not e.net_hidden)
 		if e.is_b: e.known = e.known or v or e.civ; e.visible = e.known
 		else: e.visible = v and not e.hid
-		if cam and v: e.set_lod(0 if cam.position.distance_to(e.position) < full else 1)
+		if cam and v: e.set_lod(0 if cam.position.distance_to(e.position) - e.r * 1.5 < (full if not e.armor == "infantry" else full * 0.75) else 1)
 	if cam: land.plant_lod(cam.position)
 
 ## Squares of ground that belong to a side: lights are on there and off everywhere else.

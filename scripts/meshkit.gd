@@ -94,7 +94,7 @@ func box(c: Vector3, s: Vector3, bev := 0.0, top := Vector2.ONE, off := Vector2.
 
 func cyl(a: Vector3, b: Vector3, r0: float, r1 := -1.0, seg := 12, caps := true) -> void:
 	if r1 < 0.0: r1 = r0
-	if lod > 0: seg = maxi(4, seg / 2)
+	if lod > 0: seg = clampi(seg / 2, 4, seg) if maxf(r0, r1) < 0.7 else maxi(10, seg * 2 / 3)      # big round things stay round far away
 	var ax := (b - a).normalized()
 	var u := ax.cross(Vector3.UP if absf(ax.y) < 0.9 else Vector3.RIGHT).normalized()
 	var w := ax.cross(u)
@@ -106,6 +106,18 @@ func cyl(a: Vector3, b: Vector3, r0: float, r1 := -1.0, seg := 12, caps := true)
 		if caps:
 			if r0 > 0.0: tri(a, a + d0 * r0, a + d1 * r0, -ax)
 			if r1 > 0.0: tri(b, b + d0 * r1, b + d1 * r1, ax)
+
+## Rounded body part through a row of upright rings: [centre, half width, half depth]. Closed at both ends.
+func tube(rings: Array, seg := 14) -> void:
+	if lod > 0: seg = maxi(6, seg / 2)
+	var n := rings.size(); var pts := []; var nor := []
+	for j in n:
+		var c: Vector3 = rings[j][0]; var a: Vector3 = rings[maxi(0, j - 1)][0]; var b: Vector3 = rings[mini(n - 1, j + 1)][0]; var dy := maxf(absf(b.y - a.y), 0.001); var dr: float = (rings[mini(n - 1, j + 1)][1] - rings[maxi(0, j - 1)][1]) / dy; var row := []; var nr := []
+		for i in seg + 1: var t := TAU * i / seg; row.append(c + Vector3(cos(t) * rings[j][1], 0, sin(t) * rings[j][2])); nr.append(Vector3(cos(t) / rings[j][1], -dr / maxf(rings[j][1], 0.01), sin(t) / rings[j][2]).normalized())
+		pts.append(row); nor.append(nr)
+	for j in n - 1:
+		for i in seg: tri3(pts[j][i], pts[j][i + 1], pts[j + 1][i + 1], nor[j][i], nor[j][i + 1], nor[j + 1][i + 1], col); tri3(pts[j][i], pts[j + 1][i + 1], pts[j + 1][i], nor[j][i], nor[j + 1][i + 1], nor[j + 1][i], col)
+	for i in seg: tri(rings[0][0], pts[0][i], pts[0][i + 1], Vector3.DOWN); tri(rings[n - 1][0], pts[n - 1][i], pts[n - 1][i + 1], Vector3.UP)
 
 func ball(c: Vector3, s: Vector3, seg := 10, half := false) -> void:
 	if lod > 0: seg = maxi(6, seg / 2)

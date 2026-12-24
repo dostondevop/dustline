@@ -10,7 +10,7 @@ func fps(n: String) -> void:
 	Engine.max_fps = 0; var t := Time.get_ticks_usec(); var k := 0
 	while Time.get_ticks_usec() - t < 1000000: await get_tree().process_frame; k += 1
 	print(n, " fps %.1f draws %d ktris %d" % [k * 1e6 / (Time.get_ticks_usec() - t), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1000]); Engine.max_fps = 25
-func view(n: String, p: Vector2, d: float, s := 1.2, yaw := 0.0) -> void: var c := P0.cam; c.at = p; c.dist = d; c.want = d; c.yaw = yaw; await wait(s); await fps(n); await snap(n)
+func view(n: String, p: Vector2, d: float, s := 1.2, yaw := 0.0) -> void: var c := P0.cam; c.at = p; c.dist = d; c.want = d; c.yaw = yaw; await wait(s); P0.w._seen(); await wait(0.1); await fps(n); await snap(n)
 func spot(p: Vector2) -> Vector2: return P0.w.land.cell_mid(P0.w.land.free_cell(P0.w.land.cell(P0.w.land.clamp_in(p, 8))))
 func army(t: int, p: Vector2, yaw: float, kinds: Array, step := 7.0) -> Array:
 	var l := []; for i in kinds.size(): l.append(P0.w.add_unit(kinds[i], t, spot(p + Vector2((i % 6 - 2.5) * step, (i / 6) * step * 0.8 * (1 if yaw == 0.0 else -1)).rotated(0)), yaw))
@@ -42,6 +42,11 @@ func _ready() -> void:
 		for e in w.ents: if e is Building and e.civ and e.p2.distance_to(tn) < hd: hd = e.p2.distance_to(tn); ho = e
 		for i in 6: Shelter.enter(w, w.add_unit("rifle", 0, q), ho)
 		await view("garrison", ho.p2, 42.0, 1.5)
+	if "units" in list:                                    # every unit in rows, from close by
+		var ks := ["rifle", "rpg", "droneop", "rifle", "gun", "tank", "aa", "arty", "truck", "digger"]; var q0 := b + Vector2(0, 30); w.look.set_dark(w.dark)
+		for i in 4: w.add_unit(ks[i], 0, q0 + Vector2(-3.3 + i * 2.2, 4), 0.5 + PI)
+		for i in range(4, 10): w.add_unit(ks[i], 0, q0 + Vector2(-22 + (i - 4) * 9, -9), 0.6 + PI)
+		w.refresh(); await view("men", q0 + Vector2(0, 4), 9.0, 1.5); await view("machines", q0 + Vector2(0, -8), 30.0, 1.2)
 	if "works" in list:                                    # all four industrial buildings side by side
 		for i in 4: w.add_building("works%d" % i, World.NOBODY, tn + Vector2(-13 + (i % 2) * 27, -9 + (i / 2) * 20), 0.0, true)
 		for e in w.ents: if e is Building and e.civ and not e.kind.begins_with("works") and e.p2.distance_to(tn) < 38.0: e.hide()
