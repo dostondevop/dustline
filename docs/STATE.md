@@ -6,6 +6,8 @@ Updated 2026-12-24.
 - The work now happens in the cloud on branch `master-2j11ju`. The `release` branch holds the older app.
 - Version 3: shelter.gd (houses, bunkers, trenches, cover), mapgen.gd (invented maps), lang.gd + words.gd (three languages), radio.gd (soldiers' answers), walls stop direct fire (`World.stopped`), Brutal computer, table after the battle.
 - Voices: robotic test voices made with espeak-ng (`python3 tools/snd/voices.py`). Real recordings can replace them, same names, in `audio/voice/<en|ru|uz>/<name><number>.wav`, names and texts in radio.gd; the radio sound is added by the game.
+- Better voices, licence pages read 24 Dec 2026, nothing downloaded yet, user must agree first: English Kokoro-82M (Apache-2.0). Russian Piper `denis` and `dmitri` (CC0 recordings); not `ruslan` (non-commercial) or `irina` (licence unknown). Uzbek UAzimov/Uzbek-tts-chatterbox (MIT, data CC-BY/CC0/Apache-2.0, needs ResembleAI/chatterbox, MIT). Not usable: Meta MMS Uzbek (non-commercial), Navoiy TTS (needs an NVIDIA card).
+- Original Generals voices: refused, they belong to EA.
 - Videos KnxPCF4h_a4 and zFFvsmZCkvU: NOT watched or heard. YouTube asks for a sign-in ("not a bot") from the cloud. Only descriptions, chapters and cover pictures were read.
 - Ideas from those: map view with coloured areas, front line, town names and unit signs; supply drops; forward outposts; medics; research; bases with tents, arched metal sheds, sandbag yards, dishes, and wheel tracks on dirt roads.
 - Not tested: High/Ultra on a real gaming card, network play between two real PCs, how the sounds feel to a listener.
