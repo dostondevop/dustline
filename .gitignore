@@ -1,3 +1,5 @@
 .godot/
 *.tmp
 override.cfg
+build/
+__pycache__/
