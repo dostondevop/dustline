@@ -1,0 +1,40 @@
+DUSTLINE  (working title, version 2)
+
+Start: double-click Dustline.exe.  Exit: press Esc, choose Exit game, then Yes.
+
+First minutes
+ 1. Click a yellow digger, press E, click the ground: Generator.
+ 2. Digger, S, close to the wooden crates: Supply depot. Trucks then work by themselves.
+ 3. Digger, B: Barracks. Click it, press R: Rifle team. Send them to a flag to earn money.
+ 4. Digger, V: Vehicle factory.  R: Drone post.  A: Airfield.  M: Missile site.  N: Shipyard (needs deep water).
+ 5. Destroy every enemy building.
+
+Play together (up to 8 people on the same network)
+ 1. Everyone needs the same Dustline.exe.
+ 2. One person: Network game > Host a game. Choose map, season and time.
+ 3. The others: Network game. The game appears in the list. If not, type the address shown on the host's screen.
+ 4. Everyone presses Ready, the host presses Start.
+ Windows may ask about the firewall the first time: allow private networks.
+ If a player leaves, the computer takes over that army. If the host leaves, the battle ends for everyone.
+
+Seasons and time
+ Spring: mud, fords closed.        Summer: longer sight, more dust.
+ Autumn: fog, shorter sight.       Winter: vehicles slower, rivers and lakes freeze and can be crossed.
+ Night: shorter sight. Lamps are on near your own and allied buildings, and off in enemy land.
+
+Controls
+ Left click / drag     select (double click: all of that type)
+ Right click           move, attack, build, repair, collect, set rally point
+ A then click          move and attack on the way        S  stop
+ Mouse wheel           zoom to the pointer
+ Arrows, screen edge, middle drag   move camera (Alt + middle drag turns it)
+ Ctrl + 1..9, 1..9     save / recall a group             Space  last alert
+ F                     fly an FPV drone (select a Drone operator first)
+                       mouse steers, W S speed, click explodes, Esc lets it fly itself
+ Tab                   turn a building before placing    Del  sell
+ Z X C                 support powers                    Esc  cancel, menu, exit
+
+Graphics
+ Low, Medium           for PCs without a gaming graphics card
+ High, Ultra           for gaming graphics cards; the game restarts once to switch
+ Too slow? Settings > Graphics Low, then 3D resolution 70 %.
