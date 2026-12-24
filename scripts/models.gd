@@ -13,10 +13,10 @@ static func body() -> Color: return Color(0.44, 0.46, 0.43) if Art.winter else (
 static func cam_kit(l: int) -> MeshKit: var m := MeshKit.new(l); m.camo = true; m.base = body(); return m
 
 ## Shared buildings look different in every country: "hq" of the USA is "hq_usa". Those without an own look use the common one.
-const OWN := []
+const OWN := ["hq_usa", "barracks_usa", "factory_usa", "depot_usa", "airfield_usa", "generator_usa", "dronepost_usa", "hq_china", "barracks_china", "factory_china", "depot_china", "airfield_china", "generator_china", "dronepost_china", "hq_nordic", "barracks_nordic", "factory_nordic", "depot_nordic", "airfield_nordic", "generator_nordic", "dronepost_nordic", "yard_china"]
 static func look_of(k: String, country: String) -> String:
 	var n := k + "_" + country; return n if OWN.has(n) else k
-const LIKE := {"us_ops": "hq", "us_hub": "depot", "us_shield": "sam", "us_hyper": "factory", "cn_robotics": "hq", "cn_port": "depot", "cn_dome": "tower", "cn_hive": "factory", "nu_station": "hq", "nu_geo": "generator", "nu_rock": "tower", "nu_thunder": "factory", "uz_bozor": "depot", "uz_observatory": "hq", "uz_burj": "tower", "uz_sun": "factory", "medtent": "barracks", "sap": "trench", "pit": "trench", "net": "trench", "wire": "trench", "mines": "trench", "traps": "trench", "nest": "trench"}                 # models still borrowed from another unit
+const LIKE := {}                 # models still borrowed from another unit
 
 static func build(n: String, lod: int) -> Dictionary:
 	if Armory.has(n): return Armory.build(n, lod)

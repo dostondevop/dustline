@@ -1,6 +1,8 @@
 class_name Bases
 ## Player buildings.
 static func build(n: String, l: int) -> Dictionary:
+	if n in Forts.FIELD: return Forts.field(n, l)
+	var ct := ""; if n.contains("_") and n.get_slice("_", 0) in Forts.SHARED: ct = n.get_slice("_", 1); n = n.get_slice("_", 0)
 	var m := MeshKit.new(l); var c := Models.body(); var conc := Models.CONC; var steel := Models.STEEL
 	var s: Vector2 = Data.BUILDINGS[n].size
 	if n == "trench": return trench(m, s)
@@ -68,6 +70,8 @@ static func build(n: String, l: int) -> Dictionary:
 			var p2 := Models.pickup(l); out["turret"] = p2.turret; out["barrel"] = p2.barrel; out["tp"] = Vector3(0, 6.35, 0); out["bp"] = p2.bp; out["muzzle"] = p2.muzzle
 	if n == "bunker": bunker(m)
 	Models2.base(m, n, out, l)
+	if n in Forts.LIST: Forts.special(m, n, out, l)
+	if ct != "": Forts.flavour(m, n, ct, s)
 	if l == 0: dress(m, s, n)
 	out["hull"] = m.done()
 	return out
@@ -161,7 +165,7 @@ static func panes(n: String) -> Array:
 static func dress(m: MeshKit, s: Vector2, n: String) -> void:
 	var rng := RandomNumberGenerator.new(); rng.seed = hash(n) + 3; var hx := s.x * 0.5 - 0.7; var hz := s.y * 0.5 - 0.7; var y := 0.26
 	var p := Vector3(hx, y, hz); m.paint(Models.STEEL.lightened(0.1), 0.6, 0.4).cyl(p, p + Vector3(0, 6.2, 0), 0.07, 0.05, 8); m.box(p + Vector3(-0.4, 6.2, 0), Vector3(1.1, 0.12, 0.3), 0.03); m.still(6); m.paint(Color(0.9, 0.82, 0.66), 0.3).box(p + Vector3(-0.55, 6.11, 0), Vector3(0.7, 0.06, 0.24)); m.still()
-	if n in ["airfield", "sam", "tower", "yard", "bunker"]: return
+	if n in ["airfield", "sam", "tower", "yard", "bunker", "us_shield", "cn_dome", "nu_rock", "uz_burj", "uz_bozor"]: return
 	for k in 4:
 		var q := Vector3(-hx + 0.2 + (k % 2) * 0.75, y, hz - (k / 2) * 0.75)
 		m.paint([Color(0.16, 0.22, 0.13), Color(0.30, 0.11, 0.07), Color(0.13, 0.17, 0.24), Color(0.32, 0.26, 0.10)][rng.randi() % 4], 0.55, 0.25).cyl(q, q + Vector3(0, 0.92, 0), 0.31, 0.31, 14); for r in 3: m.cyl(q + Vector3(0, 0.04 + r * 0.42, 0), q + Vector3(0, 0.09 + r * 0.42, 0), 0.335, 0.335, 14)

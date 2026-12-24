@@ -8,7 +8,8 @@ func _ready() -> void:
 		if a.begins_with("part="): part = int(a.get_slice("=", 1).get_slice("/", 0)); parts = int(a.get_slice("/", 1))
 	var bio := look.get_slice("_", 0); var sea := look.get_slice("_", 1); Art.setup(sea == "winter", bio, sea); MeshKit.baking = true; var l := []
 	if (sea == "summer") or (sea == "winter" and bio == "green"):
-		l.append_array(PLAIN); l.append_array(Data.BUILDINGS.keys())
+		l.append_array(PLAIN); for k in Data.UNITS: if not l.has(k): l.append(k)
+		l.append_array(Data.BUILDINGS.keys()); l.append_array(Models.OWN)
 		for i in 8: l.append("house%d" % i); l.append("ruin_house%d" % i)
 		for i in 4: l.append("block%d" % i); l.append("ruin_block%d" % i); l.append("works%d" % i); l.append("ruin_works%d" % i)
 		for k in Data.BUILDINGS: l.append("ruin_" + k)
