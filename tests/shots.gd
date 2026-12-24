@@ -42,6 +42,10 @@ func _ready() -> void:
 		for e in w.ents: if e is Building and e.civ and e.p2.distance_to(tn) < hd: hd = e.p2.distance_to(tn); ho = e
 		for i in 6: Shelter.enter(w, w.add_unit("rifle", 0, q), ho)
 		await view("garrison", ho.p2, 42.0, 1.5)
+	if "works" in list:                                    # all four industrial buildings side by side
+		for i in 4: w.add_building("works%d" % i, World.NOBODY, tn + Vector2(-13 + (i % 2) * 27, -9 + (i / 2) * 20), 0.0, true)
+		for e in w.ents: if e is Building and e.civ and not e.kind.begins_with("works") and e.p2.distance_to(tn) < 38.0: e.hide()
+		await view("works", tn, 62.0, 1.5)
 	if "water" in list: var q := Vector2.ZERO; await view("water", q, 80.0)
 	if "far" in list: await view("far", Vector2.ZERO, 200.0)
 	if "sea" in list:

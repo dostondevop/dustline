@@ -13,7 +13,7 @@ var holds: Array = []           # soldiers inside
 func setup(world: World, k: String, t: int, p: Vector2, yaw := 0.0, ready := false) -> void:
 	is_b = true; armor = "building"; civ = not Data.BUILDINGS.has(k)
 	if civ:
-		var big := k.begins_with("block"); data = {"name": "Apartments" if big else "House", "cost": 0, "size": Maps.house_size(k), "power": 0, "sight": 0.0, "hp": 1900.0 if big else 700.0}
+		var big := k.begins_with("block"); var wk := k.begins_with("works"); data = {"name": ["Warehouse", "Factory hall", "Fuel tanks", "Works office"][int(k.right(1))] if wk else ("Apartments" if big else "House"), "cost": 0, "size": Maps.house_size(k), "power": 0, "sight": 0.0, "hp": 1900.0 if big else ((500.0 if k == "works2" else 1500.0) if wk else 700.0)}
 	else: data = Data.BUILDINGS[k]
 	maxhp = data.hp; hp = maxhp; sight = data.sight; r = data.size.length() * 0.36
 	init_ent(world, k, t, p); rotation.y = yaw; position.y = w.land.ground(p.x, p.y) - 0.1
@@ -50,7 +50,7 @@ func finish() -> void:
 	if data.has("open"): w.land.dig(p2, data.size, rotation.y)
 	if not civ: w.players[team].recount(w)
 
-func height_top() -> float: return {"hq": 8.0, "airfield": 5.0, "sam": 4.0, "yard": 7.0, "factory": 7.0, "tower": 7.0, "dronepost": 5.0, "trench": 0.9, "bunker": 3.4}.get(kind, 5.0) if not civ else (14.0 if maxhp > 1000 else 6.0)
+func height_top() -> float: return {"hq": 8.0, "airfield": 5.0, "sam": 4.0, "yard": 7.0, "factory": 7.0, "tower": 7.0, "dronepost": 5.0, "trench": 0.9, "bunker": 3.4}.get(kind, 5.0) if not civ else {"b": 14.0, "w": 8.0}.get(kind[0], 6.0)
 
 func tick(dt: float) -> void:
 	if civ:

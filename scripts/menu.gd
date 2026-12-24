@@ -56,15 +56,28 @@ const TI := ["morning", "day", "evening", "dusk", "night", "cycle"]
 const TN := ["Morning", "Day", "Evening", "Dusk", "Night", "Changing"]
 func _maps(v: Control, id: String, season: String, tod: String, f: Callable, people := 1) -> void:
 	var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 16); v.add_child(h); var pic := TextureRect.new(); pic.texture = ImageTexture.create_from_image(Maps.preview(id, season)); pic.custom_minimum_size = Vector2(250, 250); pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; h.add_child(pic)
-	var starts: Array = Maps.all(Maps.DEFS[id], "starts"); pic.draw.connect(func(): for s in starts: pic.draw_circle((s / Maps.DEFS[id].half * 0.5 + Vector2(0.5, 0.5)) * 250.0, 6, Color.BLACK); pic.draw_circle((s / Maps.DEFS[id].half * 0.5 + Vector2(0.5, 0.5)) * 250.0, 4.5, UI.GOLD))
+	var starts: Array = Maps.all(Maps.def(id), "starts"); pic.draw.connect(func(): for s in starts: pic.draw_circle((s / Maps.def(id).half * 0.5 + Vector2(0.5, 0.5)) * 250.0, 6, Color.BLACK); pic.draw_circle((s / Maps.def(id).half * 0.5 + Vector2(0.5, 0.5)) * 250.0, 4.5, UI.GOLD))
 	var r := VBoxContainer.new(); r.add_theme_constant_override("separation", 8); h.add_child(r); var g := GridContainer.new(); g.columns = 4; r.add_child(g)
-	for k in Maps.DEFS: var b := UI.button("%s  (%d)" % [Maps.DEFS[k].name, Maps.DEFS[k].players], f.bind("map", k), 17, 168); b.toggle_mode = true; b.set_pressed_no_signal(k == id); b.disabled = Maps.DEFS[k].players < people; g.add_child(b)
-	r.add_child(UI.label(Maps.DEFS[id].about, 18, UI.DIM)); _pick(_row(r, "Season"), ["Spring", "Summer", "Autumn", "Winter"], SE.find(season), func(i): f.call("season", SE[i])); _pick(_row(r, "Time"), TN, TI.find(tod), func(i): f.call("time", TI[i]), 104)
+	var gen := MapGen.is_gen(id); if gen: _gen(r, id, f, people)
+	else:
+		var nb := UI.button("Map generator", func(): f.call("map", MapGen.change(MapGen.FIRST, 6, randi() % 100000) if people < 3 else MapGen.name_of([2, 1, 1, 1, 1, 1, randi() % 100000])), 17, 168); nb.add_theme_color_override("font_color", UI.GOLD); g.add_child(nb)
+	for k in (Maps.DEFS if not gen else {}): var b := UI.button("%s  (%d)" % [Maps.def(k).name, Maps.def(k).players], f.bind("map", k), 17, 168); b.toggle_mode = true; b.set_pressed_no_signal(k == id); b.disabled = Maps.def(k).players < people; g.add_child(b)
+	if not gen: r.add_child(UI.label(Maps.def(id).about, 18, UI.DIM))
+	_pick(_row(r, "Season"), ["Spring", "Summer", "Autumn", "Winter"], SE.find(season), func(i): f.call("season", SE[i])); _pick(_row(r, "Time"), TN, TI.find(tod), func(i): f.call("time", TI[i]), 104)
 	var l := UI.label(Seasons.RULES[season].text + ("  Night: units see less far. Lamps are on near your own buildings and off everywhere else." if tod == "night" else ""), 17, UI.GOLD); l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; l.custom_minimum_size = Vector2(690, 48); r.add_child(l)
+
+## Choices for an invented map. Every choice gives a new sketch at once.
+func _gen(r: Control, id: String, f: Callable, people: int) -> void:
+	var o := MapGen.parts(id); var k := MapGen.OPT.keys()
+	for i in 6:
+		var h := _row(r, MapGen.ROW[k[i]]); _pick(h, MapGen.OPT[k[i]], o[i], func(v): f.call("map", MapGen.change(id, i, v)), 118)
+		if i == 0: for b in h.get_children(): if b is Button and int(b.text) < people: b.disabled = true
+	var z := _row(r, "Number"); var e := LineEdit.new(); e.text = str(o[6]); e.max_length = 5; e.custom_minimum_size = Vector2(118, 38); e.text_submitted.connect(func(t): f.call("map", MapGen.change(id, 6, clampi(int(t), 0, 99999)))); z.add_child(e)
+	z.add_child(UI.button("Another map", func(): f.call("map", MapGen.change(id, 6, randi() % 100000)), 18, 180)); z.add_child(UI.button("Ready-made maps", func(): f.call("map", "river" if people < 3 else ("cross" if people < 5 else "front")), 18, 220))
 
 func _solo(v: Control) -> void:
 	v.add_child(UI.label("Battle", 34)); _maps(v, Cfg.v.map, Cfg.v.season, Cfg.v.time, func(k, x): Cfg.put(k, x); show_page("solo"); look_changed.emit())
-	var n: int = Maps.DEFS[Cfg.v.map].players - 1; enemies = clampi(enemies, 1, n)
+	var n: int = Maps.def(Cfg.v.map).players - 1; enemies = clampi(enemies, 1, n)
 	_pick(_row(v, "Opponents"), range(1, n + 1).map(func(i): return str(i)), enemies - 1, func(i): enemies = i + 1; show_page("solo"), 60)
 	if n > 1: _pick(_row(v, "Teams"), ["Everyone alone", "Two teams"], int(teams), func(i): teams = i == 1; show_page("solo"), 180)
 	_pick(_row(v, "Strength"), ["Easy", "Normal", "Hard", "Brutal"], Cfg.v.difficulty, func(i): Cfg.put("difficulty", i); show_page("solo")); v.add_child(UI.button("Start", func(): battle.emit(solo_cfg()), 28))
@@ -84,7 +97,7 @@ func _net(v: Control) -> void:
 func _found(box: Control) -> void:
 	for c in box.get_children(): c.queue_free()
 	if Net.find.is_empty(): box.add_child(UI.label("Searching...", 19, UI.DIM))
-	for ip in Net.find: var g: Dictionary = Net.find[ip]; var b := UI.button("%s     %s     %d of %d players" % [g.name, Maps.DEFS[g.map].name, g.now, g.max], _join.bind(ip), 20, 700); b.disabled = g.now >= g.max; box.add_child(b)
+	for ip in Net.find: var g: Dictionary = Net.find[ip]; var b := UI.button("%s     %s     %d of %d players" % [g.name, Maps.def(g.map).name, g.now, g.max], _join.bind(ip), 20, 700); b.disabled = g.now >= g.max; box.add_child(b)
 
 func _host() -> void:
 	if not Cfg.quiet: Cfg.save()
@@ -103,7 +116,7 @@ func _lobby(v: Control) -> void:
 	var lb := Net.lobby; if lb.is_empty(): return
 	v.add_child(UI.label("%s's game" % lb.slots[0].name, 34)); var people: int = lb.slots.filter(func(s): return s.kind == "human").size()
 	if Net.host: _maps(v, lb.map, lb.season, lb.time, _lobby_opt, people)
-	else: v.add_child(UI.label("%s,  %s,  %s" % [Maps.DEFS[lb.map].name, lb.season, TN[TI.find(lb.time)].to_lower()], 22)); v.add_child(UI.label(Seasons.RULES[lb.season].text, 17, UI.GOLD))
+	else: v.add_child(UI.label("%s,  %s,  %s" % [Maps.def(lb.map).name, lb.season, TN[TI.find(lb.time)].to_lower()], 22)); v.add_child(UI.label(Seasons.RULES[lb.season].text, 17, UI.GOLD))
 	for i in lb.slots.size():
 		var s: Dictionary = lb.slots[i]; var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 8); v.add_child(h); var mine: bool = i == Net.slot; var ed: bool = mine or (Net.host and s.kind == "ai")
 		if Net.host and s.kind != "human": var b := UI.button({"open": "Open", "ai": "Computer", "closed": "Closed"}[s.kind], func(): s.kind = {"open": "ai", "ai": "closed", "closed": "open"}[s.kind]; Net.push(), 18, 260); h.add_child(b)

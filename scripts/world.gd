@@ -60,12 +60,12 @@ var net_on := false
 ## The usual two-player setup against the computer.
 static func duel(map := "river", season := "summer", tod := "day", diff := 1, ai_mask := 2) -> Dictionary:
 	var l := []
-	for i in Maps.DEFS[map].players: l.append({"name": "You" if i == 0 else "Computer %d" % i, "color": i, "side": i, "ai": bool(ai_mask & (1 << i)), "diff": diff, "start": i, "on": i < 2})
+	for i in Maps.def(map).players: l.append({"name": "You" if i == 0 else "Computer %d" % i, "color": i, "side": i, "ai": bool(ai_mask & (1 << i)), "diff": diff, "start": i, "on": i < 2})
 	return {"map": map, "season": season, "time": tod, "players": l, "me": 0}
 
 func setup(c: Dictionary) -> void:
 	cfg = c; me = c.get("me", 0); puppet = c.get("puppet", false); net_on = c.get("net", false); headless = Cfg.headless
-	Art.setup(c.season == "winter", Maps.DEFS[c.map].biome, c.season)
+	Art.setup(c.season == "winter", Maps.def(c.map).biome, c.season)
 	land = Terrain.new(); add_child(land); land.setup(c.map, c.season); sight_mul = Seasons.RULES[c.season].sight
 	fx = FX.new(); add_child(fx); fx.setup(land)
 	audio = Snd.new(); audio.w = self; add_child(audio)
@@ -441,6 +441,9 @@ func _collapse(b: Building) -> void:
 		if not b.civ: fx.explosion(b.position + Vector3(0, 1.5, 0), 2.6)
 		for i in 10: fx.chunk(b.position + Vector3(randf_range(-0.4, 0.4) * sz.x, randf_range(2, 5), randf_range(-0.4, 0.4) * sz.y), fx.rnd(5.0) + Vector3(0, 5, 0))
 		snd("collapse", b.p2, 3.0); shake(b.p2, 1.4)
+	if b.kind == "works2":                                 # fuel goes up in one huge ball of fire
+		if show: fx.explosion(b.position + Vector3(0, 3, 0), 5.0)
+		if not puppet: blast.call_deferred(b.position + Vector3(0, 1, 0), 17.0, 260.0, "blast", NOBODY, null, 2.5)
 	var n := MeshInstance3D.new(); n.mesh = Art.get_model("ruin_" + b.kind, 0).hull; n.position = b.position; n.rotation.y = b.rotation.y; n.scale.y = 0.05; add_child(n); n.set_instance_shader_parameter("tint", Color(0.5, 0.5, 0.5, 0.25))
 	ruins.append({"n": n, "h": b, "t": 0.0, "civ": b.civ}); land.paint(b.p2, sz.length() * 0.6, 1, 0.6)
 	ents.erase(b); by_id.erase(b.id)

@@ -69,7 +69,7 @@ func _draw_all() -> void:
 			if not e.done or e.dead or (not e.civ and w.players[e.team].rate() < 0.5): continue
 			for q in _glass(e): _put(pane, q[0], Vector2(6.5 + 4.0 * q[2], 3.0 + 1.4 * q[2]), q[3] * dk * (1.25 if q[2] == 0 else 0.75), q[1].angle())
 			if e.civ: continue        # no power, no lamps
-			var s: Vector2 = e.data.size * 0.5; var col := Color(1.0, 0.80, 0.52) * dk * 0.62
+			var s: Vector2 = e.data.size * 0.5; var col := Color(1.0, 0.87, 0.68) * dk * 0.62
 			for q in [Vector2(-s.x, -s.y), Vector2(s.x, -s.y), Vector2(0, -s.y - 3.0)]: _put(spot, e.p2 + q.rotated(-e.rotation.y), Vector2(12, 12), col)
 			_put(spot, e.p2, Vector2(s.x + 11.0, s.x + 11.0), col * 0.55)
 		elif e.lit:
@@ -82,7 +82,7 @@ func _draw_all() -> void:
 				for s in [-1.0, 1.0]: _put(cone, g + f * (e.r * 0.8) + o * s, Vector2(FAR, 11.0), Color(1.0, 0.88, 0.66) * dk * 0.66, a)
 				_put(spot, g - f * e.r * 1.05, Vector2(3.5, 3.5), Color(1.0, 0.12, 0.06) * dk * 0.55)
 	for l in w.street:
-		if l.alive and absf(l.p.x - at.x) < reach and absf(l.p.y - at.y) < reach: _put(spot, l.p, Vector2(15, 15), Color(1.0, 0.82, 0.58) * dk * 0.95)
+		if l.alive and absf(l.p.x - at.x) < reach and absf(l.p.y - at.y) < reach: _put(spot, l.p, Vector2(15, 15), Color(1.0, 0.88, 0.70) * dk * 0.98)
 	for k in w.wrecks: if k.t > 45.0: _put(spot, k.p, Vector2(9, 9), Color(1.0, 0.45, 0.15) * dk * (0.55 + 0.2 * sin(w.time * 17.0 + k.p.x)))
 	for x in flashes: _put(spot, x[0], Vector2(x[1], x[1]), x[2] * (x[3] / x[4]))
 	c.draw_set_transform(Vector2.ZERO)

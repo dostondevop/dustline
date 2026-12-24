@@ -34,6 +34,7 @@ static func build(n: String, lod: int) -> Dictionary:
 	if Models2.has(n) and not Data.BUILDINGS.has(n): return Models2.build(n, lod)
 	if n.begins_with("ruin"): return {"hull": ruin(n.trim_prefix("ruin_"), lod)}
 	if n.begins_with("house"): return {"hull": house(int(n.trim_prefix("house")), lod)}
+	if n.begins_with("works"): return {"hull": works(int(n.right(1)), lod)}
 	if n.begins_with("block"): return {"hull": block(int(n.trim_prefix("block")), lod)}
 	return Bases.build(n, lod)
 
@@ -490,8 +491,12 @@ static func win_id(d: Vector3, f: int, i: int) -> float:
 	var side := (0 if d.x > 0.0 else 1) if absf(d.x) > 0.5 else (2 if d.z > 0.0 else 3); return 0.002 + fmod((f * 7 + i * 3 + side * 5 + 1) * 0.618034, 0.99)
 ## Windows of a house or block: [place on the wall, direction outside, floor, number].
 static func panes(kind: String) -> Array:
-	var o := []; var sd := int(kind.right(1)); var blk := kind.begins_with("block"); if not blk and not kind.begins_with("house"): return o
-	var x := 13.0 if blk else (9.0 + sd % 3 * 1.5) * 0.5; var z := 5.5 if blk else (8.0 + sd % 2 * 1.5) * 0.5; var fl := 4 if blk else (1 if sd % 3 else 2); var long := 9 if blk else 3
+	var o := []; var sd := int(kind.right(1)); var blk := kind.begins_with("block"); var wk := kind.begins_with("works"); if not blk and not wk and not kind.begins_with("house"): return o
+	if kind == "works2": return o
+	if wk: return _panes(o, 10.0, 6.0, 2 if sd == 3 else 1, 5)
+	var x := 13.0 if blk else (9.0 + sd % 3 * 1.5) * 0.5; var z := 5.5 if blk else (8.0 + sd % 2 * 1.5) * 0.5; var fl := 4 if blk else (1 if sd % 3 else 2); return _panes(o, x, z, fl, 9 if blk else 3)
+
+static func _panes(o: Array, x: float, z: float, fl: int, long: int) -> Array:
 	for q in [[Vector3(-x, 0, -z), Vector3(x, 0, -z), long, true], [Vector3(x, 0, z), Vector3(-x, 0, z), long, false], [Vector3(x, 0, -z), Vector3(x, 0, z), 2, false], [Vector3(-x, 0, z), Vector3(-x, 0, -z), 2, false]]:
 		var d: Vector3 = (q[1] - q[0]).normalized(); var ln: float = (q[1] - q[0]).length()
 		for f in fl:
@@ -576,10 +581,50 @@ static func block(sd: int, l: int) -> ArrayMesh:
 	roof_clutter(m, w * 0.9, d * 0.6, h, rng); roof_clutter(m, w * 0.9, d * 0.6, h, rng)
 	return m.done()
 
+## Industry: 0 warehouse with a saw-tooth roof, 1 factory hall with chimneys, 2 fuel tanks, 3 office with containers.
+static func works(sd: int, l: int) -> ArrayMesh:
+	var m := MeshKit.new(l); var rng := RandomNumberGenerator.new(); rng.seed = 700 + sd; var x := 10.0; var z := 6.0; var rust := Color(0.34, 0.20, 0.13)
+	m.paint(CONC.darkened(0.15), 0.95).box(Vector3(0, 0.05, 0), Vector3(22, 0.24, 14), 0.03)
+	if sd == 2:
+		for i in 3:
+			var c := Vector3(-6.8 + i * 6.8, 0, 1.2); var r := 2.9; var h := 5.4 + (i % 2) * 1.2; m.paint(Color(0.70, 0.69, 0.64) if i != 1 else Color(0.56, 0.60, 0.60), 0.55, 0.25)
+			m.cyl(c + Vector3(0, 0.15, 0), c + Vector3(0, h, 0), r, r, 28 if l == 0 else 12); m.cyl(c + Vector3(0, h, 0), c + Vector3(0, h + 0.7, 0), r, 0.3, 28 if l == 0 else 12)
+			if l == 0:
+				m.paint(rust, 0.8, 0.3); for k in 4: m.cyl(c + Vector3(0, 0.3 + k * h * 0.27, 0), c + Vector3(0, 0.38 + k * h * 0.27, 0), r + 0.03, r + 0.03, 28, false)
+				m.paint(STEEL, 0.6, 0.5); for k in 15: m.box(c + Vector3(0, 0.4 + k * h / 15.0, -r - 0.18), Vector3(0.5, 0.04, 0.04)); for s in [-0.27, 0.27]: m.box(c + Vector3(s, h * 0.5, -r - 0.18), Vector3(0.05, h, 0.05))
+				for k in 16: var a := TAU * k / 16; var q := c + Vector3(cos(a) * r, h, sin(a) * r); m.cyl(q, q + Vector3(0, 0.9, 0), 0.03, 0.03, 4, false); var b := TAU * (k + 1) / 16; m.cyl(q + Vector3(0, 0.9, 0), c + Vector3(cos(b) * r, h + 0.9, sin(b) * r), 0.03, 0.03, 4, false)
+		m.paint(Color(0.62, 0.52, 0.16), 0.6, 0.3); for y in [0.7, 1.1]: m.cyl(Vector3(-9.5, y, -3.6), Vector3(9.5, y, -3.6), 0.14, 0.14, 10)
+		for i in 5: m.paint(STEEL, 0.7, 0.4).box(Vector3(-8.6 + i * 4.3, 0.45, -3.6), Vector3(0.2, 0.9, 0.5)); 
+		for i in 3: m.paint(Color(0.55, 0.12, 0.08), 0.6, 0.2).cyl(Vector3(-6.8 + i * 6.8, 1.1, -3.6), Vector3(-6.8 + i * 6.8, 1.5, -3.6), 0.3, 0.3, 12)
+		m.paint(Color(0.60, 0.54, 0.44), 0.95).box(Vector3(7.6, 1.2, -5.2), Vector3(3.4, 2.2, 2.2), 0.04)
+		return m.done()
+	var h: float = [6.2, 7.4, 0.0, 6.8][sd]; var c: Color = [Color(0.46, 0.27, 0.20), Color(0.55, 0.52, 0.46), Color.WHITE, Color(0.62, 0.60, 0.55)][sd]; var fl := 2 if sd == 3 else 1
+	wall(m, Vector3(-x, 0, -z), Vector3(x, 0, -z), h, 0.4, c, 5, fl, true, rng); wall(m, Vector3(x, 0, z), Vector3(-x, 0, z), h, 0.4, c, 5, fl, false, rng); wall(m, Vector3(x, 0, -z), Vector3(x, 0, z), h, 0.4, c, 2, fl, false, rng); wall(m, Vector3(-x, 0, z), Vector3(-x, 0, -z), h, 0.4, c, 2, fl, false, rng)
+	m.paint(CONC.darkened(0.2), 0.95).box(Vector3(0, h - 0.1, 0), Vector3(x * 2, 0.2, z * 2))
+	if l == 0: m.paint(c.darkened(0.2), 0.95); for i in 6: for s in [-1.0, 1.0]: m.box(Vector3(-x + i * 4.0, h * 0.5, s * (z + 0.24)), Vector3(0.45, h, 0.2), 0.02)
+	if sd == 0:
+		for i in 4:                                        # saw-tooth roof with glass to the north
+			var q := -x + i * 5.0; m.paint(Color(0.36, 0.36, 0.35), 0.6, 0.35); m.xf = Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3.ZERO)
+			m.prism(PackedVector2Array([Vector2(q, h), Vector2(q + 5.0, h), Vector2(q + 0.15, h + 2.3)]), -z, z); m.still(2); m.piv.y = 0.62; m.paint(Color(0.04, 0.05, 0.06), 0.15, 0.1).box(Vector3(0, h + 1.15, q + 0.02), Vector3(z * 1.8, 1.5, 0.12)); m.still()
+		m.xf = Transform3D.IDENTITY; m.paint(Color(0.20, 0.28, 0.30), 0.6, 0.3).box(Vector3(-6.0, 1.7, -z - 0.28), Vector3(3.6, 3.4, 0.12), 0.02); if l == 0: for i in 9: m.box(Vector3(-6.0, 0.3 + i * 0.36, -z - 0.36), Vector3(3.6, 0.05, 0.05))
+		for i in 5: crate(m, Vector3(4.0 + (i % 3) * 1.2, 0.6 + (i / 3) * 0.95, -6.4), 0.95)
+	elif sd == 1:
+		for i in 2:
+			var q := Vector3(6.0 - i * 3.2, 0, 3.2); m.paint(Color(0.45, 0.24, 0.17), 0.9).cyl(q + Vector3(0, h - 0.5, 0), q + Vector3(0, 15.0 - i * 2.0, 0), 0.85, 0.55, 18)
+			for k in 2: m.paint(Color(0.85, 0.83, 0.78) if k else Color(0.6, 0.12, 0.08), 0.8).cyl(q + Vector3(0, 13.2 - i * 2.0 + k * 0.7, 0), q + Vector3(0, 13.9 - i * 2.0 + k * 0.7, 0), 0.66 - k * 0.04, 0.62 - k * 0.04, 18)
+		roof_clutter(m, 12.0, 7.0, h, rng); m.paint(rust, 0.7, 0.4); for k in 2: m.cyl(Vector3(-9.0, h + 0.6 + k * 0.5, -2.0), Vector3(5.0, h + 0.6 + k * 0.5, -2.0), 0.2, 0.2, 10)
+		m.paint(Color(0.50, 0.48, 0.42), 0.7, 0.2).box(Vector3(-6.4, h + 0.9, 2.0), Vector3(4.2, 1.8, 4.0), 0.05); m.paint(Color(0.16, 0.17, 0.17), 0.7, 0.3).box(Vector3(6.0, 2.1, -z - 0.28), Vector3(4.0, 4.2, 0.12), 0.02)
+	else:
+		roof_clutter(m, 16.0, 9.0, h, rng); var tones := [Color(0.40, 0.13, 0.08), Color(0.10, 0.22, 0.34), Color(0.22, 0.30, 0.16)]
+		for i in 3:
+			var q := Vector3(-6.6 + i * 6.4, 1.35, -6.45 if i < 2 else 6.5); m.paint(tones[i], 0.65, 0.3).box(q, Vector3(5.6, 2.4, 1.2), 0.04); if l == 0: for k in 14: m.box(q + Vector3(-2.6 + k * 0.4, 0, -0.62 if i < 2 else 0.62), Vector3(0.12, 2.1, 0.06), 0.01)
+	return m.done()
+
 ## Burnt-out shell left after a collapse. Size comes from the building it replaces.
 static func ruin(of: String, l: int) -> ArrayMesh:
 	var w := 10.0; var d := 9.0; var h := 3.0; var c := Color(0.62, 0.49, 0.33)
 	if of.begins_with("block"): w = 26.0; d = 11.0; h = 6.5
+	elif of.begins_with("works"): w = 20.0; d = 12.0; h = 4.0; c = Color(0.36, 0.33, 0.30)
 	elif Data.BUILDINGS.has(of): w = Data.BUILDINGS[of].size.x * 0.85; d = Data.BUILDINGS[of].size.y * 0.85; h = 2.2; c = Color(0.4, 0.38, 0.34)
 	var m := MeshKit.new(l); var rng := RandomNumberGenerator.new(); rng.seed = hash(of); var x := w * 0.5; var z := d * 0.5
 	m.still(1)

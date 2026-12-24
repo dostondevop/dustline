@@ -39,7 +39,7 @@ func set_dark(d: float, am := 0.0) -> void:
 	var up: float = lerpf(k[6], -9.0, smoothstep(0.0, 0.5, d)) if d < 0.52 else lerpf(-9.0, -46.0, n)
 	sun.rotation = Vector3(deg_to_rad(up), deg_to_rad(lerpf(-62.0, 118.0, am_now) if d < 0.52 else 28.0), 0)
 	sun.light_color = k[0].lerp(Color(1.0, 0.66, 0.42), dusk).lerp(Color(0.62, 0.72, 0.95), n); sun.light_energy = lerpf(lerpf(k[1], 1.0, dusk), 0.46 if season != "winter" else 0.36, smoothstep(0.40, 0.62, d))
-	env.ambient_light_color = k[2].lerp(Color(0.60, 0.52, 0.56), dusk).lerp(Color(0.33, 0.40, 0.55), n); env.ambient_light_energy = lerpf(lerpf(k[3], 0.5, dusk), 0.62 if season != "winter" else 0.46, n)
+	env.ambient_light_color = k[2].lerp(Color(0.60, 0.52, 0.56), dusk).lerp(Color(0.33, 0.40, 0.55), n); env.ambient_light_energy = lerpf(lerpf(k[3], 0.5, dusk), 0.95 if season != "winter" else 0.62, n)
 	var hor: Color = k[4].lerp(Color(0.95, 0.62, 0.42), dusk).lerp(Color(0.05, 0.075, 0.13), n)
 	sky.sky_top_color = Color(0.34, 0.50, 0.72).lerp(Color(0.25, 0.26, 0.42), dusk).lerp(Color(0.012, 0.02, 0.05), n); sky.sky_horizon_color = hor; var low := hor.lerp(sky.sky_top_color, 0.65); sky.ground_horizon_color = low; sky.ground_bottom_color = low.darkened(0.3)
 	if am > 0.0:                                          # morning: pale pink light, cool shade and mist near the ground

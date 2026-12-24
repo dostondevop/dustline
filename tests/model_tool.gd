@@ -10,7 +10,7 @@ func _ready() -> void:
 	if (sea == "summer") or (sea == "winter" and bio == "green"):
 		l.append_array(PLAIN); l.append_array(Data.BUILDINGS.keys())
 		for i in 8: l.append("house%d" % i); l.append("ruin_house%d" % i)
-		for i in 4: l.append("block%d" % i); l.append("ruin_block%d" % i)
+		for i in 4: l.append("block%d" % i); l.append("ruin_block%d" % i); l.append("works%d" % i); l.append("ruin_works%d" % i)
 		for k in Data.BUILDINGS: l.append("ruin_" + k)
 	l.append_array(["leaf0", "leaf1", "leaf2", "bush", "reed"])
 	for a in OS.get_cmdline_user_args(): if a.begins_with("only="): l = Array(a.trim_prefix("only=").split(","))

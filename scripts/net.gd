@@ -58,7 +58,7 @@ func open(map: String, season: String, tod: String, port := PORT) -> bool:
 
 func _human(n: String, color: int, sd: int) -> Dictionary: return {"kind": "human", "name": n, "color": color, "side": sd, "diff": 1, "ready": false}
 func set_map(map: String) -> void:
-	lobby.map = map; var n: int = Maps.DEFS[map].players; var l: Array = lobby.slots
+	lobby.map = map; var n: int = Maps.def(map).players; var l: Array = lobby.slots
 	while l.size() < n: l.append({"kind": "open", "name": "", "color": l.size(), "side": l.size(), "diff": 1, "ready": false})
 	for i in range(l.size() - 1, n - 1, -1):                    # people move into free places of a smaller map
 		if l[i].kind == "human":
@@ -289,5 +289,5 @@ func _process(dt: float) -> void:
 		while udp.get_available_packet_count() > 0:
 			var raw := udp.get_packet(); var ip := udp.get_packet_ip(); if raw.size() > 600: continue
 			var d: Variant = JSON.parse_string(raw.get_string_from_utf8())
-			if d is Dictionary and d.get("g") == VER and Maps.DEFS.has(d.get("m", "")): var fresh := not find.has(ip); find[ip] = {"name": clean(str(d.get("n", ""))), "map": d.m, "now": int(d.get("k", 1)), "max": int(d.get("x", 2)), "t": Time.get_ticks_msec()}; if fresh: lobby_changed.emit()
+			if d is Dictionary and d.get("g") == VER and Maps.valid(str(d.get("m", ""))): var fresh := not find.has(ip); find[ip] = {"name": clean(str(d.get("n", ""))), "map": d.m, "now": int(d.get("k", 1)), "max": int(d.get("x", 2)), "t": Time.get_ticks_msec()}; if fresh: lobby_changed.emit()
 		if beat <= 0.0: beat = 1.0; for ip in find.keys(): if Time.get_ticks_msec() - find[ip].t > 4000: find.erase(ip); lobby_changed.emit()

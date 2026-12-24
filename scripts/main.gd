@@ -28,7 +28,7 @@ func clear() -> void:
 	play = null; demo = null; menu = null
 
 func start(c: Dictionary) -> void:
-	clear(); var sh := cover("Loading %s" % Maps.DEFS[c.map].name); for i in 3: await get_tree().process_frame
+	clear(); var sh := cover("Loading %s" % Maps.def(c.map).name); for i in 3: await get_tree().process_frame
 	play = Play.new(); add_child(play); play.setup(c); var here := play; var k: String = play.w.land.biome + c.season
 	if not Cfg.headless and Icons.tex.get("w") != k: var ic := Icons.new(); add_child(ic); await ic.make(); ic.queue_free(); Icons.tex["w"] = k
 	play.leave.connect(func(): Net.close(); open_menu()); play.quit.connect(func(): Net.close(); get_tree().quit()); play.again.connect(func(): start(c)); for i in 3: await get_tree().process_frame
@@ -49,7 +49,7 @@ func open_menu() -> void:
 func _backdrop() -> void:
 	var m := menu; if is_instance_valid(demo): demo.queue_free(); demo = null; await get_tree().process_frame
 	if m == null or not is_instance_valid(m) or m != menu or is_instance_valid(demo): return
-	var c := World.duel(Cfg.v.map, Cfg.v.season, Cfg.v.time, 1, 0); c.empty = true; demo = World.new(); add_child(demo); demo.setup(c); demo.look = Look.new(); demo.add_child(demo.look); demo.look.setup(demo.land.biome, demo.land.season); demo.look.set_dark(demo.dark, demo.am); demo.audio.process_mode = PROCESS_MODE_DISABLED
+	var c := World.duel(Cfg.v.map if not MapGen.is_gen(Cfg.v.map) else ("cross" if Maps.def(Cfg.v.map).biome == "green" else "river"), Cfg.v.season, Cfg.v.time, 1, 0); c.empty = true; demo = World.new(); add_child(demo); demo.setup(c); demo.look = Look.new(); demo.add_child(demo.look); demo.look.setup(demo.land.biome, demo.land.season); demo.look.set_dark(demo.dark, demo.am); demo.audio.process_mode = PROCESS_MODE_DISABLED
 	RenderingServer.global_shader_parameter_set("fog_on", 0.0); var cam := CameraRig.new(); cam.land = demo.land; demo.add_child(cam); demo.cam = cam; var tn: Vector2 = demo.land.towns_at[0]; cam.at = tn + Vector2(-8, 6); cam.dist = 62.0; cam.want = 46.0; var free := func(p: Vector2) -> Vector2: return demo.land.cell_mid(demo.land.free_cell(demo.land.cell(p)))
 	for i in 9: var u := demo.add_unit("rifle", 0, free.call(tn + Vector2(-6 + (i % 3) * 3.4, 26 + (i / 3) * 3.0))); u.lit = demo.dark > 0.3; u.give("move", tn + Vector2(4 + i, -4))
 	for i in 3: var u := demo.add_unit(["tank", "gun", "tank"][i], 0, free.call(tn + Vector2(-12 + i * 9, 40))); u.lit = demo.dark > 0.3; u.give("move", free.call(tn + Vector2(-4 + i * 7, 4)))

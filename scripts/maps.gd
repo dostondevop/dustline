@@ -3,6 +3,7 @@ class_name Maps
 ## Layouts are original. Every plan is turned around the centre so each start is equal.
 const CELL := 1.6
 const WATER := -0.8
+const GEN_VER := 1
 const DEFS := {
 	"river": {"name": "Broken River", "players": 2, "half": 160.0, "sym": 2, "biome": "desert", "seed": 21,
 		"about": "Two bridges, one ford and a town on each bank.",
@@ -60,9 +61,14 @@ const DEFS := {
 		"roads": [[Vector2(-224, 92), Vector2(-160, 78), Vector2(-88, 92), Vector2(-78, 160), Vector2(-92, 224)], [Vector2(-88, 92), Vector2(-66, 44), Vector2(-88, 0), Vector2(-92, -88)]], "fields": [], "trees": 200, "water_trees": 170},
 }
 
+## Plan of a ready or invented map.
+static func def(id: String) -> Dictionary: return MapGen.plan(id) if MapGen.is_gen(id) else DEFS[id]
+static func valid(id: String) -> bool: return DEFS.has(id) or not MapGen.parts(id).is_empty()
+
 static func preview(id: String, season := "summer") -> Image:
-	var f := FileAccess.open("res://maps/%s.pre" % id, FileAccess.READ); var im := Image.new()
-	if f == null or im.load_webp_from_buffer(f.get_buffer(f.get_length())) != OK: return Image.create_empty(320, 320, false, Image.FORMAT_RGB8)
+	var gen := MapGen.is_gen(id); var f := FileAccess.open(("user://gen/%s.pre" if gen else "res://maps/%s.pre") % id, FileAccess.READ); var im := Image.new()
+	if f == null and gen: im = MapGen.sketch(id)
+	elif f == null or im.load_webp_from_buffer(f.get_buffer(f.get_length())) != OK: return Image.create_empty(320, 320, false, Image.FORMAT_RGB8)
 	im.convert(Image.FORMAT_RGB8)
 	if season == "winter": im.adjust_bcs(1.35, 0.8, 0.25)
 	elif season == "autumn": im.adjust_bcs(1.0, 1.0, 0.8)
@@ -71,8 +77,32 @@ static func preview(id: String, season := "summer") -> Image:
 static func rot(p: Vector2, k: int, n: int) -> Vector2: return p.rotated(-TAU * k / n) if n > 2 else (p if k == 0 else -p)
 
 static func load_map(id: String) -> Dictionary:
+	if MapGen.is_gen(id): return _made(id)
 	var f := FileAccess.open_compressed("res://maps/%s.map" % id, FileAccess.READ, FileAccess.COMPRESSION_ZSTD)
 	return f.get_var() if f else bake(id)
+
+## An invented map is built once and kept in the user folder; only the newest dozen stay.
+static func _made(id: String) -> Dictionary:
+	var p := "user://gen/%s.map" % id; var f := FileAccess.open_compressed(p, FileAccess.READ, FileAccess.COMPRESSION_ZSTD)
+	if f: var d: Variant = f.get_var(); if d is Dictionary and d.get("ver", 0) == GEN_VER: return d
+	var o := bake(id); o["ver"] = GEN_VER; DirAccess.make_dir_recursive_absolute("user://gen")
+	var l := Array(DirAccess.get_files_at("user://gen")).filter(func(n): return n.begins_with("gen-")); l.sort_custom(func(a, b): return FileAccess.get_modified_time("user://gen/" + a) > FileAccess.get_modified_time("user://gen/" + b))
+	for n in l.slice(22): DirAccess.remove_absolute("user://gen/" + n)
+	f = FileAccess.open_compressed(p, FileAccess.WRITE, FileAccess.COMPRESSION_ZSTD); if f: f.store_var(o); f.close()
+	var pf := FileAccess.open("user://gen/%s.pre" % id, FileAccess.WRITE); if pf: pf.store_buffer(picture(o).save_webp_to_buffer(true, 0.85)); pf.close()
+	return o
+
+static func picture(d: Dictionary) -> Image:
+	var im := Image.create_empty(d.sn / 2, d.sn / 2, false, Image.FORMAT_RGB8); var gh: float = d.half + 40.0
+	for j in d.sn / 2: for i in d.sn / 2:
+		var x: float = (i + 0.5) * 1.25 - d.half; var z: float = (j + 0.5) * 1.25 - d.half; var k := int((z + gh) / 1.6) * int(d.gn) + int((x + gh) / 1.6); var y: float = d.hgt[k]; var s: float = y - d.hgt[k + 2]
+		var c := Color(0.5, 0.45, 0.32) * (1.0 + s * 0.25 + y * 0.03); var q: int = (j * 2 * d.sn + i * 2) * 4
+		c = c.lerp(Color(0.3, 0.38, 0.2), d.s1[q + 2] / 400.0).lerp(Color(0.35, 0.27, 0.2), d.s1[q] / 300.0).lerp(Color(0.25, 0.25, 0.26), d.s2[q] / 255.0)
+		if y < -0.8: c = Color(0.1, 0.27, 0.35) if y > -2.2 else Color(0.05, 0.15, 0.28)
+		im.set_pixel(i, j, c)
+	for h in d.houses: im.fill_rect(Rect2i(Vector2i((h.p + Vector2(d.half, d.half)) / 1.25) - Vector2i(3, 3), Vector2i(6, 6)), Color(0.75, 0.6, 0.45))
+	for b in d.bridges: for q in range(-20, 21): im.fill_rect(Rect2i(Vector2i((b.p + b.along * q / 40.0 * b.len + Vector2(d.half, d.half)) / 1.25) - Vector2i(3, 3), Vector2i(6, 6)), Color.WHITE)
+	im.resize(320, 320, Image.INTERPOLATE_LANCZOS); return im
 
 static func smooth_line(pts: Array, step := 1.5) -> PackedVector2Array:
 	var o := PackedVector2Array(); var n := pts.size()
@@ -113,7 +143,7 @@ static func all(def: Dictionary, key: String) -> Array:
 	return o
 
 static func bake(id: String) -> Dictionary:
-	var def: Dictionary = DEFS[id]; var half: float = def.half; var gh := half + 40.0; var gn := int(round(2 * gh / CELL)) + 1
+	var def: Dictionary = Maps.def(id); var half: float = def.half; var gh := half + 40.0; var gn := int(round(2 * gh / CELL)) + 1
 	var noise := FastNoiseLite.new(); noise.seed = def.seed; noise.frequency = 0.012; noise.fractal_octaves = 3
 	var rng := RandomNumberGenerator.new(); rng.seed = def.seed * 7 + 1
 	# starts: one per side of the symmetry, ordered so that neighbours get different numbers
@@ -223,6 +253,7 @@ static func bake(id: String) -> Dictionary:
 		var t: Dictionary = towns[ti]; var left: int = t.n; var tries := 0
 		while left > 0 and tries < 900:
 			tries += 1; var big: bool = t.n > 8 and rng.randf() < (0.42 if t.get("city", false) else 0.22); var kind := "block%d" % (rng.randi() % 4) if big else "house%d" % (rng.randi() % 8)
+			if t.get("works", false): big = rng.randf() < 0.7; kind = "works%d" % (rng.randi() % 4) if big else kind.replace("block", "house")
 			var v: Vector2 = Vector2(rng.randf_range(-1, 1), rng.randf_range(-1, 1)) * (14.0 + t.n * 1.7); var p: Vector2 = (t.p + v.rotated(t.yaw)).round(); var r := 14.6 if big else 7.6
 			if p.distance_to(t.p) < 9.0 + r * 0.5: continue
 			var q90 := rng.randi() % 4; var yaw: float = -t.yaw + q90 * PI * 0.5; var sz := Maps.house_size(kind); var clear := true
@@ -286,4 +317,4 @@ static func bake(id: String) -> Dictionary:
 	return {"id": id, "half": half, "gn": gn, "sn": sn, "hgt": h, "s1": s1, "s2": s2, "starts": order, "dumps": dumps, "towns": towns.map(func(t): return t.p), "houses": houses, "props": props, "bridges": bridges, "biome": def.biome, "water": def.has("rivers") or not ponds.is_empty(), "sea": deep > 4.0 or ponds.any(func(q): return q.get("deep", 0.0) > 4.0)}
 
 static func house_size(kind: String) -> Vector2:
-	var n := int(kind.right(1)); return Vector2(26, 11) if kind.begins_with("block") else Vector2(9.0 + n % 3 * 1.5, 8.0 + n % 2 * 1.5)
+	var n := int(kind.right(1)); return Vector2(26, 11) if kind.begins_with("block") else Vector2(22, 14) if kind.begins_with("works") else Vector2(9.0 + n % 3 * 1.5, 8.0 + n % 2 * 1.5)

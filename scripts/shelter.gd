@@ -9,7 +9,7 @@ const TRENCH := {"bullet": 0.30, "rocket": 0.45, "shell": 0.35, "blast": 0.60, "
 const BEHIND := {"bullet": 0.50, "rocket": 0.65, "shell": 0.60, "blast": 0.65, "missile": 1.0}
 
 static func room(b: Building) -> int:
-	if b.civ: return BLOCK if b.kind.begins_with("block") else HOUSE
+	if b.civ: return {"b": BLOCK, "w": 8 if b.kind != "works2" else 0}.get(b.kind[0], HOUSE)
 	return b.data.get("hold", 0)
 static func open(b: Building) -> bool: return b.data.has("open")
 static func people(b: Building) -> Array: return b.holds.filter(func(u): return is_instance_valid(u) and not u.dead)

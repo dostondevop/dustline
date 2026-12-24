@@ -32,7 +32,7 @@ func _ready() -> void:
 		for k in v:
 			var x: Variant = c.get_value("s", k, v[k])
 			if typeof(x) == typeof(v[k]): v[k] = x
-	v.difficulty = clampi(v.difficulty, 0, 3); v.quality = clampi(v.quality, 0, 3); if not Maps.DEFS.has(v.map): v.map = "river"
+	v.difficulty = clampi(v.difficulty, 0, 3); v.quality = clampi(v.quality, 0, 3); if not Maps.valid(v.map): v.map = "river"
 	if not Seasons.RULES.has(v.season): v.season = "summer"
 
 func put(k: String, x: Variant) -> void:
