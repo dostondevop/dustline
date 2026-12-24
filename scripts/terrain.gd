@@ -69,6 +69,15 @@ func ground(x: float, z: float) -> float:
 	var i := int(fx); var j := int(fz); fx -= i; fz -= j; var k := j * gn + i
 	return lerpf(lerpf(hgt[k], hgt[k + 1], fx), lerpf(hgt[k + gn], hgt[k + gn + 1], fx), fz)
 
+## Where wheels and tracks run: a trench is narrow enough for them to roll across the top.
+var cuts := {}                                             # ground heights before a trench was dug
+func drive(x: float, z: float) -> float:
+	if cuts.is_empty(): return height(x, z)
+	var fx := clampf((x + gh) / CELL, 0.0, gn - 1.001); var fz := clampf((z + gh) / CELL, 0.0, gn - 1.001); var i := int(fx); var j := int(fz); fx -= i; fz -= j; var k := j * gn + i
+	if not (cuts.has(k) or cuts.has(k + 1) or cuts.has(k + gn) or cuts.has(k + gn + 1)): return height(x, z)
+	return lerpf(lerpf(cuts.get(k, hgt[k]), cuts.get(k + 1, hgt[k + 1]), fx), lerpf(cuts.get(k + gn, hgt[k + gn]), cuts.get(k + gn + 1, hgt[k + gn + 1]), fx), fz)
+func slope(x: float, z: float, r := 1.5) -> Vector3: return Vector3(drive(x - r, z) - drive(x + r, z), 2.0 * r, drive(x, z - r) - drive(x, z + r)).normalized()
+
 func _bridge(x: float, z: float) -> int:
 	var i := int((x + HALF) / NC); var j := int((z + HALF) / NC)
 	if i < 0 or j < 0 or i >= ncell or j >= ncell: return -1
@@ -332,6 +341,17 @@ func _grass() -> void:
 	var st := m.duplicate() as ShaderMaterial; st.set_shader_parameter("stone", 1.0); st.set_shader_parameter("amount", 0.55 if biome == "desert" else 0.22); st.set_shader_parameter("splat", stex); var sc := Color(0.40, 0.36, 0.30) if biome == "desert" and not winter else Color(0.32, 0.32, 0.31); st.set_shader_parameter("c1", sc); st.set_shader_parameter("c2", sc.lightened(0.18))
 	var sm := MultiMesh.new(); sm.transform_format = MultiMesh.TRANSFORM_3D; sm.use_custom_data = true; sm.mesh = Models.pebble(); sm.instance_count = n / 4; sm.buffer = buf.slice(0, (n / 4) * 16); stones = MultiMeshInstance3D.new(); stones.multimesh = sm; stones.material_override = st; stones.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; stones.custom_aabb = AABB(Vector3(-400, -20, -400), Vector3(800, 60, 800)); stones.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; add_child(stones)
 	grass = MultiMeshInstance3D.new(); grass.multimesh = mm; grass.material_override = m; grass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; grass.custom_aabb = AABB(Vector3(-400, -20, -400), Vector3(800, 60, 800)); grass.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; add_child(grass)
+
+## Cut a trench into the ground. The earth banks beside it belong to the model.
+func dig(p: Vector2, size: Vector2, yaw: float, depth := 1.05) -> void:
+	var r := size.length() * 0.5 + 2.0; var a := ((p - Vector2(r, r) + Vector2(gh, gh)) / CELL).floor(); var b := ((p + Vector2(r, r) + Vector2(gh, gh)) / CELL).ceil()
+	for j in range(maxi(1, int(a.y)), mini(gn - 1, int(b.y) + 1)):
+		for i in range(maxi(1, int(a.x)), mini(gn - 1, int(b.x) + 1)):
+			var l := (Vector2(i * CELL - gh, j * CELL - gh) - p).rotated(yaw).abs(); if l.x > size.x * 0.5 + 0.3 or l.y > 2.0: continue
+			var k := j * gn + i; if hgt[k] < WATER + 0.8 or cuts.has(k): continue
+			cuts[k] = hgt[k]; hgt[k] = maxf(hgt[k] - depth, WATER + 0.3); himg.set_pixel(i, j, Color(hgt[k], 0, 0))
+	for i in 9: paint(p + Vector2((i / 8.0 - 0.5) * size.x, 0).rotated(-yaw), 5.0, 0, 0.8)
+	hdirty = true; cdirty = true
 
 func crater(p: Vector2, r: float, depth: float) -> void:
 	if on_bridge(p.x, p.y): return

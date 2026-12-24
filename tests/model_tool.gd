@@ -12,7 +12,9 @@ func _ready() -> void:
 		for i in 8: l.append("house%d" % i); l.append("ruin_house%d" % i)
 		for i in 4: l.append("block%d" % i); l.append("ruin_block%d" % i)
 		for k in Data.BUILDINGS: l.append("ruin_" + k)
-	l.append_array(["leaf0", "leaf1", "leaf2", "bush", "reed"]); var t0 := Time.get_ticks_msec(); var n := 0
+	l.append_array(["leaf0", "leaf1", "leaf2", "bush", "reed"])
+	for a in OS.get_cmdline_user_args(): if a.begins_with("only="): l = Array(a.trim_prefix("only=").split(","))
+	var t0 := Time.get_ticks_msec(); var n := 0
 	for i in l.size():
 		if i % parts != part or l[i] == "crate_box": continue
 		var a := Art.store(l[i], 0); Art.store(l[i], 1); n += 1; if a > 26000: print(l[i], " ", a, " triangles")

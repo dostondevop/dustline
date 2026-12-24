@@ -133,6 +133,7 @@ func spawn_drone(t: int, p: Vector3, tg: Ent, op: Unit, pilot := false, id := 0)
 	return d
 
 func gone(e: Ent) -> void:
+	if e is Unit and is_instance_valid(e.inside): e.inside.holds.erase(e)
 	e.dead = true; e.sel = false; ents.erase(e); by_id.erase(e.id); ev(["g", e.id]); e.queue_free()
 
 func near(p: Vector2, rad: float) -> Array[Ent]:
@@ -148,6 +149,7 @@ func near(p: Vector2, rad: float) -> Array[Ent]:
 func refresh() -> void:
 	grid.clear(); fine.clear(); var n := 0
 	for e in ents:
+		if e.hid: n += 1; continue
 		if not e.is_b:
 			n += 1
 			if e.layer == "" and e.armor != "drone":
@@ -163,7 +165,12 @@ func refresh() -> void:
 func _foe_side(s: int) -> void:
 	var g := {}
 	for e in ents:
-		if e.team > 7 or side[e.team] == s or e.dead or not land.visible_to_side(s, e.p2): continue
+		if e.hid or e.dead: continue
+		var own: int = e.team
+		if own > 7:                                          # a house counts as an enemy while enemy soldiers hold it
+			if not e.is_b or e.holds.is_empty(): continue
+			own = Shelter.owner(e); if own < 0: continue
+		if side[own] == s or not land.visible_to_side(s, e.p2): continue
 		var c := floori(e.p2.y / 24.0) * 1000 + floori(e.p2.x / 24.0); var l: Variant = g.get(c)
 		if l == null: g[c] = [e]
 		else: l.append(e)
@@ -229,15 +236,18 @@ func step(dt: float) -> void:
 		if p.ai and not over and not p.out and not puppet: p.ai.tick(dt)
 	_remains(dt)
 
-## Day, night, or a full day every ten minutes.
+## Fixed hour, or a full day every ten minutes. am = 1 means the light is that of a morning.
+var am := 0.0
 func _hour(_dt: float) -> void:
 	var k := 0.0
 	match cfg.time:
 		"night": k = 1.0
 		"evening": k = 0.42
-		"cycle": k = smoothstep(-0.35, 0.35, -cos((time / 600.0 + 0.36) * TAU))
+		"morning": k = 0.24; am = 1.0
+		"dusk": k = 0.60
+		"cycle": k = smoothstep(-0.35, 0.35, -cos((time / 600.0 + 0.36) * TAU)); am = maxf(0.0, -sin((time / 600.0 + 0.36) * TAU))
 	dark = k
-	if look: look.set_dark(k)
+	if look: look.set_dark(k, am)
 
 func sight_of(e: Ent) -> float:
 	if e.is_b and not e.done: return 14.0
@@ -255,7 +265,7 @@ func _seen() -> void:
 	for e in ents:
 		var v := mine(e) or (land.visible_to(me, e.p2) and not e.net_hidden)
 		if e.is_b: e.known = e.known or v or e.civ; e.visible = e.known
-		else: e.visible = v
+		else: e.visible = v and not e.hid
 		if cam and v: e.set_lod(0 if cam.position.distance_to(e.position) < full else 1)
 	if cam: land.plant_lod(cam.position)
 
@@ -294,7 +304,7 @@ func _towns(dt: float) -> void:
 func _check() -> void:
 	if over or sides.size() < 2: return
 	var alive := {}; var has_b := {}
-	for e in ents: if e.is_b and e.team < 8: has_b[e.team] = true
+	for e in ents: if e.is_b and e.team < 8 and not e.data.has("field"): has_b[e.team] = true
 	for p in players:
 		if not p.on or p.out: continue
 		if has_b.has(p.id): alive[side[p.id]] = true
@@ -369,12 +379,14 @@ func _shots(dt: float) -> void:
 
 func hurt(e: Ent, amount: float, type: String, team: int, by: Ent, dir := Vector2.ZERO) -> void:
 	if e.dead or puppet: return
+	if e.armor == "infantry": amount *= Shelter.share(e, type, dir)
+	elif e.is_b and not e.holds.is_empty(): Shelter.pass_on(self, e, amount, type, team, by, dir)
 	e.hp -= Data.damage(amount, type, e.armor); e.last_hit = time
 	if e.team < 8 and foe(e.team, team) and (e.is_b or e.kind == "truck" or e.kind == "digger"):
 		var p := players[e.team]
 		if time - p.last_alarm > 14.0: p.last_alarm = time; say(e.team, "Your %s is under attack" % e.data.name.to_lower(), e.p2, true); ring_bell(e.team, "alarm")
 	if e.hp <= 0.0: kill(e, team, by, dir); return
-	if by and not by.dead and foe(by.team, e.team) and e is Unit and e.target == null and e.can_hit(by) and e.order == "idle" and e.gap_to(by) < 75.0:
+	if by and not by.dead and foe(by.team, e.team) and e is Unit and e.target == null and e.can_hit(by) and e.order == "idle" and e.inside == null and e.gap_to(by) < 75.0:
 		e.target = by
 		if not e.in_range(by): e.give("amove", by.p2, by.p2)
 
@@ -389,8 +401,13 @@ func kill(e: Ent, team: int, by: Ent, dir := Vector2.ZERO) -> void:
 	if e is Drone:
 		if show: fx.explosion(p, 0.6)
 		e.sel = false; ents.erase(e); e.queue_free(); return
-	if e is Building: _collapse(e); return
+	if e is Building:
+		if not puppet: Shelter.bury(self, e, team, by)
+		_collapse(e); return
 	ents.erase(e); e.select(false); e.lit = false
+	if e is Unit and e.inside:
+		if is_instance_valid(e.inside): e.inside.holds.erase(e)
+		if e.hid: e.queue_free(); return
 	if e.armor == "infantry":
 		if show: snd("hurt", e.p2, -8.0)
 		var u: Unit = e; var f: float = u.boom; var dr := Vector3(dir.x, 0, dir.y).normalized()
@@ -412,6 +429,10 @@ func kill(e: Ent, team: int, by: Ent, dir := Vector2.ZERO) -> void:
 func drop_wreck(wk: Dictionary) -> void: wk.t = 0.0; ev(["wr", wk.id])
 
 func _collapse(b: Building) -> void:
+	if b.data.has("open"):                                 # a trench caves in; the scar in the ground stays
+		if eye(b.p2): for i in 8: fx.puff(b.position + Vector3(randf_range(-6, 6), 0.4, 0).rotated(Vector3.UP, b.rotation.y), fx.rnd(1.5) + Vector3(0, 2, 0), 1.5, 5.0, 2.5, Color(fx.dust, 0.6), 0, 0.1, 1.2)
+		if b.team == me: message.emit("%s lost" % b.data.name, b.p2, true)
+		ents.erase(b); by_id.erase(b.id); b.queue_free(); return
 	var show := eye(b.p2) or (b.civ and not headless); var sz: Vector2 = b.data.size
 	if show:
 		for i in int(sz.x * sz.y / 24.0) + 3:
@@ -425,7 +446,8 @@ func _collapse(b: Building) -> void:
 	ents.erase(b); by_id.erase(b.id)
 	for c in b.get_children(): if c is StaticBody3D: c.queue_free()
 	if not b.civ:
-		land.block_rect(b.p2, sz, b.rotation.y, false, 0.8); players[b.team].recount(self)
+		if not b.data.has("open"): land.block_rect(b.p2, sz, b.rotation.y, false, 0.8)
+		players[b.team].recount(self)
 		if b.team == me: message.emit("%s lost" % b.data.name, b.p2, true)
 		elif b.known and foe(b.team, me): message.emit("Enemy %s destroyed" % b.data.name.to_lower(), b.p2, false)
 
@@ -588,6 +610,10 @@ func can_place(k: String, p: Vector2, yaw: float, team: int) -> bool:
 			var h := land.ground(q.x, q.y); lo = minf(lo, h); hi = maxf(hi, h)
 	if hi - lo > 1.8 or lo < Terrain.WATER + 0.3: return false
 	if k == "yard" and quay(p) == Vector2.INF: return false
+	for e in near(p, s.length() * 0.5 + 2.0):            # trenches do not block the way, so look for them separately
+		if not (e is Building) or not e.data.has("open"): continue
+		for j in range(-3, 4):
+			for i in range(-3, 4): var l: Vector2 = (p + Vector2(i / 6.0 * s.x, j / 6.0 * s.y).rotated(-yaw) - e.p2).rotated(e.rotation.y).abs(); if l.x < e.data.size.x * 0.5 and l.y < e.data.size.y * 0.5: return false
 	for d in dumps: if d.left > 0 and d.p.distance_to(p) < 9.0 + s.length() * 0.5: return false
 	for t in towns: if t.p.distance_to(p) < 5.0 + s.length() * 0.5: return false
 	for e in near(p, s.length() * 0.5): if e.team != team and not e.is_b and e.armor != "air": return false
@@ -628,6 +654,7 @@ func untrain(b: Building, i: int) -> void:
 func sell(b: Building) -> void:
 	players[b.team].money += int(b.data.cost * (0.5 if b.done else 1.0 - 0.5 * b.prog))
 	for k in b.queue: players[b.team].money += Data.UNITS[k].cost
+	Shelter.empty(self, b)
 	kill(b, -1, null)
 
 func deploy(b: Building, k: String) -> void:
@@ -662,13 +689,14 @@ func order_move(all: Array, p: Vector2, attack: bool) -> void:
 					if maxf(absf(q.x), absf(q.y)) < Terrain.HALF - 5.0 and (layer == "air" or not g.is_point_solid(land.cell(q))): spots.append(q)
 			ringn += 1
 		spots.sort_custom(func(a, b): return a.distance_squared_to(q0) < b.distance_squared_to(q0)); spots.resize(mini(spots.size(), list.size()))
-		var left := list.duplicate(); left.sort_custom(func(a, b): return a.p2.distance_squared_to(q0) < b.p2.distance_squared_to(q0))
+		var used := {}; var left := list.duplicate(); left.sort_custom(func(a, b): return a.p2.distance_squared_to(q0) < b.p2.distance_squared_to(q0))
 		for u in left:
 			var bi := 0; var bd := 1e9
 			for i in spots.size():
 				var d := (spots[i] - q0).distance_squared_to(u.p2 - c); if d < bd: bd = d; bi = i
 			var s := spots[bi]
 			if spots.size() > 1: spots[bi] = spots[-1]; spots.pop_back()
+			if u.inf and list.size() < 60: s = Shelter.better(self, s, dir, used)
 			u.give("amove" if attack and not u.weap.is_empty() else "move", s, s)
 
 ## Every order from a person comes through here, also those from other PCs. t is the player who sent it.
@@ -677,7 +705,7 @@ func cmd(n: String, a: Array) -> void:
 	if puppet: Net.send_cmd(n, a)
 	else: do_cmd(me, n, a)
 
-const CMD_ARGS := {"move": [TYPE_ARRAY, TYPE_VECTOR2, TYPE_BOOL], "attack": [TYPE_ARRAY, TYPE_INT], "work": [TYPE_ARRAY, TYPE_INT], "gather": [TYPE_ARRAY, TYPE_INT], "home": [TYPE_ARRAY], "salvage": [TYPE_ARRAY, TYPE_INT], "stop": [TYPE_ARRAY], "auto": [TYPE_ARRAY, TYPE_BOOL], "train": [TYPE_INT, TYPE_STRING], "untrain": [TYPE_INT, TYPE_INT], "sell": [TYPE_INT], "rally": [TYPE_INT, TYPE_VECTOR2], "place": [TYPE_STRING, TYPE_VECTOR2, TYPE_FLOAT, TYPE_INT], "power": [TYPE_STRING, TYPE_VECTOR2], "buy": [TYPE_STRING], "fly": [TYPE_INT, TYPE_FLOAT], "boom": [TYPE_INT], "unpilot": [TYPE_INT], "quit": []}
+const CMD_ARGS := {"move": [TYPE_ARRAY, TYPE_VECTOR2, TYPE_BOOL], "attack": [TYPE_ARRAY, TYPE_INT], "work": [TYPE_ARRAY, TYPE_INT], "gather": [TYPE_ARRAY, TYPE_INT], "home": [TYPE_ARRAY], "salvage": [TYPE_ARRAY, TYPE_INT], "enter": [TYPE_ARRAY, TYPE_INT], "empty": [TYPE_INT], "stop": [TYPE_ARRAY], "auto": [TYPE_ARRAY, TYPE_BOOL], "train": [TYPE_INT, TYPE_STRING], "untrain": [TYPE_INT, TYPE_INT], "sell": [TYPE_INT], "rally": [TYPE_INT, TYPE_VECTOR2], "place": [TYPE_STRING, TYPE_VECTOR2, TYPE_FLOAT, TYPE_INT], "power": [TYPE_STRING, TYPE_VECTOR2], "buy": [TYPE_STRING], "fly": [TYPE_INT, TYPE_FLOAT], "boom": [TYPE_INT], "unpilot": [TYPE_INT], "quit": []}
 
 func do_cmd(t: int, n: String, a: Array) -> bool:
 	if over or t < 0 or t > 7 or players[t].out or not CMD_ARGS.has(n) or a.size() != CMD_ARGS[n].size(): return false
@@ -695,7 +723,7 @@ func do_cmd(t: int, n: String, a: Array) -> bool:
 	match n:
 		"move": order_move(u, a[1], a[2])
 		"attack":
-			var e := get_ent(a[1]); if e == null or not (foe(e.team, t) or e.team == NOBODY) or not (land.visible_to(t, e.p2) or e.is_b): return false
+			var e := get_ent(a[1]); if e == null or not (foe(e.team, t) or (e.team == NOBODY and not (e.is_b and Shelter.owner(e) >= 0 and not foe(Shelter.owner(e), t)))) or not (land.visible_to(t, e.p2) or e.is_b): return false
 			var f := u.filter(func(x): return x.can_hit(e)); for x in f: x.give("attack", Vector2.INF, e)
 			for x in u: if x.kind == "droneop" and x.drone == null and x.drone_cd <= 0.0 and x.p2.distance_to(e.p2) < x.drone_range() and e.armor != "air": x.launch(e)
 			var rest := u.filter(func(x): return not f.has(x) and x.kind != "droneop"); if not rest.is_empty(): order_move(rest, e.p2, false)
@@ -707,6 +735,10 @@ func do_cmd(t: int, n: String, a: Array) -> bool:
 			var d: Dictionary = dumps[a[1]]; for x in u: if x.kind == "truck": x.give("gather", d.p + (x.p2 - d.p).normalized() * 7.0, d)
 		"home": for x in u: if x.kind == "truck" and x.load_n > 0: x.order = "gather"; x.phase = "home"; x.job = dumps[0]; x._home()
 		"salvage": for k in wrecks: if k.id == a[1] and k.value > 0: for x in u: if x.kind == "digger": x.give("salvage", k.p, k)
+		"enter":
+			var e := get_ent(a[1]); if not (e is Building): return false
+			return Shelter.send(self, u, e)
+		"empty": var e := get_ent(a[0]); if e is Building: Shelter.empty(self, e, t)
 		"stop": for x in u: x.give("idle"); x.target = null
 		"auto": for x in u: x.auto_drone = a[1]
 		"train": return b != null and Data.UNITS.has(a[1]) and train(b, a[1])
@@ -740,6 +772,8 @@ func apply(a: Array) -> void:
 			if e is Unit: e.boom = a[3]
 			if e: kill(e, -1, null, a[2])
 		"g": var e := get_ent(a[1]); if e: gone(e)
+		"in": var e := get_ent(a[1]); var b := get_ent(a[2]); if e is Unit and b is Building: Shelter.leave(self, e); Shelter.enter(self, e, b, a[3])
+		"out": var e := get_ent(a[1]); if e is Unit: Shelter.leave(self, e); e.p2 = a[2]; e.net_p = a[2]; e.position = land.pos3(a[2]); e.reset_physics_interpolation()
 		"x": blast_fx(a[1], a[2], a[3])
 		"t": if a[1] >= 0 and a[1] < land.trees.size(): fell(land.trees[a[1]], a[2])
 		"c": add_crate(a[2], a[3], a[1])

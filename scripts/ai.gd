@@ -1,6 +1,6 @@
 class_name AI
 extends RefCounted
-## Computer player. Uses the same orders, costs and fog as you. Hard also earns 25 % more.
+## Computer player. Uses the same orders, costs and fog as you. Easy earns 20 % less, Hard 25 % more, Brutal 50 % more.
 var w: World
 var p: P
 var diff := 1
@@ -13,10 +13,10 @@ var goal := Vector2.INF
 var home := Vector2.ZERO
 var build_yaw := 0.0
 var enemy := Vector2.ZERO      # start of the nearest living enemy
-const PLAN := ["generator", "depot", "barracks", "factory", "tower", "generator", "dronepost", "sam", "depot", "generator", "airfield", "tower", "factory", "barracks", "generator", "yard", "tower", "sam", "generator"]
+const PLAN := ["generator", "depot", "barracks", "factory", "tower", "trench", "generator", "dronepost", "sam", "depot", "generator", "airfield", "bunker", "tower", "factory", "barracks", "generator", "yard", "tower", "sam", "generator"]
 
 func setup(world: World, pl: P, d: int) -> void:
-	w = world; p = pl; diff = d; home = pl.home; t = pl.id * 0.13; build_yaw = PI; pl.income_mul = [0.8, 1.0, 1.25][d]; wave_at = [300.0, 215.0, 160.0][d]
+	w = world; p = pl; diff = d; home = pl.home; t = pl.id * 0.13; build_yaw = PI; pl.income_mul = [0.8, 1.0, 1.25, 1.5][d]; wave_at = [300.0, 215.0, 160.0, 125.0][d]
 
 func mine(k := "") -> Array:
 	var o := []
@@ -26,7 +26,7 @@ func mine(k := "") -> Array:
 func tick(dt: float) -> void:
 	t -= dt
 	if t > 0.0: return
-	t = 1.0; _enemy(); _build(); _train(); _towns(); _army(); _powers()
+	t = 1.0; _enemy(); _build(); _train(); _towns(); _shelter(); _army(); _powers()
 
 func _enemy() -> void:
 	var bd := 1e9
@@ -51,6 +51,7 @@ func _build() -> void:
 		else:
 			for n in PLAN:
 				if n == "yard" and (not w.land.has_sea or yard_fail > 5): continue
+				if diff == 0 and Data.BUILDINGS[n].has("field"): continue      # Easy does not dig in
 				need[n] = need.get(n, 0) + 1
 				if have.get(n, 0) < need[n]: k = n; break
 	if k == "" or p.money < Data.BUILDINGS[k].cost: return
@@ -61,11 +62,14 @@ func _build() -> void:
 	if k == "yard":
 		var sh := w.land.cell_mid(w.land.free_cell(w.land.cell(home), w.land.sea)); if sh.distance_to(home) > 115.0: yard_fail = 9; return
 		ctr = sh; rmin = 6.0; yard_fail += 1
+	var yaw := build_yaw
+	if k == "trench" or k == "bunker":
+		var d := (enemy - home).normalized().rotated(randf_range(-0.7, 0.7)); ctr = home + d * 44.0; rmin = 0.0; yaw = atan2(-d.x, -d.y)
 	for i in (26 if k != "yard" else 60):
 		var a := randf() * TAU; var q := ctr + Vector2(cos(a), sin(a)) * (rmin + i * (1.1 if k != "yard" else 0.4))
 		if w.near(q, Data.BUILDINGS[k].size.length() * 0.5 + 4.5).any(func(e): return e.is_b): continue   # leave room to drive
-		if w.can_place(k, q, build_yaw, p.id):
-			if w.place(k, q, build_yaw, idle[0]): return
+		if w.can_place(k, q, yaw, p.id):
+			if w.place(k, q, yaw, idle[0]): return
 
 func _train() -> void:
 	var trucks := mine("truck").size(); var diggers := mine("digger").size(); var reserve := 0
@@ -85,7 +89,7 @@ func _train() -> void:
 			"airfield": if p.money > 2400 and mine("heli").size() + mine("jet").size() < 2 + diff * 2: w.train(b, "heli" if randf() < 0.55 else "jet")
 			"yard": if p.money > 1800 and mine("boat").size() + mine("ship").size() < 2 + diff: w.train(b, "boat" if randf() < 0.6 or p.money < 3200 else "ship")
 
-func cap() -> int: return [50, 80, 120][diff]
+func cap() -> int: return [50, 80, 120, 150][diff]
 func army() -> Array[Unit]:
 	var o: Array[Unit] = []
 	for e in w.ents: if e is Unit and e.team == p.id and e.kind != "jet" and (not e.weap.is_empty() or e.kind == "droneop"): o.append(e)
@@ -98,20 +102,35 @@ func _towns() -> void:
 		var near_us: bool = tn.p.distance_to(home) < tn.p.distance_to(enemy)
 		if not near_us and w.time < 330: continue
 		var squad := []
-		for u in army(): if u.kind == "rifle" and u.order == "idle" and not attackers.has(u): squad.append(u)
+		for u in army(): if u.kind == "rifle" and u.order == "idle" and not attackers.has(u) and u.inside == null: squad.append(u)
 		if squad.size() >= 3: w.order_move(squad.slice(0, 4), tn.p, true); return
+
+## Riflemen and rocket teams with nothing to do hold the trenches, bunkers and the houses of our towns.
+func _shelter() -> void:
+	if diff == 0 or int(w.time) % 5 != 0: return
+	var men := army().filter(func(u): return u.kind in ["rifle", "rpg"] and u.order == "idle" and u.inside == null and not attackers.has(u)); if men.is_empty(): return
+	var kept := 0; for u in army(): kept += int(u.inside != null)
+	if kept >= [0, 12, 18, 24][diff]: return
+	for e in w.ents:
+		if not e.is_b or not Shelter.may_enter(w, e, p.id): continue
+		if e.civ:
+			if e.p2.distance_to(home) > 130.0 or not w.towns.any(func(t): return t.owner == p.id and t.p.distance_to(e.p2) < 26.0) or Shelter.people(e).size() >= 3: continue
+		elif e.team != p.id: continue
+		if Shelter.places(w, e) < 1: continue
+		var l := men.filter(func(u): return u.p2.distance_to(e.p2) < 60.0); if l.is_empty(): continue
+		l.sort_custom(func(a, b): return a.p2.distance_squared_to(e.p2) < b.p2.distance_squared_to(e.p2)); Shelter.send(w, l.slice(0, mini(4, Shelter.places(w, e))), e); return
 
 func _army() -> void:
 	attackers = attackers.filter(func(u): return is_instance_valid(u) and not u.dead)
 	var free: Array[Unit] = []; var hurt: Ent = null
-	for u in army(): if not attackers.has(u) and u.order == "idle": free.append(u)
+	for u in army(): if not attackers.has(u) and u.order == "idle" and u.inside == null: free.append(u)
 	for e in w.ents: if e.team == p.id and (e.is_b or e.kind == "truck") and w.time - e.last_hit < 3.0: hurt = e
 	if hurt:
 		var go := free.filter(func(u): return u.p2.distance_to(hurt.p2) > 25.0 and u.p2.distance_to(hurt.p2) < 120.0)
 		if not go.is_empty(): w.order_move(go, hurt.p2, true); return
 	var size: int = mini(8 + waves * 4, 30)
 	if w.time > wave_at and free.size() >= size:
-		waves += 1; wave_at = w.time + [130.0, 85.0, 60.0][diff]; attackers.append_array(free); goal = _pick(); _advance(free)
+		waves += 1; wave_at = w.time + [130.0, 85.0, 60.0, 42.0][diff]; attackers.append_array(free); goal = _pick(); _advance(free)
 	elif not attackers.is_empty():
 		var idle := attackers.filter(func(u): return u.order == "idle")
 		if idle.size() > attackers.size() * 0.6: goal = _pick(); _advance(idle)

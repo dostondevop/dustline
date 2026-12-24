@@ -42,6 +42,7 @@ var scan := randf() * 0.4
 var recoil := 0.0
 var last_hit := -99.0
 var p2 := Vector2.ZERO
+var hid := false                # out of sight inside a building
 
 func init_ent(world: World, k: String, t: int, p: Vector2) -> void:
 	w = world; kind = k; team = t; p2 = p; net_p = p
@@ -93,6 +94,7 @@ func gain(cost: float) -> void:
 
 func can_hit(e: Ent) -> bool:
 	if e == null or e.dead or weap.is_empty() or e.team == team or (e.team < 8 and not w.foe(team, e.team)): return false
+	if e.hid: return false
 	var up := e.armor == "drone" or e.armor == "air"
 	if (up and not weap.has("aa")) or (not up and weap.has("only_air")): return false
 	if e.armor == "drone" and weap.type == "rocket": return false
@@ -101,7 +103,10 @@ func can_hit(e: Ent) -> bool:
 func gap_to(e: Ent) -> float: return maxf(0.0, p2.distance_to(e.p2) - e.r * (0.8 if e.is_b else 1.0))
 
 func in_range(e: Ent) -> bool:
-	var d := gap_to(e); return d <= weap.range and d >= weap.get("min", 0.0)
+	var d := gap_to(e); return d <= reach() and d >= weap.get("min", 0.0)
+
+## Firing from inside a building the barrel stands at a window, not in the middle.
+func reach() -> float: return weap.range + (6.0 if hid else 0.0)
 
 ## Pick the best enemy in range: things this weapon is good against, close ones first.
 func find_target(rng: float) -> Ent:
@@ -112,6 +117,7 @@ func find_target(rng: float) -> Ent:
 		if d > rng or d < weap.get("min", 0.0): continue
 		if e is Air and e.parked: continue
 		var s: float = Data.ARMOR[weap.type][e.armor] * (1.6 if not e.weap.is_empty() or e.kind == "droneop" else 1.0) * (1.6 - d / rng) + 0.05
+		if e.is_b and e.civ: s = (1.6 - d / rng) * 0.45           # soldiers firing from a house
 		if e.armor == "drone": s = 3.0 - d / rng
 		if s > bs: bs = s; best = e
 	return best
@@ -151,6 +157,9 @@ func aim_gun(dt: float) -> bool:
 
 func muzzle() -> Vector3:
 	if barrel: return barrel.global_position - barrel.global_basis.z * model.muzzle
+	if hid and target:                                        # out of a window on the side of the enemy
+		var u := self as Unit; var h: Vector2 = u.inside.data.size * 0.5; var l := (target.p2 - p2).rotated(u.inside.rotation.y); l = l / maxf(maxf(absf(l.x) / h.x, absf(l.y) / h.y), 0.01); var off := (l.orthogonal().normalized() * (float(u.spot_n % 4) - 1.5) * 1.6).clamp(-h, h); var q := (l + off).clamp(-h * 1.03, h * 1.03).rotated(-u.inside.rotation.y)
+		return Vector3(p2.x + q.x, u.inside.position.y + 1.9 + (3.3 * (u.spot_n % 3) if u.inside.height_top() > 9.0 else 0.0), p2.y + q.y)
 	var b := Basis(Vector3.UP, rotation.y)
 	if armor == "air": return position + b * Vector3(1.6 if randf() < 0.5 else -1.6, -0.5, -1.2)
 	return position + b * Vector3(0.12, 1.25 if kind != "rpg" else 1.5, -1.0)

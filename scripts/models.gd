@@ -485,6 +485,21 @@ static func flag(l: int) -> ArrayMesh:
 
 # --- civilian buildings -------------------------------------------------------------------------
 
+## Every window has its own number, so the glow in the glass and the light it throws outside always agree.
+static func win_id(d: Vector3, f: int, i: int) -> float:
+	var side := (0 if d.x > 0.0 else 1) if absf(d.x) > 0.5 else (2 if d.z > 0.0 else 3); return 0.002 + fmod((f * 7 + i * 3 + side * 5 + 1) * 0.618034, 0.99)
+## Windows of a house or block: [place on the wall, direction outside, floor, number].
+static func panes(kind: String) -> Array:
+	var o := []; var sd := int(kind.right(1)); var blk := kind.begins_with("block"); if not blk and not kind.begins_with("house"): return o
+	var x := 13.0 if blk else (9.0 + sd % 3 * 1.5) * 0.5; var z := 5.5 if blk else (8.0 + sd % 2 * 1.5) * 0.5; var fl := 4 if blk else (1 if sd % 3 else 2); var long := 9 if blk else 3
+	for q in [[Vector3(-x, 0, -z), Vector3(x, 0, -z), long, true], [Vector3(x, 0, z), Vector3(-x, 0, z), long, false], [Vector3(x, 0, -z), Vector3(x, 0, z), 2, false], [Vector3(-x, 0, z), Vector3(-x, 0, -z), 2, false]]:
+		var d: Vector3 = (q[1] - q[0]).normalized(); var ln: float = (q[1] - q[0]).length()
+		for f in fl:
+			for i in q[2]:
+				if q[3] and f == 0 and i == q[2] / 2: continue
+				var p: Vector3 = (q[0] + q[1]) * 0.5 + d * ((i + 0.5) / q[2] * ln - ln * 0.5); o.append([Vector2(p.x, p.z) + Vector2(d.z, -d.x) * 0.2, Vector2(d.z, -d.x), f, win_id(d, f, i)])
+	return o
+
 ## Wall panel from a to b with recessed windows and an optional door.
 static func wall(m: MeshKit, a: Vector3, b: Vector3, h: float, th: float, plaster: Color, wins: int, floors: int, door: bool, rng: RandomNumberGenerator) -> void:
 	var d := (b - a); var ln := d.length(); d /= ln; var out := Vector3(d.z, 0, -d.x)
@@ -499,7 +514,7 @@ static func wall(m: MeshKit, a: Vector3, b: Vector3, h: float, th: float, plaste
 				m.paint(Color(0.13, 0.17, 0.20), 0.6, 0.1).box(Vector3(x, 1.1, -th * 0.5), Vector3(1.2, 2.2, 0.08), 0.02); m.paint(plaster.lightened(0.1), 0.9).box(Vector3(x, 2.28, -th * 0.5 - 0.08), Vector3(1.6, 0.14, 0.3), 0.02); continue
 			var y := f * fh + fh * 0.55
 			if m.lod == 0: m.paint(plaster.lightened(0.12), 0.9).box(Vector3(x, y, -th * 0.5), Vector3(1.32, 1.42, 0.10), 0.02)
-			m.still(2); m.paint(Color(0.025, 0.03, 0.035), 0.15 if rng.randf() < 0.7 else 0.9, 0.0).box(Vector3(x, y, -th * 0.5 - 0.03), Vector3(1.05, 1.15, 0.07)); m.still(0)
+			m.still(2); m.piv.y = win_id(d, f, i); m.paint(Color(0.025, 0.03, 0.035), 0.15 if rng.randf() < 0.7 else 0.9, 0.0).box(Vector3(x, y, -th * 0.5 - 0.03), Vector3(1.05, 1.15, 0.07)); m.still(0)
 			if m.lod == 0:
 				m.paint(Color(0.20, 0.30, 0.36) if rng.randf() < 0.6 else Color(0.35, 0.27, 0.18), 0.7)
 				m.box(Vector3(x, y, -th * 0.5 - 0.07), Vector3(0.05, 1.15, 0.03)); m.box(Vector3(x, y + 0.1, -th * 0.5 - 0.07), Vector3(1.05, 0.05, 0.03))

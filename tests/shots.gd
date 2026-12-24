@@ -2,9 +2,9 @@ extends Node
 ## Pictures of the real game. args: map= season= time= q= pre= list=base,close,town,fight,...  cap=max fps while waiting
 var main: Node
 var P0: Play
-var a := {"map": "river", "season": "summer", "time": "day", "q": "1", "pre": "", "list": "base,close,town,fight", "scale": "1.0"}
+var a := {"map": "river", "season": "summer", "time": "day", "q": "1", "pre": "", "list": "base,close,town,fight", "scale": "1.0", "out": "D:/zero-hour/shots/"}
 func snap(n: String) -> void:
-	await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_jpg("D:/zero-hour/shots/%s%s.jpg" % [a.pre, n], 0.9)
+	await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_jpg("%s%s%s.jpg" % [a.out, a.pre, n], 0.9)
 func wait(s: float) -> void: await get_tree().create_timer(s, true, false, true).timeout
 func fps(n: String) -> void:
 	Engine.max_fps = 0; var t := Time.get_ticks_usec(); var k := 0
@@ -19,8 +19,8 @@ func _ready() -> void:
 	for x in OS.get_cmdline_user_args(): if x.contains("="): a[x.get_slice("=", 0)] = x.get_slice("=", 1)
 	Cfg.v.quality = int(a.q); Cfg.v.scale = float(a.scale); DisplayServer.window_set_size(Vector2i(1920, 1080)); Cfg.apply_view(); Engine.max_fps = 25; Cfg.v.map = a.map; Cfg.v.season = a.season; Cfg.v.time = a.time
 	var list: Array = a.list.split(",")
-	if "menu" in list:
-		await main.open_menu(); await wait(2.5); await snap("menu")
+	if "menu" in list or "menu1" in list:
+		await main.open_menu(); await wait(2.5); await snap("menu"); if "menu1" in list: get_tree().quit(); return
 		for n in ["solo", "net", "settings"]: main.menu.show_page(n); await wait(0.6); await snap("menu_" + n)
 		main.menu.show_page("net"); Net.open("ring", "autumn", "night", 47802); main.menu.show_page("lobby"); await wait(0.6); await snap("menu_lobby"); Net.close(); main.menu.show_page(""); main.menu.ask_quit(); await wait(0.3); await snap("menu_quit"); get_tree().quit(); return
 	var t0 := Time.get_ticks_msec(); await main.start(World.duel(a.map, a.season, a.time, 1, 0)); print("start ms ", Time.get_ticks_msec() - t0, " renderer ", RenderingServer.get_current_rendering_method()); P0 = main.play; P0.autotest = true; var w := P0.w; var c := P0.cam; w.players[0].money = 30000; var b: Vector2 = w.players[0].home; var tn: Vector2 = w.land.towns_at[0]
@@ -33,6 +33,15 @@ func _ready() -> void:
 	if "base" in list: P0.select(w.ents.filter(func(e): return e.team == 0 and e.kind == "digger")); await view("base", b + Vector2(2, 2), 125.0, 2.5); P0.select([])
 	if "close" in list: await view("close", b + Vector2(0, 26), 30.0)
 	if "town" in list: await view("town", tn, 95.0); await view("street", tn + Vector2(4, 4), 38.0)
+	if "shelter" in list:                                  # soldiers in a trench, a bunker, a house and behind walls
+		var q := spot(b + Vector2(0, 38)); var tr := w.add_building("trench", 0, q, 0.35, true); var bk := w.add_building("bunker", 0, spot(q + Vector2(17, -6)), 0.2, true); w.refresh()
+		for i in 8: Shelter.enter(w, w.add_unit("rifle" if i % 3 else "rpg", 0, q), tr)
+		for i in 5: Shelter.enter(w, w.add_unit("rifle", 0, q), bk)
+		await view("trench", q + Vector2(6, 0), 26.0, 1.5)
+		var ho: Building; var hd := 1e9
+		for e in w.ents: if e is Building and e.civ and e.p2.distance_to(tn) < hd: hd = e.p2.distance_to(tn); ho = e
+		for i in 6: Shelter.enter(w, w.add_unit("rifle", 0, q), ho)
+		await view("garrison", ho.p2, 42.0, 1.5)
 	if "water" in list: var q := Vector2.ZERO; await view("water", q, 80.0)
 	if "far" in list: await view("far", Vector2.ZERO, 200.0)
 	if "sea" in list:

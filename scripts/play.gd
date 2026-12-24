@@ -33,7 +33,7 @@ var autotest := false
 
 func setup(c: Dictionary) -> void:
 	w = World.new(); add_child(w); w.setup(c)
-	w.look = Look.new(); w.add_child(w.look); w.look.setup(w.land.biome, w.land.season); w.look.set_dark(w.dark); w.piloted.connect(_piloted)
+	w.look = Look.new(); w.add_child(w.look); w.look.setup(w.land.biome, w.land.season); w.look.set_dark(w.dark, w.am); w.piloted.connect(_piloted)
 	cam = CameraRig.new(); cam.land = w.land; cam.at = w.players[w.me].home + Vector2(6, -4); w.add_child(cam); w.cam = cam
 	RenderingServer.global_shader_parameter_set("fog_on", 1.0); w._seen()
 	hud = HUD.new(); add_child(hud); hud.setup(self); w.ended.connect(_ended); process_mode = PROCESS_MODE_ALWAYS; w.process_mode = PROCESS_MODE_PAUSABLE if not c.get("net", false) else PROCESS_MODE_ALWAYS; hud.shown_money = w.players[w.me].money
@@ -96,10 +96,14 @@ func order_at(p: Vector2, e: Ent, attack := false) -> void:
 		for b in sel: if b is Building and own(b): b.rally = p; w.cmd("rally", [b.id, p]); mark(p, UI.GREEN)
 		return
 	w.snd("order", Vector2.INF)
+	if e is Building and Shelter.owner(e) >= 0 and w.foe(Shelter.owner(e), w.me): attack = true
 	if e and (w.foe(e.team, w.me) or (e.team == World.NOBODY and attack)): w.cmd("attack", [ids(u), e.id]); mark(e.p2, UI.RED); return
 	if e is Building and w.mine(e) and (not e.done or e.hp < e.maxhp):
 		var dg := u.filter(func(x): return x.kind == "digger")
 		if not dg.is_empty(): w.cmd("work", [ids(dg), e.id]); mark(e.p2, UI.GOLD); return
+	if e is Building and Shelter.may_enter(w, e, w.me):
+		var so := u.filter(func(x): return x.inf)
+		if not so.is_empty(): w.cmd("enter", [ids(so), e.id]); mark(e.p2, UI.GREEN); u = u.filter(func(x): return not x.inf); if u.is_empty(): return
 	var tr := u.filter(func(x): return x.kind == "truck")
 	if e is Building and own(e) and e.kind == "depot" and not tr.is_empty(): w.cmd("home", [ids(tr)]); u = u.filter(func(x): return x.kind != "truck"); tr = []
 	for d in w.dumps:
@@ -124,6 +128,12 @@ func train(k: String) -> void:
 func untrain(b: Building, i: int) -> void: w.cmd("untrain", [b.id, i]); hud.sig = ""
 func sell() -> void:
 	if sel.size() == 1 and sel[0] is Building and own(sel[0]): var b := sel[0]; select([]); w.cmd("sell", [b.id])
+func empty() -> void:
+	var l := {}
+	for e in sel:
+		if e is Building: l[e.id] = true
+		elif e.inside: l[e.inside.id] = true
+	for i in l: w.cmd("empty", [i])
 func stop() -> void: w.cmd("stop", [ids(units())])
 func ready_op() -> Unit:
 	for e in sel: if e is Unit and e.kind == "droneop" and not e.dead and e.drone_cd <= 0.0 and e.drone == null: return e
@@ -222,11 +232,14 @@ func _button(e: InputEventMouseButton) -> void:
 			elif pressing:
 				pressing = false
 				if drag:
-					drag = false; var r := Rect2(d0, d1 - d0).abs(); var l := w.ents.filter(func(x): return x.team == w.me and x is Unit and r.has_point(cam.unproject_position(x.mid())))
+					drag = false; var r := Rect2(d0, d1 - d0).abs(); var l := w.ents.filter(func(x): return x.team == w.me and x is Unit and not x.hid and r.has_point(cam.unproject_position(x.mid())))
 					var more := []
 					for u in l: for q in squad(u): if not more.has(q): more.append(q)
 					var fight := more.filter(func(x): return x.kind != "truck" and x.kind != "digger"); select(fight if not fight.is_empty() else more, e.shift_pressed)
-				else: var c := pick(e.position); select(squad(c) if own(c) else [], e.shift_pressed)
+				else:
+					var c := pick(e.position)
+					if c is Building and c.civ: select(Shelter.people(c).filter(own), e.shift_pressed); return
+					select(squad(c) if own(c) else [], e.shift_pressed)
 		MOUSE_BUTTON_RIGHT:
 			if e.pressed and not cancel(): order_at(mouse_ground(), pick(e.position), e.ctrl_pressed)
 

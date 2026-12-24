@@ -8,6 +8,7 @@ var rally := Vector2.INF
 var civ := false
 var known := false
 var smoke_t := 0.0
+var holds: Array = []           # soldiers inside
 
 func setup(world: World, k: String, t: int, p: Vector2, yaw := 0.0, ready := false) -> void:
 	is_b = true; armor = "building"; civ = not Data.BUILDINGS.has(k)
@@ -16,6 +17,10 @@ func setup(world: World, k: String, t: int, p: Vector2, yaw := 0.0, ready := fal
 	else: data = Data.BUILDINGS[k]
 	maxhp = data.hp; hp = maxhp; sight = data.sight; r = data.size.length() * 0.36
 	init_ent(world, k, t, p); rotation.y = yaw; position.y = w.land.ground(p.x, p.y) - 0.1
+	if data.has("open"):
+		if ready: finish()
+		else: hp = maxhp * 0.1; body.scale.y = 0.06
+		return
 	w.land.block_rect(p, data.size, yaw, true, 0.6 if civ else 0.8)
 	var sb := StaticBody3D.new(); sb.collision_layer = 1; sb.collision_mask = 0; var cs := CollisionShape3D.new(); var bx := BoxShape3D.new(); bx.size = Vector3(data.size.x * 0.9, 3.4, data.size.y * 0.9); cs.shape = bx; cs.position.y = 1.7; sb.add_child(cs); add_child(sb)
 	if ready: finish()
@@ -42,9 +47,10 @@ func build(dt: float) -> void:
 func finish() -> void:
 	done = true; prog = 1.0; body.scale.y = 1.0
 	if data.has("weapon"): weap = Data.WEAPONS[data.weapon]
+	if data.has("open"): w.land.dig(p2, data.size, rotation.y)
 	if not civ: w.players[team].recount(w)
 
-func height_top() -> float: return {"hq": 8.0, "airfield": 5.0, "sam": 4.0, "yard": 7.0, "factory": 7.0, "tower": 7.0, "dronepost": 5.0}.get(kind, 5.0) if not civ else (14.0 if maxhp > 1000 else 6.0)
+func height_top() -> float: return {"hq": 8.0, "airfield": 5.0, "sam": 4.0, "yard": 7.0, "factory": 7.0, "tower": 7.0, "dronepost": 5.0, "trench": 0.9, "bunker": 3.4}.get(kind, 5.0) if not civ else (14.0 if maxhp > 1000 else 6.0)
 
 func tick(dt: float) -> void:
 	if civ:

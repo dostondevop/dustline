@@ -153,11 +153,13 @@ func _powers(p: P) -> void:
 func _selection() -> void:
 	var s := g.sel; var k := "" if s.is_empty() else ("%s%d" % [s[0].kind, s.size()]); var b: Building = s[0] if s.size() == 1 and s[0] is Building else null
 	for e in s: k += e.kind[0]
-	if b: k += "%s%s%d" % [b.queue, b.done, b.id]
+	if b: k += "%s%s%d.%d" % [b.queue, b.done, b.id, b.holds.size()]
+	else: for e in s: if e is Unit and e.inside: k += "i"
 	if k + str(Cfg.v.mod_compact) != sig: sig = k + str(Cfg.v.mod_compact); _rebuild(b)
 	if s.is_empty(): return
 	var e := s[0]
 	if s.size() == 1 or b: desc_l.text = "%d / %d health%s" % [ceil(e.hp), e.maxhp, "    " + Data.VET[e.level].name if e.level > 0 else ""]
+	if s.size() == 1 and e is Unit and e.inf: desc_l.text += "    In a trench" if e.inside and not e.hid else ("    Inside" if e.hid else ("    In cover" if not e.guards.is_empty() else ""))
 	if b:
 		prog.visible = not b.done or not b.queue.is_empty(); prog.value = b.prog if not b.done else (b.qt / Data.UNITS[b.queue[0]].time if not b.queue.is_empty() else 0.0)
 		if not b.done: desc_l.text = "Under construction  %d %%" % int(b.prog * 100)
@@ -182,6 +184,7 @@ func _rebuild(b: Building) -> void:
 		if b.done:
 			for k in Data.UNITS: if Data.UNITS[k].from == b.kind: var d: Dictionary = Data.UNITS[k]; _cmd(k, d.name, d.cost, d.key, d.desc + ("\nNeeds: " + Data.BUILDINGS[d.needs].name if d.has("needs") else ""), g.train.bind(k), func(p): return p.money >= d.cost and (not d.has("needs") or w.has(w.me, d.needs)) and b.queue.size() < 8)
 			for i in b.queue.size(): var q := Button.new(); q.icon = Icons.tex.get(b.queue[i]); q.expand_icon = true; q.custom_minimum_size = Vector2(46, 40); q.tooltip_text = "Click to cancel and get the money back"; q.focus_mode = Control.FOCUS_NONE; q.pressed.connect(func(): g.untrain(b, i)); qbox.add_child(q)
+		if Shelter.room(b) > 0 and not Shelter.people(b).is_empty(): _cmd("", "Everyone out", 0, "", "Soldiers leave", g.empty, func(_p): return true)
 		_cmd("", "Sell" if b.done else "Cancel", 0, "Del", "Get part of the cost back", g.sell, func(_p): return true)
 	elif kinds.has("digger") and kinds.size() == 1:
 		for k in Data.BUILDINGS:
@@ -189,6 +192,7 @@ func _rebuild(b: Building) -> void:
 			var d: Dictionary = Data.BUILDINGS[k]; _cmd(k, d.name, d.cost, d.key, d.desc + "\nPower %+d" % d.power + ("\nNeeds: " + Data.BUILDINGS[d.needs].name if d.has("needs") else ""), g.start_place.bind(k), func(p): return p.money >= d.cost and (not d.has("needs") or w.has(w.me, d.needs)))
 	else:
 		_cmd("", "Attack move", 0, "A", "Fight everything on the way", func(): g.aim = "amove", func(_p): return true); _cmd("", "Stop", 0, "S", "Stop and hold here", g.stop, func(_p): return true)
+		if g.sel.any(func(x): return x is Unit and x.inside != null): _cmd("", "Leave", 0, "", "Come out of the building or trench", g.empty, func(_p): return true)
 		if kinds.has("droneop"):
 			_cmd("drone", "Fly FPV", 0, "F", "Fly the drone yourself. Ready every %d seconds" % int(Data.DRONE.reload), g.fly, func(_p): return g.ready_op() != null)
 			_cmd("", "Auto: on" if g.sel.any(func(x): return x.kind == "droneop" and x.auto_drone) else "Auto: off", 0, "D", "Operators launch drones by themselves", g.toggle_auto, func(_p): return true)
@@ -217,6 +221,12 @@ func _overlay() -> void:
 		over.draw_rect(Rect2(p.x - wd * 0.5 - 1, p.y - 1, wd + 2, 5), Color(0, 0, 0, 0.65)); over.draw_rect(Rect2(p.x - wd * 0.5, p.y, wd * f, 3), c)
 		for i in e.level: over.draw_colored_polygon(PackedVector2Array([p + Vector2(-wd * 0.5 + i * 9, -4), p + Vector2(-wd * 0.5 + 4 + i * 9, -10), p + Vector2(-wd * 0.5 + 8 + i * 9, -4)]), UI.GOLD)
 		if e.sel and e.kind == "truck" and e.load_n > 0: for i in e.load_n: over.draw_rect(Rect2(p.x - wd * 0.5 + i * 7, p.y + 6, 5, 5), UI.GOLD)
+	for e in w.ents:                                       # one mark for each place in an occupied house, bunker or trench
+		if not e.is_b or e.holds.is_empty() or not (w.land.visible_to(w.me, e.p2)): continue
+		var n := Shelter.people(e).size(); if n == 0: continue
+		var own: int = Shelter.owner(e); var p3 := e.position + Vector3(0, e.height_top() + 1.2, 0); if cam.is_position_behind(p3): continue
+		var p := cam.unproject_position(p3); var rn := Shelter.room(e); var c := w.colors[own].lightened(0.35)
+		for i in rn: var q := Rect2(p.x - rn * 4.0 + i * 8.0, p.y - 9.0, 6, 8); over.draw_rect(q.grow(1), Color(0, 0, 0, 0.6)); if i < n: over.draw_rect(q, c)
 	for tn in w.towns:
 		if tn.prog > 0.01: var p := cam.unproject_position(w.land.pos3(tn.p) + Vector3(0, 11, 0)); over.draw_arc(p, 20, -PI / 2, -PI / 2 + TAU * tn.prog, 32, w.colors[tn.by].lightened(0.4), 5)
 	if Cfg.on("mod_ranges"):

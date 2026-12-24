@@ -28,6 +28,7 @@ func _ready() -> void:
 	for a in OS.get_cmdline_user_args(): if a.begins_with("part="): part = int(a.trim_prefix("part="))
 	if part < 2: battle()
 	if part != 1 and part != 3: seasons()
+	if part != 1 and part != 2: shelter()
 	if part != 1 and part != 2: eight()
 	print("RULES part ", part, " ok=", ok, " bad=", bad, " ms=", Time.get_ticks_msec() - t0); get_tree().quit(bad)
 
@@ -117,7 +118,7 @@ func seasons() -> void:
 	for s in ["spring", "summer"]: fresh(s); clear_units(); var u := w.add_unit("tank", 0, Vector2(-120, 60)); u.give("move", Vector2(-120, -20)); run(6); far[s] = u.p2.distance_to(Vector2(-120, 60))
 	t("mud slows vehicles", far.spring < far.summer, far)
 	# night: lamps on at home, off near the enemy, shorter sight
-	fresh("summer", "day"); var u0 := w.add_unit("rifle", 0, w.players[0].home + Vector2(8, 0)); run(1); t("no lamps by day", not u0.lit); var sd := w.sight_of(u0)
+	fresh("summer", "day"); var u0 := w.add_unit("rifle", 0, w.players[0].home + Vector2(8, 0)); run(1); t("no lamps by day", not u0.lit); t("house windows are known", Models.panes("house0").size() == 19 and Models.panes("block1").size() == 87, [Models.panes("house0").size(), Models.panes("block1").size()]); var sd := w.sight_of(u0)
 	fresh("summer", "night"); u0 = w.add_unit("rifle", 0, w.players[0].home + Vector2(8, 0)); var u1 := w.add_unit("rifle", 0, w.players[1].home + Vector2(20, 0)); u1.weap = {}; run(1.2); t("lamps on at home", u0.lit); t("lamps off in enemy land", not u1.lit); t("night shortens sight", w.sight_of(u0) < sd and w.sight_of(u1) < w.sight_of(u0))
 	fresh("summer", "cycle"); var lo := 9.0; var hi := -9.0
 	for i in 60: w.time = i * 10.0; w._hour(0.0); lo = minf(lo, w.dark); hi = maxf(hi, w.dark)
@@ -133,6 +134,39 @@ func seasons() -> void:
 	if sp != Vector2.INF:
 		var y := w.add_building("yard", 0, sp, 0.0, true); w.players[0].money = 9000; t("train a boat", w.train(y, "boat")); run(45); var b := w.ents.filter(func(e): return e.kind == "boat"); t("boat is launched on water", b.size() == 1 and not w.land.sea.is_point_solid(w.land.cell(b[0].p2)), b.size())
 		if b.size() == 1: var p0: Vector2 = b[0].p2; b[0].give("move", p0 + (p0 - w.players[0].home).normalized() * 60.0); run(12); t("boat sails", b[0].p2.distance_to(p0) > 15 and not w.land.sea.is_point_solid(w.land.cell(b[0].p2)), b[0].p2.distance_to(p0))
+
+func finish_field(k: String, t: int, p: Vector2, yaw := 0.0) -> Building: return w.add_building(k, t, p, yaw, true)
+
+func shelter() -> void:
+	fresh(); clear_units(); var L := strip(Vector2(-100, 70), 40.0); var hou: Building; var bd := 1e9
+	for e in w.ents: if e is Building and e.civ and e.p2.distance_to(w.players[0].home) < bd: bd = e.p2.distance_to(w.players[0].home); hou = e
+	# into a house and out again
+	var men := []; for i in 8: men.append(w.add_unit("rifle", 0, w.land.cell_mid(w.land.free_cell(w.land.cell(hou.p2 + Vector2(12, i * 1.5))))))
+	var tk := w.add_unit("tank", 0, w.land.cell_mid(w.land.free_cell(w.land.cell(hou.p2 + Vector2(16, 0))))); w.refresh(); var ids: Array = men.map(func(u): return u.id); ids.append(tk.id)
+	t("enter order", w.do_cmd(0, "enter", [ids, hou.id])); run(14); t("a house is full with its number", Shelter.people(hou).size() == Shelter.room(hou), Shelter.people(hou).size()); t("tanks stay outside", tk.inside == null)
+	t("people inside are hidden", men.filter(func(u): return u.hid).size() == Shelter.room(hou) and w.near(hou.p2, 1.0).filter(func(e): return e is Unit and e.inf).is_empty())
+	var foe1 := w.add_unit("rifle", 1, w.land.cell_mid(w.land.free_cell(w.land.cell(hou.p2 + Vector2(-24, 0))))); foe1.weap = {}; run(8); t("they shoot from the windows", not is_instance_valid(foe1) or foe1.dead, foe1.hp if is_instance_valid(foe1) else 0)
+	t("the enemy may not enter", not Shelter.may_enter(w, hou, 1)); w.do_cmd(0, "empty", [hou.id]); run(1); t("everyone out", Shelter.people(hou).is_empty() and men.all(func(u): return not u.hid and u.p2.distance_to(hou.p2) < 16.0))
+	w.do_cmd(0, "enter", [ids, hou.id]); run(12); var n := Shelter.people(hou).size(); w.do_cmd(0, "move", [[Shelter.people(hou)[0].id], hou.p2 + Vector2(20, 0), false]); run(1); t("a move order brings one out", Shelter.people(hou).size() == n - 1, [n, Shelter.people(hou).size()])
+	var hp0 := 0.0; for u in Shelter.people(hou): hp0 += u.hp
+	w.hurt(hou, 300.0, "shell", 1, null); var hp1 := 0.0; for u in Shelter.people(hou): hp1 += u.hp
+	t("shells reach the people inside", hp1 < hp0, [hp0, hp1]); w.hurt(hou, 99999.0, "blast", 1, null); run(0.5); t("collapse throws them out", men.all(func(u): return not is_instance_valid(u) or u.dead or not u.hid)); var hurt_n := men.filter(func(u): return not is_instance_valid(u) or u.dead or u.hp < u.maxhp * 0.8).size(); t("and hurts them", hurt_n >= 5, hurt_n)
+	# an occupied house is a target
+	clear_units(); hou = null; for e in w.ents: if e is Building and e.civ and e.kind.begins_with("house"): hou = e
+	var m2 := w.add_unit("rifle", 1, hou.p2 + Vector2(12, 0)); w.refresh(); Shelter.enter(w, m2, hou); m2.weap = {}; var t2 := w.add_unit("tank", 0, w.land.cell_mid(w.land.free_cell(w.land.cell(hou.p2 + Vector2(28, 0))))); run(12); t("tanks fire at occupied houses", t2.target == hou or hou.dead or hou.hp < hou.maxhp, hou.hp)
+	# trench
+	clear_units(); var g0 := w.land.ground(L[0].x, L[0].y); var tr := finish_field("trench", 0, L[0]); t("a trench is dug", w.land.ground(L[0].x, L[0].y) < g0 - 0.5, [g0, w.land.ground(L[0].x, L[0].y)]); t("vehicles can cross it", not w.land.nav.is_point_solid(w.land.cell(L[0])) and absf(w.land.drive(L[0].x, L[0].y) - g0) < 0.05); w.refresh(); t("no building on a trench", not w.can_place("generator", L[0], 0.0, 0))
+	men = []; for i in 8: men.append(w.add_unit("rifle", 0, L[0] + Vector2(i - 4, 5)))
+	w.refresh(); w.do_cmd(0, "enter", [men.map(func(u): return u.id), tr.id]); run(8); t("eight hold a trench", Shelter.people(tr).size() == 8, Shelter.people(tr).size()); var out_w := w.add_unit("rifle", 0, L[1]); out_w.hp = 60; var in_t: Unit = Shelter.people(tr)[0]; w.hurt(out_w, 20, "bullet", 1, null, Vector2(10, 0)); w.hurt(in_t, 20, "bullet", 1, null, Vector2(10, 0)); t("a trench protects", in_t.maxhp - in_t.hp < 7.0 and out_w.maxhp - out_w.hp > 18.0, [in_t.hp, out_w.hp])
+	var h3 := in_t.hp; w.hurt(in_t, 20, "blast", 1, null, Vector2.ZERO); t("but not from right above", h3 - in_t.hp > 20.0, h3 - in_t.hp)
+	w.sell(tr); run(0.2); t("selling lets them out", men.all(func(u): return is_instance_valid(u) and u.inside == null and not u.dead))
+	# natural cover: something solid between the soldier and the shot
+	clear_units(); var wl: Dictionary; for x in w.land.trees: if x.k == "wall" and x.alive and not w.land.nav.is_point_solid(w.land.cell(x.p + Vector2(1, 0))): wl = x; break
+	var cu := w.add_unit("rifle", 0, wl.p + Vector2(1.0, 0)); Shelter.look_round(w, cu); w.hurt(cu, 20, "bullet", 1, null, Vector2(5, 0)); var c1 := 60.0 - cu.hp; cu.hp = 60; w.hurt(cu, 20, "bullet", 1, null, (cu.p2 - wl.p).normalized() * -5.0); t("a wall protects from one side only", c1 < 11.0 and 60.0 - cu.hp > 19.0, [c1, 60.0 - cu.hp])
+	# trenches alone do not keep a beaten player alive
+	fresh(); finish_field("trench", 1, L[0]); for e in w.ents.duplicate(): if e is Building and e.team == 1 and not e.data.has("field"): w.hurt(e, 99999, "blast", 0, null)
+	run(1); t("a trench is not a base", w.over and w.winner == 0)
+	for x in [["enter", [[1], 1]], ["enter", ["x", 1]], ["empty", [999999]]]: w.do_cmd(0, x[0], x[1])
 
 func eight() -> void:
 	for id in Maps.DEFS:

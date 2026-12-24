@@ -10,9 +10,12 @@ var sure: Control
 var note := ""
 var enemies := 1
 var teams := false
+var flakes := ColorRect.new()    # snow in front of the picture when winter is chosen
+func _flakes() -> void: flakes.visible = Cfg.v.season == "winter"; flakes.material.set_shader_parameter("size", get_viewport().get_visible_rect().size)
 
 func _ready() -> void:
 	layer = 10; root.theme = UI.theme; root.set_anchors_preset(Control.PRESET_FULL_RECT); add_child(root)
+	flakes.set_anchors_preset(Control.PRESET_FULL_RECT); flakes.mouse_filter = Control.MOUSE_FILTER_IGNORE; var sm := ShaderMaterial.new(); sm.shader = load("res://shaders/flakes.gdshader"); flakes.material = sm; root.add_child(flakes); _flakes(); look_changed.connect(_flakes)
 	var sh := TextureRect.new(); var gr := Gradient.new(); gr.colors = [Color(0.03, 0.03, 0.025, 0.90), Color(0.03, 0.03, 0.025, 0.0)]; var gt := GradientTexture2D.new(); gt.gradient = gr; sh.texture = gt; sh.set_anchors_preset(Control.PRESET_LEFT_WIDE); sh.offset_right = 760; sh.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; sh.mouse_filter = Control.MOUSE_FILTER_IGNORE; root.add_child(sh)
 	var v := VBoxContainer.new(); v.set_anchors_preset(Control.PRESET_CENTER_LEFT); v.offset_left = 100; v.offset_top = -260; v.add_theme_constant_override("separation", 12); root.add_child(v)
 	v.add_child(UI.label("DUSTLINE", 84)); v.add_child(_gap(20)); v.add_child(UI.button("Battle", show_page.bind("solo"), 28)); v.add_child(UI.button("Network game", show_page.bind("net"), 28)); v.add_child(UI.button("Settings", show_page.bind("settings"), 28)); v.add_child(UI.button("Exit", ask_quit, 28))
@@ -49,13 +52,14 @@ func _pick(h: Control, names: Array, at: int, f: Callable, wd := 118) -> void:
 	for i in names.size(): var b := UI.button(names[i], f.bind(i), 19, wd); b.toggle_mode = true; b.set_pressed_no_signal(i == at); h.add_child(b)
 
 const SE := ["spring", "summer", "autumn", "winter"]
-const TI := ["day", "evening", "night", "cycle"]
+const TI := ["morning", "day", "evening", "dusk", "night", "cycle"]
+const TN := ["Morning", "Day", "Evening", "Dusk", "Night", "Changing"]
 func _maps(v: Control, id: String, season: String, tod: String, f: Callable, people := 1) -> void:
 	var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 16); v.add_child(h); var pic := TextureRect.new(); pic.texture = ImageTexture.create_from_image(Maps.preview(id, season)); pic.custom_minimum_size = Vector2(250, 250); pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; h.add_child(pic)
 	var starts: Array = Maps.all(Maps.DEFS[id], "starts"); pic.draw.connect(func(): for s in starts: pic.draw_circle((s / Maps.DEFS[id].half * 0.5 + Vector2(0.5, 0.5)) * 250.0, 6, Color.BLACK); pic.draw_circle((s / Maps.DEFS[id].half * 0.5 + Vector2(0.5, 0.5)) * 250.0, 4.5, UI.GOLD))
 	var r := VBoxContainer.new(); r.add_theme_constant_override("separation", 8); h.add_child(r); var g := GridContainer.new(); g.columns = 4; r.add_child(g)
 	for k in Maps.DEFS: var b := UI.button("%s  (%d)" % [Maps.DEFS[k].name, Maps.DEFS[k].players], f.bind("map", k), 17, 168); b.toggle_mode = true; b.set_pressed_no_signal(k == id); b.disabled = Maps.DEFS[k].players < people; g.add_child(b)
-	r.add_child(UI.label(Maps.DEFS[id].about, 18, UI.DIM)); _pick(_row(r, "Season"), ["Spring", "Summer", "Autumn", "Winter"], SE.find(season), func(i): f.call("season", SE[i])); _pick(_row(r, "Time"), ["Day", "Evening", "Night", "Changing"], TI.find(tod), func(i): f.call("time", TI[i]))
+	r.add_child(UI.label(Maps.DEFS[id].about, 18, UI.DIM)); _pick(_row(r, "Season"), ["Spring", "Summer", "Autumn", "Winter"], SE.find(season), func(i): f.call("season", SE[i])); _pick(_row(r, "Time"), TN, TI.find(tod), func(i): f.call("time", TI[i]), 104)
 	var l := UI.label(Seasons.RULES[season].text + ("  Night: units see less far. Lamps are on near your own buildings and off everywhere else." if tod == "night" else ""), 17, UI.GOLD); l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; l.custom_minimum_size = Vector2(690, 48); r.add_child(l)
 
 func _solo(v: Control) -> void:
@@ -63,7 +67,7 @@ func _solo(v: Control) -> void:
 	var n: int = Maps.DEFS[Cfg.v.map].players - 1; enemies = clampi(enemies, 1, n)
 	_pick(_row(v, "Opponents"), range(1, n + 1).map(func(i): return str(i)), enemies - 1, func(i): enemies = i + 1; show_page("solo"), 60)
 	if n > 1: _pick(_row(v, "Teams"), ["Everyone alone", "Two teams"], int(teams), func(i): teams = i == 1; show_page("solo"), 180)
-	_pick(_row(v, "Strength"), ["Easy", "Normal", "Hard"], Cfg.v.difficulty, func(i): Cfg.put("difficulty", i); show_page("solo")); v.add_child(UI.button("Start", func(): battle.emit(solo_cfg()), 28))
+	_pick(_row(v, "Strength"), ["Easy", "Normal", "Hard", "Brutal"], Cfg.v.difficulty, func(i): Cfg.put("difficulty", i); show_page("solo")); v.add_child(UI.button("Start", func(): battle.emit(solo_cfg()), 28))
 
 func solo_cfg() -> Dictionary:
 	var c := World.duel(Cfg.v.map, Cfg.v.season, Cfg.v.time, Cfg.v.difficulty); var l: Array = c.players
@@ -99,7 +103,7 @@ func _lobby(v: Control) -> void:
 	var lb := Net.lobby; if lb.is_empty(): return
 	v.add_child(UI.label("%s's game" % lb.slots[0].name, 34)); var people: int = lb.slots.filter(func(s): return s.kind == "human").size()
 	if Net.host: _maps(v, lb.map, lb.season, lb.time, _lobby_opt, people)
-	else: v.add_child(UI.label("%s,  %s,  %s" % [Maps.DEFS[lb.map].name, lb.season, {"cycle": "changing time"}.get(lb.time, lb.time)], 22)); v.add_child(UI.label(Seasons.RULES[lb.season].text, 17, UI.GOLD))
+	else: v.add_child(UI.label("%s,  %s,  %s" % [Maps.DEFS[lb.map].name, lb.season, TN[TI.find(lb.time)].to_lower()], 22)); v.add_child(UI.label(Seasons.RULES[lb.season].text, 17, UI.GOLD))
 	for i in lb.slots.size():
 		var s: Dictionary = lb.slots[i]; var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 8); v.add_child(h); var mine: bool = i == Net.slot; var ed: bool = mine or (Net.host and s.kind == "ai")
 		if Net.host and s.kind != "human": var b := UI.button({"open": "Open", "ai": "Computer", "closed": "Closed"}[s.kind], func(): s.kind = {"open": "ai", "ai": "closed", "closed": "open"}[s.kind]; Net.push(), 18, 260); h.add_child(b)
@@ -107,7 +111,7 @@ func _lobby(v: Control) -> void:
 		if s.kind in ["open", "closed"]: continue
 		var c := UI.button(World.COLOR_NAMES[s.color], func(): _next_color(i), 18, 120); c.add_theme_color_override("font_color", World.PALETTE[s.color].lightened(0.45)); c.add_theme_color_override("font_disabled_color", World.PALETTE[s.color].lightened(0.45)); c.disabled = not ed; h.add_child(c)
 		var t := UI.button("Team %d" % (s.side + 1), func(): Net.edit("side", (s.side + 1) % lb.slots.size()) if mine else _ai_edit(s, "side", (s.side + 1) % lb.slots.size()), 18, 110); t.disabled = not ed; h.add_child(t)
-		if s.kind == "ai": var d := UI.button(["Easy", "Normal", "Hard"][s.diff], func(): _ai_edit(s, "diff", (s.diff + 1) % 3), 18, 110); d.disabled = not Net.host; h.add_child(d)
+		if s.kind == "ai": var d := UI.button(["Easy", "Normal", "Hard", "Brutal"][s.diff], func(): _ai_edit(s, "diff", (s.diff + 1) % 4), 18, 110); d.disabled = not Net.host; h.add_child(d)
 		elif i > 0: h.add_child(UI.label("Ready" if s.ready else "Not ready", 19, UI.GREEN if s.ready else UI.DIM))
 	if Net.host:
 		var why := Net.can_start(); var b := UI.button("Start" if why == "" else why, Net.begin, 26, 460); b.disabled = why != ""; v.add_child(b); var ips := []

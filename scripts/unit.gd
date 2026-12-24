@@ -32,6 +32,10 @@ var boom := 0.0
 var g: AStarGrid2D
 var near_t := 0
 var was_lit := false
+var inside: Building             # house, bunker or trench this soldier is in
+var spot_n := 0
+var guards: Array[Vector2] = []  # directions with solid cover right beside us
+var guard_t := 0.0
 
 func setup(world: World, k: String, t: int, p: Vector2, yaw := 0.0) -> void:
 	data = Data.UNITS[k]; hp = data.hp; maxhp = hp; armor = data.armor; r = data.r; sight = data.sight; inf = data.has("inf"); layer = data.get("layer", ""); g = world.land.sea if layer == "sea" else world.land.nav
@@ -46,6 +50,10 @@ func every() -> int:
 
 ## On a joined PC: glide to where the host says we are.
 func puppet_tick(dt: float) -> void:
+	if inside:
+		if not is_instance_valid(inside): inside = null; hid = false
+		elif hid: return
+		else: net_p = p2; net_v = 0.0
 	var o := p2; p2 = p2.move_toward(net_p, net_v * dt); speed = p2.distance_to(o) / dt; track_d += p2.distance_to(o); rotation.y = lerp_angle(rotation.y, net_yaw, 1.0 - exp(-dt * 14.0))
 	if not visible: position = Vector3(p2.x, w.land.height(p2.x, p2.y), p2.y); return
 	recoil = move_toward(recoil, 0.0, dt * 1.3)
@@ -63,6 +71,7 @@ func halt() -> void:
 	path.clear(); arrived = true; want_path = false; dest = p2
 
 func give(o: String, p := Vector2.INF, j: Variant = null) -> void:
+	if inside and o != "idle" and o != "attack": Shelter.leave(w, self, p)
 	order = o; job = j; forced = false; phase = ""; act_t = 0.0
 	if o == "attack": target = j; forced = true
 	elif o != "idle": target = null if o == "move" else target
@@ -72,7 +81,14 @@ func give(o: String, p := Vector2.INF, j: Variant = null) -> void:
 func tick(dt: float) -> void:
 	if not is_instance_valid(drone): drone = null
 	scan -= dt
+	if inside: _inside(dt); return
 	match order:
+		"enter":
+			if not is_instance_valid(job) or not Shelter.may_enter(w, job, team): give("idle")
+			elif gap_box(job) < (3.8 if not Shelter.open(job) else 1.2):
+				if not Shelter.enter(w, self, job): give("idle")
+				return
+			elif arrived: act_t += dt; if act_t > 0.6: act_t = 0.0; phase += "x"; go(job.edge(p2) if not Shelter.open(job) else Shelter.spot(job, id % 8)); if phase.length() > 12: give("idle")
 		"attack":
 			if not can_hit(target): give("idle")
 			elif in_range(target) and (turret == null or arrived or gap_to(target) < weap.range * 0.85):
@@ -101,6 +117,17 @@ func tick(dt: float) -> void:
 	if turret or not moving: fighting = fight(dt)
 	else: cool -= dt
 	_pose(dt, moving, fighting)
+
+## Fighting from a window or a trench: no walking, only turning and shooting.
+func _inside(dt: float) -> void:
+	if not is_instance_valid(inside) or inside.dead: Shelter.leave(w, self); return
+	if order == "attack" and (not can_hit(target) or not in_range(target)): order = "idle"; forced = false; target = null
+	if scan <= 0.0:
+		scan = 0.35 + randf() * 0.15
+		if not weap.is_empty() and not forced and (target == null or not in_range(target) or randf() < 0.3): var t := find_target(reach()); if t: target = t
+	if kind == "droneop": _operator(dt)
+	var f := fight(dt)
+	if not hid: speed = 0.0; run_n = 0.0; crouch = move_toward(crouch, 0.0 if f else 0.35, dt * 2.0); position = w.land.pos3(p2)
 
 func _operator(dt: float) -> void:
 	drone_cd -= dt
@@ -257,14 +284,18 @@ func _pose(dt: float, moving: bool, fighting: bool) -> void:
 			for s in [-1.0, 1.0]: w.fx.puff(position + Vector3(fwd().x * r * 0.7 + sd.x * s, 0.15, fwd().y * r * 0.7 + sd.y * s), Vector3(sd.x * s, 0.5, sd.y * s) * 1.4, 0.5, 2.6, 1.8, Color(0.86, 0.91, 0.92, 0.5), 0, -0.6)
 			for i in 2: w.fx.puff(position - Vector3(fwd().x, -0.02, fwd().y) * r * 0.95 + w.fx.rnd(0.5), Vector3(0, 0.1, 0), 1.0, 4.0, 3.6, Color(0.82, 0.88, 0.9, 0.38), 0, 0, 1.5)
 		return
-	var y := w.land.height(p2.x, p2.y)
+	var y := w.land.height(p2.x, p2.y) if inf else w.land.drive(p2.x, p2.y)
 	if beat == 1: position = Vector3(p2.x, maxf(y, position.y - 12.0 * dt), p2.y)
 	if inf:
-		roll_n += speed * dt * 2.1; run_n = move_toward(run_n, clampf(speed / 3.0, 0, 1), dt * 5.0); crouch = move_toward(crouch, 1.0 if (fighting and not moving) or (kind == "droneop" and drone) else 0.0, dt * 3.5)
+		if moving: guard_t = 0.0; if not guards.is_empty(): guards.clear()
+		else:
+			guard_t -= dt
+			if guard_t <= 0.0: guard_t = 2.5; Shelter.look_round(w, self)
+		roll_n += speed * dt * 2.1; run_n = move_toward(run_n, clampf(speed / 3.0, 0, 1), dt * 5.0); crouch = move_toward(crouch, 1.0 if (fighting and not moving) or (kind == "droneop" and drone) or (not moving and not guards.is_empty()) else 0.0, dt * 3.5)
 		if track_d > 3.0: track_d = 0.0; if w.eye(p2) and randf() < 0.3: w.fx.puff(position, Vector3(0, 0.4, 0), 0.2, 0.9, 0.8, Color(w.fx.dust, 0.25))
 		return
 	# vehicles lean on the ground under them and rock on springs
-	up = up.lerp(w.land.normal(p2.x, p2.y, r * 0.75), 1.0 - exp(-dt * 7.0)).normalized()
+	up = up.lerp(w.land.slope(p2.x, p2.y, r * 0.75), 1.0 - exp(-dt * 7.0)).normalized()
 	dt = minf(dt, 0.04); pitch_v += (-pitch * 70.0 - pitch_v * 6.0) * dt; pitch += pitch_v * dt; bank_v += (-bank * 60.0 - bank_v * 5.0) * dt; bank += bank_v * dt
 	var l := up * Basis(Vector3.UP, rotation.y)
 	body.rotation = Vector3(atan2(l.z, l.y) + clampf(pitch, -0.2, 0.2), 0, -atan2(l.x, l.y) + clampf(bank, -0.2, 0.2))

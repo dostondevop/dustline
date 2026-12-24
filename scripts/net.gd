@@ -8,7 +8,7 @@ signal closed(why: String)
 signal left(slot: int, who: String)
 const PORT := 47771
 const FIND := 47772
-const VER := "dustline-2"
+const VER := "dustline-3"
 const RATE := 0.1
 const SPAN := 640.0
 var on := false
