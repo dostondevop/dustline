@@ -52,7 +52,7 @@ func setup(play: Play) -> void:
 	who.position = Vector2(24, 176); who.add_theme_constant_override("separation", 0); root.add_child(who)
 	log_box.set_anchors_preset(Control.PRESET_CENTER_TOP); log_box.offset_left = -400; log_box.offset_right = 400; log_box.offset_top = 18; root.add_child(log_box)
 	hint.set_anchors_preset(Control.PRESET_CENTER_BOTTOM); hint.offset_left = -500; hint.offset_right = 500; hint.offset_top = -300; hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; root.add_child(hint)
-	pw_box.set_anchors_preset(Control.PRESET_TOP_RIGHT); pw_box.offset_left = -236; pw_box.offset_right = -16; pw_box.offset_top = 14; pw_box.add_theme_constant_override("separation", 6); root.add_child(pw_box)
+	pw_box.set_anchors_preset(Control.PRESET_TOP_RIGHT); pw_box.offset_left = -316; pw_box.grow_horizontal = Control.GROW_DIRECTION_BEGIN; pw_box.offset_right = -16; pw_box.offset_top = 14; pw_box.add_theme_constant_override("separation", 6); root.add_child(pw_box)
 	# minimap
 	map.custom_minimum_size = Vector2(236, 236); map.draw.connect(_draw_map); map.gui_input.connect(_map_input); map.clip_contents = true
 	var mp := PanelContainer.new(); mp.add_theme_stylebox_override("panel", UI.box(Color(0.045, 0.045, 0.04, 0.85), Color(1, 1, 1, 0.1), 6, 6)); mp.add_child(map); mp.set_anchors_preset(Control.PRESET_BOTTOM_LEFT); mp.offset_top = -264; mp.offset_left = 16; mp.offset_bottom = -16; root.add_child(mp); _map_image()

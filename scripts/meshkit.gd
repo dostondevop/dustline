@@ -108,8 +108,8 @@ func cyl(a: Vector3, b: Vector3, r0: float, r1 := -1.0, seg := 12, caps := true)
 			if r1 > 0.0: tri(b, b + d0 * r1, b + d1 * r1, ax)
 
 func ball(c: Vector3, s: Vector3, seg := 10, half := false) -> void:
-	if lod > 0: seg = maxi(4, seg / 2)
-	var rings := maxi(2, seg / 2)
+	if lod > 0: seg = maxi(6, seg / 2)
+	var rings := maxi(3, seg / 2)
 	for j in rings:
 		var a0 := PI * (0.5 if half else 1.0) * j / rings; var a1 := PI * (0.5 if half else 1.0) * (j + 1) / rings
 		for i in seg:
