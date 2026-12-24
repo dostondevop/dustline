@@ -1,0 +1,54 @@
+extends Node
+## A real network battle between separate copies of the game on this PC.
+## args: role=host|join, id=N, people=N, secs=N, map=, n=units each, port=, quit=N (this one leaves after so many seconds)
+var a := {"role": "host", "id": "0", "people": "3", "secs": "35", "map": "cross", "n": "20", "port": "47801", "quit": "0", "drop": "0"}
+var w: World
+var t := 0.0
+var steps := []
+var rng := RandomNumberGenerator.new()
+var act := 0.0
+var done := false
+func _ready() -> void:
+	for x in OS.get_cmdline_user_args(): if x.contains("="): a[x.get_slice("=", 0)] = x.get_slice("=", 1)
+	rng.seed = int(a.id) + 7; Cfg.v.name = "P" + a.id; Net.starting.connect(_start); Net.closed.connect(func(why): print(a.id, " closed: ", why); if not done: get_tree().quit(2)); Net.go.connect(func(): print(a.id, " go"))
+	if a.role == "host":
+		if not Net.open(a.map, "summer", "night", int(a.port)): print("cannot open"); get_tree().quit(1)
+		Net.lobby_changed.connect(_host_look, CONNECT_DEFERRED)
+	else: await get_tree().create_timer(2.0 + int(a.id) * 0.15).timeout; Net.join("127.0.0.1", int(a.port)); Net.lobby_changed.connect(func(): if not Net.lobby.is_empty() and not Net.lobby.slots[Net.slot].ready: Net.edit("ready", true))
+func _host_look() -> void:
+	if Net.playing or Net.lobby.is_empty(): return
+	var h: int = Net.lobby.slots.filter(func(s): return s.kind == "human").size()
+	if h == int(a.people) and Net.can_start() == "": Net.begin()
+func _start(c: Dictionary) -> void:
+	w = World.new(); add_child(w); w.setup(c)
+	if Net.host:
+		for p in w.players: if p.on: p.money = 30000; for i in int(a.n): w.add_unit(["rifle", "tank", "gun", "rpg", "droneop", "heli"][i % 6], p.id, w.land.cell_mid(w.land.free_cell(w.land.cell(w.land.clamp_in(p.home + Vector2.from_angle(i * 2.4) * (14 + sqrt(i) * 3.2), 8)))))
+	Net.loaded(w)
+func _physics_process(dt: float) -> void:
+	if w == null or not is_instance_valid(w) or not w.is_physics_processing() or done: return
+	t += dt; act -= dt
+	if act <= 0.0:                             # everyone gives orders like a busy player
+		act = 1.5; var my := w.ents.filter(func(e): return e.team == w.me and e is Unit and not (e is Drone)); var ids := my.map(func(e): return e.id)
+		if t < float(a.secs) - 8.0: w.cmd("move", [ids, Vector2(rng.randf_range(-60, 60), rng.randf_range(-60, 60)), true])
+		else: w.cmd("stop", [ids])
+		for b in w.ents: if b.team == w.me and b.kind == "hq": w.cmd("train", [b.id, "digger"])
+	if int(a.quit) > 0 and t > int(a.quit): print(a.id, " leaves"); done = true; Net.close(); get_tree().quit(); return
+	if t > float(a.secs) + (1.0 if Net.host else 0.0): _finish()
+func _finish() -> void:
+	done = true; var o := {}
+	for e in w.ents: if not e.is_b or not e.civ: o[e.id] = [e.kind, e.team, e.p2, e.hp, e.net_hidden]
+	var f := FileAccess.open("user://lan_%s.var" % a.id, FileAccess.WRITE); f.store_var([w.me, o, w.players[w.me].money, w.towns.map(func(x): return x.owner), w.land.fog[w.side[w.me]] if not Net.host else PackedByteArray()]); f.close()
+	print(a.id, " done, things ", o.size(), " KB in ", Net.bytes_in / 1024, " out ", Net.bytes_out / 1024, " fps ", Engine.get_frames_per_second())
+	if Net.host: await get_tree().create_timer(2.5).timeout; _compare()
+	else: await get_tree().create_timer(5.0).timeout
+	get_tree().quit()
+func _compare() -> void:
+	var h: Array = FileAccess.open("user://lan_0.var", FileAccess.READ).get_var()
+	for i in range(1, int(a.people)):
+		var f := FileAccess.open("user://lan_%d.var" % i, FileAccess.READ); if f == null: print("no result from ", i); continue
+		var c: Array = f.get_var(); var miss := 0; var extra := 0; var off := 0.0; var worst := 0.0; var n := 0; var hp := 0
+		for id in h[1]:
+			if not c[1].has(id): miss += 1; continue
+			if h[1][id][1] == c[0]: var d: float = h[1][id][2].distance_to(c[1][id][2]); off += d; worst = maxf(worst, d); n += 1; if absf(h[1][id][3] - c[1][id][3]) > 12: hp += 1
+		for id in c[1]: if not h[1].has(id): extra += 1
+		print("player %d: missing %d, extra %d, own things %d, average offset %.2f m, worst %.2f m, health differs %d, towns same %s" % [i, miss, extra, n, off / maxi(n, 1), worst, hp, c[3] == h[3]])

@@ -16,7 +16,7 @@ var enemy := Vector2.ZERO      # start of the nearest living enemy
 const PLAN := ["generator", "depot", "barracks", "factory", "tower", "generator", "dronepost", "sam", "depot", "generator", "airfield", "tower", "factory", "barracks", "generator", "yard", "tower", "sam", "generator"]
 
 func setup(world: World, pl: P, d: int) -> void:
-	w = world; p = pl; diff = d; home = pl.home; t = pl.id * 0.13; build_yaw = roundf(atan2(home.x, home.y) / (PI * 0.5)) * PI * 0.5; pl.income_mul = [0.8, 1.0, 1.25][d]; wave_at = [300.0, 215.0, 160.0][d]
+	w = world; p = pl; diff = d; home = pl.home; t = pl.id * 0.13; build_yaw = PI; pl.income_mul = [0.8, 1.0, 1.25][d]; wave_at = [300.0, 215.0, 160.0][d]
 
 func mine(k := "") -> Array:
 	var o := []

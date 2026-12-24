@@ -11,7 +11,7 @@ var sel: Array[Ent] = []
 var hover: Ent
 var aim := ""                    # "", amove, or a power name
 var place_kind := ""
-var place_yaw := 0.0
+var place_yaw := PI
 var ghost: Node3D
 var ghost_mat: StandardMaterial3D
 var drag := false

@@ -90,7 +90,7 @@ func setup(c: Dictionary) -> void:
 
 func _base(i: int) -> void:
 	var b: Vector2 = land.BASES[players[i].start]; players[i].home = b; var yaw := atan2(b.x, b.y); var turn := roundf(yaw / (PI * 0.5)) * PI * 0.5; var f := func(v: Vector2) -> Vector2: return b + v.rotated(-turn)
-	add_building("hq", i, b, turn, true)
+	add_building("hq", i, b, PI, true)
 	for k in 2: add_unit("digger", i, f.call(Vector2(-6 + k * 12, -15)), yaw)
 	add_unit("truck", i, f.call(Vector2(-14, 6)), yaw); squads += 1
 	for k in 4: add_unit("rifle", i, f.call(Vector2(14 + k * 1.6, -14)), yaw).squad = squads

@@ -10,6 +10,8 @@ const CONC := Color(0.55, 0.52, 0.47)
 
 static func body() -> Color: return Color(0.44, 0.46, 0.43) if Art.winter else (Color(0.47, 0.40, 0.27) if Art.biome == "desert" else Color(0.245, 0.27, 0.165))
 
+static func cam_kit(l: int) -> MeshKit: var m := MeshKit.new(l); m.camo = true; m.base = body(); return m
+
 static func build(n: String, lod: int) -> Dictionary:
 	match n:
 		"rifle", "rpg", "droneop": return {"hull": soldier(n, lod)}
@@ -89,7 +91,7 @@ static func tracks(m: MeshKit, x: float, w: float, z0: float, z1: float, r: floa
 			m.still()
 
 static func tank(l: int) -> Dictionary:
-	var c := body(); var m := MeshKit.new(l)
+	var c := body(); var m := cam_kit(l)
 	tracks(m, 1.42, 0.58, -2.75, 2.75, 0.42, 6)
 	m.paint(c, 0.75, 0.15)
 	m.box(Vector3(0, 0.78, 0), Vector3(2.3, 0.62, 5.9), 0.04)
@@ -122,7 +124,7 @@ static func tank(l: int) -> Dictionary:
 		m.paint(GLASS, 0.1, 0.2).box(Vector3(0, 1.50, -2.3), Vector3(0.34, 0.09, 0.08), 0.01)
 	m.team().box(Vector3(0, 1.485, 2.92), Vector3(0.9, 0.025, 0.25))
 	# turret, pivot at (0, 1.46, -0.25)
-	var t := MeshKit.new(l); t.paint(c, 0.72, 0.18)
+	var t := cam_kit(l); t.paint(c, 0.72, 0.18)
 	t.cyl(Vector3(0, -0.04, 0), Vector3(0, 0.1, 0), 1.12, 1.12, 24)
 	t.box(Vector3(0, 0.40, 0.1), Vector3(2.6, 0.64, 2.7), 0.07, Vector2(0.72, 0.74), Vector2(0, 0.12))
 	t.box(Vector3(0, 0.38, 1.55), Vector3(2.1, 0.44, 0.85), 0.04, Vector2(0.94, 0.9))
@@ -152,7 +154,7 @@ static func tank(l: int) -> Dictionary:
 		t.paint(Color(0.16, 0.05, 0.04), 0.05, 0.3).box(Vector3(-0.55, 0.88, -0.61), Vector3(0.22, 0.16, 0.02))
 	t.team().box(Vector3(0, 0.735, 0.95), Vector3(0.7, 0.03, 0.3))
 	for s in [-1.0, 1.0]: t.box(Vector3(s * 1.08, 0.40, 1.52), Vector3(0.03, 0.26, 0.5))
-	var g := MeshKit.new(l); g.paint(c, 0.65, 0.25)
+	var g := cam_kit(l); g.paint(c, 0.65, 0.25)
 	g.box(Vector3(0, 0, 0.05), Vector3(0.62, 0.46, 0.6), 0.06, Vector2(0.9, 0.9))
 	g.cyl(Vector3(0, 0, -0.2), Vector3(0, 0, -1.9), 0.125, 0.115, 16); g.cyl(Vector3(0, 0, -1.9), Vector3(0, 0, -2.6), 0.165, 0.165, 16)
 	g.cyl(Vector3(0, 0, -2.6), Vector3(0, 0, -4.45), 0.10, 0.09, 16); g.cyl(Vector3(0, 0, -4.45), Vector3(0, 0, -4.6), 0.115, 0.115, 14)
@@ -162,7 +164,7 @@ static func tank(l: int) -> Dictionary:
 	return {"hull": m.done(), "turret": t.done(), "barrel": g.done(), "tp": Vector3(0, 1.46, -0.25), "bp": Vector3(0, 0.38, -1.15), "muzzle": 4.7}
 
 static func pickup(l: int) -> Dictionary:
-	var c := body().lerp(Color(0.55, 0.5, 0.4), 0.4); var m := MeshKit.new(l)
+	var c := body().lerp(Color(0.55, 0.5, 0.4), 0.4); var m := cam_kit(l)
 	for s in [-1.0, 1.0]:
 		wheel(m, Vector3(s * 0.88, 0.46, -1.65), 0.46, 0.30); wheel(m, Vector3(s * 0.88, 0.46, 1.55), 0.46, 0.30)
 	m.paint(c, 0.45, 0.25)
@@ -192,17 +194,17 @@ static func pickup(l: int) -> Dictionary:
 		for i in 6: m.box(Vector3(-0.5 + i * 0.2, 1.1, -2.54), Vector3(0.05, 0.2, 0.03))
 	m.paint(STEEL, 0.6, 0.5).cyl(Vector3(0, 0.95, 1.45), Vector3(0, 1.72, 1.45), 0.09, 0.06, 10)
 	m.team().box(Vector3(0, 1.275, -1.85), Vector3(0.6, 0.02, 0.6))
-	var t := MeshKit.new(l)
+	var t := cam_kit(l)
 	t.paint(body(), 0.7, 0.2)
 	t.xf = Transform3D(Basis(Vector3.RIGHT, 0.1), Vector3(0, 0.12, -0.35)); t.box(Vector3(-0.36, 0, 0), Vector3(0.44, 0.62, 0.05), 0.02); t.box(Vector3(0.36, 0, 0), Vector3(0.44, 0.62, 0.05), 0.02); t.xf = Transform3D.IDENTITY
 	t.xf = Transform3D(Basis(), Vector3(0, -0.92, 0.55)); figure(t, "gunner", l); t.xf = Transform3D.IDENTITY
-	var g := MeshKit.new(l); g.paint(STEEL, 0.45, 0.6)
+	var g := cam_kit(l); g.paint(STEEL, 0.45, 0.6)
 	g.box(Vector3(0, 0, 0.1), Vector3(0.16, 0.2, 0.8), 0.03); g.cyl(Vector3(0, 0.02, -0.3), Vector3(0, 0.02, -1.45), 0.045, 0.035, 10); g.cyl(Vector3(0, 0.02, -1.45), Vector3(0, 0.02, -1.6), 0.055, 0.055, 10)
 	g.paint(OLIVE, 0.8, 0.1).box(Vector3(0.22, -0.02, 0.0), Vector3(0.24, 0.24, 0.32), 0.03)
 	return {"hull": m.done(), "turret": t.done(), "barrel": g.done(), "tp": Vector3(0, 1.72, 1.45), "bp": Vector3(0, 0.1, -0.1), "muzzle": 1.6}
 
 static func truck(l: int) -> Dictionary:
-	var c := body(); var m := MeshKit.new(l)
+	var c := body(); var m := cam_kit(l)
 	for s in [-1.0, 1.0]:
 		for z in [-2.35, 1.15, 2.4]: wheel(m, Vector3(s * 1.05, 0.55, z), 0.55, 0.36)
 	m.paint(STEEL, 0.8, 0.4).box(Vector3(0, 0.85, 0.2), Vector3(1.0, 0.28, 6.6), 0.03)
@@ -266,7 +268,7 @@ static func digger(l: int) -> Dictionary:
 	return {"hull": m.done(), "turret": t.done(), "barrel": g.done(), "tp": Vector3(0, 1.1, 0), "bp": Vector3(0.25, 0.35, -0.4), "muzzle": 3.0}
 
 static func arty(l: int) -> Dictionary:
-	var c := body(); var m := MeshKit.new(l)
+	var c := body(); var m := cam_kit(l)
 	tracks(m, 1.35, 0.5, -2.7, 2.7, 0.38, 6)
 	m.paint(c, 0.75, 0.15); m.box(Vector3(0, 0.95, 0), Vector3(2.9, 0.75, 6.0), 0.05); m.box(Vector3(0, 1.38, -2.2), Vector3(2.7, 0.24, 1.5), 0.04, Vector2(0.94, 0.6), Vector2(0, 0.3))
 	m.team().box(Vector3(0.7, 1.505, -1.7), Vector3(0.6, 0.02, 0.4))
@@ -276,7 +278,7 @@ static func arty(l: int) -> Dictionary:
 		for s in [-1.0, 1.0]:
 			m.still(3); m.paint(Color(0.8, 0.8, 0.7), 0.1, 0.3).cyl(Vector3(s * 1.1, 1.25, -2.98), Vector3(s * 1.1, 1.25, -3.05), 0.11, 0.11, 12); m.still()
 			m.paint(STEEL, 0.7, 0.4).box(Vector3(s * 0.8, 0.6, 3.2), Vector3(0.5, 0.7, 0.2), 0.04)
-	var t := MeshKit.new(l); t.paint(c, 0.72, 0.18)
+	var t := cam_kit(l); t.paint(c, 0.72, 0.18)
 	t.box(Vector3(0, 0.62, 0.35), Vector3(2.75, 1.25, 3.0), 0.07, Vector2(0.86, 0.90), Vector2(0, 0.10))
 	if l == 0:
 		t.paint(c.darkened(0.1), 0.8, 0.1); t.box(Vector3(0, 0.6, 1.95), Vector3(1.0, 0.95, 0.06), 0.02)
@@ -284,7 +286,7 @@ static func arty(l: int) -> Dictionary:
 			t.box(Vector3(s * 1.40, 0.45, 0.8), Vector3(0.18, 0.5, 1.4), 0.04); t.paint(OLIVE, 0.95).box(Vector3(s * 0.8, 1.35, 1.1), Vector3(0.7, 0.26, 0.9), 0.08); t.paint(c.darkened(0.1), 0.8, 0.1)
 		t.paint(STEEL, 0.6, 0.4).cyl(Vector3(1.0, 1.2, 1.5), Vector3(1.05, 3.1, 1.7), 0.018, 0.008, 6); t.paint(c, 0.7, 0.2).cyl(Vector3(0.55, 1.24, -0.2), Vector3(0.55, 1.36, -0.2), 0.34, 0.3, 16)
 	t.team().box(Vector3(-0.55, 1.255, 0.2), Vector3(0.6, 0.02, 0.7))
-	var g := MeshKit.new(l); g.paint(c, 0.65, 0.25)
+	var g := cam_kit(l); g.paint(c, 0.65, 0.25)
 	g.box(Vector3(0, 0, 0), Vector3(0.7, 0.62, 0.7), 0.08); g.cyl(Vector3(0, 0, -0.3), Vector3(0, 0, -2.4), 0.19, 0.15, 16); g.cyl(Vector3(0, 0, -2.4), Vector3(0, 0, -5.3), 0.13, 0.12, 16); g.cyl(Vector3(0, 0, -3.4), Vector3(0, 0, -3.9), 0.18, 0.18, 14)
 	g.paint(STEEL, 0.6, 0.5); g.cyl(Vector3(0, 0, -5.3), Vector3(0, 0, -5.45), 0.2, 0.2, 14); g.cyl(Vector3(0, 0, -5.6), Vector3(0, 0, -5.8), 0.2, 0.17, 14); g.cyl(Vector3(0, 0, -5.3), Vector3(0, 0, -5.7), 0.12, 0.12, 10)
 	return {"hull": m.done(), "turret": t.done(), "barrel": g.done(), "tp": Vector3(0, 1.33, 0.7), "bp": Vector3(0, 0.62, -1.1), "muzzle": 5.8}
@@ -373,7 +375,7 @@ static func bomb() -> ArrayMesh:
 	return m.done()
 
 static func plane(l: int) -> ArrayMesh:
-	var m := MeshKit.new(l); var c := Color(0.38, 0.40, 0.42)
+	var m := cam_kit(l); var c := Color(0.38, 0.40, 0.42)
 	m.paint(c, 0.5, 0.2).cyl(Vector3(0, 0, 5.5), Vector3(0, 0, -4), 0.9, 0.85, 16); m.cyl(Vector3(0, 0, -4), Vector3(0, -0.1, -8.5), 0.85, 0.08, 16)
 	m.paint(GLASS, 0.05, 0.4).ball(Vector3(0, 0.6, -4.2), Vector3(0.45, 0.6, 1.4), 12)
 	m.paint(c, 0.5, 0.2)
@@ -589,3 +591,13 @@ static func grass_clump(blades: int) -> ArrayMesh:
 		var a := rng.randf() * TAU; var o := Vector3(cos(a), 0, sin(a)) * rng.randf() * 0.28; var s := Vector3(-sin(a * 1.7), 0, cos(a * 1.7)) * 0.035; var h := rng.randf_range(0.28, 0.62); var t := o + Vector3(cos(a) * 0.16, h, sin(a) * 0.16); var k := o.lerp(t, 0.55) + Vector3(0, h * 0.1, 0)
 		for q in [[o - s, 0.0], [o + s, 0.0], [k + s * 0.8, 0.6], [o - s, 0.0], [k + s * 0.8, 0.6], [k - s * 0.8, 0.6], [k - s * 0.8, 0.6], [k + s * 0.8, 0.6], [t, 1.0]]: v.append(q[0]); n.append(Vector3.UP); u.append(Vector2(0, q[1]))
 	var arr := []; arr.resize(Mesh.ARRAY_MAX); arr[Mesh.ARRAY_VERTEX] = v; arr[Mesh.ARRAY_NORMAL] = n; arr[Mesh.ARRAY_TEX_UV] = u; var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr); return m
+
+static func pebble() -> ArrayMesh:
+	var m := MeshKit.new(1); m.ball(Vector3(0, 0.05, 0), Vector3(0.17, 0.11, 0.13), 10); var rng := RandomNumberGenerator.new(); rng.seed = 6; var sh := {}
+	for i in m.V.size():
+		var k := m.V[i].snapped(Vector3(0.01, 0.01, 0.01))
+		if not sh.has(k): sh[k] = Vector3(rng.randf_range(0.75, 1.25), rng.randf_range(0.8, 1.2), rng.randf_range(0.75, 1.25))
+		m.V[i] *= sh[k]
+	for i in range(0, m.V.size(), 3):
+		var q := (m.V[i + 2] - m.V[i]).cross(m.V[i + 1] - m.V[i]).normalized(); m.N[i] = q; m.N[i + 1] = q; m.N[i + 2] = q
+	return m.done()

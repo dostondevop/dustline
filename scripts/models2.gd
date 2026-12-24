@@ -1,7 +1,7 @@
 class_name Models2
 ## Second set of original models: aircraft, boats, air defence, their buildings, trees and street furniture.
 const DARK := Color(0.05, 0.05, 0.05)
-static func has(n: String) -> bool: return n in ["aa", "heli", "jet", "boat", "ship", "sam", "airfield", "yard", "leaf0", "leaf1", "leaf2", "palm0", "palm1", "rock0", "rock1", "car0", "car1", "car2", "lamp", "reed", "wall", "hedgehog"]
+static func has(n: String) -> bool: return n in ["aa", "heli", "jet", "boat", "ship", "sam", "airfield", "yard", "leaf0", "leaf1", "leaf2", "palm0", "palm1", "rock0", "rock1", "car0", "car1", "car2", "lamp", "reed", "wall", "hedgehog", "junk0", "junk1", "junk2", "junk3", "junk4"]
 
 static func build(n: String, l: int) -> Dictionary:
 	match n:
@@ -18,6 +18,7 @@ static func build(n: String, l: int) -> Dictionary:
 		"reed": return {"hull": reed(l)}
 		"wall": return {"hull": yard_wall(l)}
 		"hedgehog": return {"hull": hedgehog(l)}
+	if n.begins_with("junk"): return {"hull": junk(int(n.right(1)), l)}
 	if n.begins_with("leaf"): return {"hull": leaf(int(n.right(1)), l)}
 	if n.begins_with("car"): return {"hull": Models.car(l, int(n.right(1)))}
 	return {}
@@ -27,7 +28,7 @@ static func lamps(m: MeshKit, p: Vector3, r := 0.13) -> void:
 	m.still()
 
 static func aa(l: int) -> Dictionary:
-	var c := Models.body(); var m := MeshKit.new(l)
+	var c := Models.body(); var m := Models.cam_kit(l)
 	for s in [-1.0, 1.0]: for z in [-2.6, -1.2, 1.2, 2.6]: Models.wheel(m, Vector3(s * 1.15, 0.58, z), 0.58, 0.4)
 	m.paint(c, 0.7, 0.15).box(Vector3(0, 1.0, 0), Vector3(2.5, 0.7, 7.0), 0.07, Vector2(0.98, 0.96)); m.box(Vector3(0, 1.75, -2.6), Vector3(2.45, 0.95, 1.8), 0.08, Vector2(0.86, 0.78), Vector2(0, 0.12))
 	m.paint(Models.GLASS, 0.06, 0.3); m.xf = Transform3D(Basis(Vector3.RIGHT, 0.32), Vector3(0, 1.85, -3.36)); m.box(Vector3.ZERO, Vector3(1.8, 0.5, 0.05), 0.01); m.xf = Transform3D.IDENTITY
@@ -37,10 +38,10 @@ static func aa(l: int) -> Dictionary:
 		lamps(m, Vector3(0.95, 1.15, -3.5)); m.paint(Models.STEEL, 0.7, 0.4).box(Vector3(0, 0.75, -3.6), Vector3(2.3, 0.25, 0.2), 0.04); m.cyl(Vector3(-1.0, 1.9, 1.5), Vector3(-1.0, 4.2, 1.7), 0.018, 0.008, 5)
 		for s in [-1.0, 1.0]: for i in 3: m.paint(c.darkened(0.12), 0.8, 0.1).box(Vector3(s * 1.27, 1.25, -0.9 + i * 0.95), Vector3(0.12, 0.42, 0.8), 0.03)
 	m.team().box(Vector3(0, 1.36, 3.0), Vector3(1.4, 0.03, 0.5))
-	var t := MeshKit.new(l); t.paint(c, 0.72, 0.18).cyl(Vector3(0, 0, 0), Vector3(0, 0.2, 0), 0.85, 0.85, 22); t.box(Vector3(0, 0.65, 0), Vector3(1.0, 0.95, 1.5), 0.08, Vector2(0.85, 0.8))
+	var t := Models.cam_kit(l); t.paint(c, 0.72, 0.18).cyl(Vector3(0, 0, 0), Vector3(0, 0.2, 0), 0.85, 0.85, 22); t.box(Vector3(0, 0.65, 0), Vector3(1.0, 0.95, 1.5), 0.08, Vector2(0.85, 0.8))
 	t.paint(Models.STEEL, 0.6, 0.4).cyl(Vector3(0, 1.1, 0.5), Vector3(0, 1.75, 0.5), 0.09, 0.07, 10); t.paint(c.lightened(0.05), 0.6, 0.2).box(Vector3(0, 2.0, 0.45), Vector3(1.7, 0.75, 0.16), 0.05); t.paint(Color(0.14, 0.15, 0.15), 0.5, 0.2).box(Vector3(0, 2.0, 0.355), Vector3(1.5, 0.58, 0.03))
 	t.team().box(Vector3(0, 0.85, 0.72), Vector3(0.7, 0.3, 0.04))
-	var g := MeshKit.new(l)
+	var g := Models.cam_kit(l)
 	for s in [-1.0, 1.0]:
 		g.paint(c, 0.7, 0.2).box(Vector3(s * 0.98, 0.1, -0.15), Vector3(0.82, 0.78, 2.5), 0.05)
 		for i in 4:
@@ -48,7 +49,7 @@ static func aa(l: int) -> Dictionary:
 	return {"hull": m.done(), "turret": t.done(), "barrel": g.done(), "tp": Vector3(0, 1.85, 1.3), "bp": Vector3(0, 0.75, -0.1), "muzzle": 1.6}
 
 static func heli(l: int) -> ArrayMesh:
-	var m := MeshKit.new(l); var c := Models.body().darkened(0.12)
+	var m := Models.cam_kit(l); var c := Models.body().darkened(0.12)
 	m.paint(c, 0.6, 0.15).prism(PackedVector2Array([Vector2(-4.0, -0.55), Vector2(-4.55, -0.15), Vector2(-3.9, 0.3), Vector2(-2.9, 0.55), Vector2(-1.4, 1.15), Vector2(1.6, 1.25), Vector2(2.6, 0.75), Vector2(2.4, -0.2), Vector2(1.2, -0.75), Vector2(-3.0, -0.85)]), -0.58, 0.58)
 	for s in [-1.0, 1.0]:
 		m.box(Vector3(s * 0.68, 0.0, -0.4), Vector3(0.35, 1.0, 4.4), 0.12, Vector2(0.7, 0.86)); m.paint(c.darkened(0.12), 0.55, 0.3).cyl(Vector3(s * 0.78, 0.95, -0.9), Vector3(s * 0.70, 0.98, 1.5), 0.38, 0.32, 14); m.paint(DARK, 0.7).cyl(Vector3(s * 0.78, 0.95, -0.92), Vector3(s * 0.78, 0.95, -0.94), 0.3, 0.3, 14)
@@ -171,6 +172,34 @@ static func leaf(k: int, l: int) -> ArrayMesh:
 			var d := Vector3(rng.randfn(), rng.randfn() * 0.8, rng.randfn()).normalized() * pow(rng.randf(), 0.4) * r * 0.52; var p := e + d; var n := ((p - mid) * Vector3(1, 1.2, 1)).normalized().lerp(d.normalized(), 0.45).normalized(); n = (n + Vector3(0, 0.25, 0)).normalized(); var u := Vector3(rng.randfn(), rng.randfn(), rng.randfn()).normalized(); var v := u.cross(n + Vector3(0.01, 0, 0)).normalized()
 			var c: Color = pal[0].lerp(pal[1], rng.randf()) * (0.62 + 0.55 * clampf((p.y - h * 0.45) / (h * 0.5), 0, 1)); m.paint(Color(c, 1.0), 0.85); var s := sz * rng.randf_range(0.7, 1.3); m.tri(p - u * s * 0.5, p + v * s * 0.42, p + u * s * 0.5, n); m.tri(p - u * s * 0.5, p + v * s * 0.42, p + u * s * 0.5, -n); 
 			for q in 3: m.N[m.N.size() - 1 - q] = n                       # both faces share the crown's shading
+	return m.done()
+
+## Street clutter: crates and drums, rubble, a market stall, concrete barriers, a sand pile with boards.
+static func junk(k: int, l: int) -> ArrayMesh:
+	var m := MeshKit.new(l); var rng := RandomNumberGenerator.new(); rng.seed = 70 + k; var wall := Color(0.60, 0.49, 0.35) if Art.biome == "desert" else Color(0.46, 0.43, 0.39)
+	match k:
+		0:
+			for i in 5: m.xf = Transform3D(Basis(Vector3.UP, rng.randf_range(-0.4, 0.4)), Vector3((i % 3) * 1.05 - 1.0, 0.42 + (0.82 if i > 2 else 0.0), rng.randf_range(-0.2, 0.2))); Models.crate(m, Vector3.ZERO, 0.8)
+			m.xf = Transform3D.IDENTITY
+			for i in 3: var q := Vector3(1.9 + (i % 2) * 0.35, 0, -0.6 + i * 0.7); m.paint([Color(0.12, 0.24, 0.34), Color(0.40, 0.14, 0.07), Color(0.42, 0.36, 0.12)][i], 0.5, 0.25).cyl(q, q + Vector3(0, 0.9, 0), 0.3, 0.3, 14)
+		1:
+			for i in (46 if l == 0 else 14): var a := rng.randf() * TAU; var r := pow(rng.randf(), 0.7) * 2.0; var s := rng.randf_range(0.18, 0.7); m.xf = Transform3D(Basis.from_euler(Vector3(rng.randf() * 3, rng.randf() * 3, rng.randf() * 3)), Vector3(cos(a) * r, maxf(0.05, 0.75 - r * 0.36), sin(a) * r)); m.paint(wall.darkened(rng.randf() * 0.35) if i % 4 else Color(0.33, 0.17, 0.11), 0.95).box(Vector3.ZERO, Vector3(s, s * 0.45, s * 0.7))
+			for i in 4: m.xf = Transform3D(Basis.from_euler(Vector3(rng.randf_range(-0.4, 0.4), rng.randf() * 3, rng.randf_range(-0.3, 0.3))), Vector3(rng.randf_range(-0.8, 0.8), 0.65, rng.randf_range(-0.8, 0.8))); m.paint(Models.WOOD, 0.9).box(Vector3.ZERO, Vector3(0.14, 0.06, 2.4))
+			m.xf = Transform3D.IDENTITY
+		2:
+			var cl: Color = Color(0.45, 0.16, 0.10)
+			for sx in [-1.4, 1.4]: for z in [-0.9, 0.9]: m.paint(Models.WOOD, 0.9).cyl(Vector3(sx, 0, z), Vector3(sx, 2.3 + (0.35 if z > 0 else 0.0), z), 0.05, 0.05, 6)
+			for i in 8: m.paint(cl if i % 2 else Color(0.66, 0.61, 0.50), 0.95).quad(Vector3(-1.6 + i * 0.4, 2.25, -1.25), Vector3(-1.2 + i * 0.4, 2.25, -1.25), Vector3(-1.2 + i * 0.4, 2.72, 1.05), Vector3(-1.6 + i * 0.4, 2.72, 1.05), Vector3.UP); m.quad(Vector3(-1.6 + i * 0.4, 2.23, -1.25), Vector3(-1.2 + i * 0.4, 2.23, -1.25), Vector3(-1.2 + i * 0.4, 2.70, 1.05), Vector3(-1.6 + i * 0.4, 2.70, 1.05), Vector3.DOWN); m.quad(Vector3(-1.6 + i * 0.4, 2.25, -1.25), Vector3(-1.2 + i * 0.4, 2.25, -1.25), Vector3(-1.2 + i * 0.4, 1.95, -1.27), Vector3(-1.6 + i * 0.4, 1.95, -1.27), Vector3(0, 0.2, -1).normalized())
+			m.paint(Models.WOOD.lightened(0.1), 0.9).box(Vector3(0, 0.85, -0.5), Vector3(2.7, 0.08, 0.9), 0.01); for sx in [-1.2, 1.2]: m.box(Vector3(sx, 0.42, -0.5), Vector3(0.1, 0.84, 0.8))
+			for i in 5: m.paint([Color(0.6, 0.30, 0.05), Color(0.22, 0.33, 0.08), Color(0.50, 0.10, 0.05), Color(0.62, 0.52, 0.12), Color(0.35, 0.22, 0.12)][i], 0.8).box(Vector3(-1.05 + i * 0.52, 0.98, -0.5), Vector3(0.44, 0.2, 0.6), 0.04)
+			Models.crate(m, Vector3(1.0, 0.35, 0.5), 0.65)
+		3:
+			for i in 2: m.xf = Transform3D(Basis(Vector3.UP, 0.12 - i * 0.3), Vector3(-1.2 + i * 2.5, 0, i * 0.25)); m.still(4); m.paint(Models.CONC, 0.9).prism(PackedVector2Array([Vector2(-0.34, 0), Vector2(-0.30, 0.22), Vector2(-0.13, 0.42), Vector2(-0.10, 0.98), Vector2(0.10, 0.98), Vector2(0.13, 0.42), Vector2(0.30, 0.22), Vector2(0.34, 0)]), -1.15, 1.15); m.still()
+			m.xf = Transform3D.IDENTITY; for i in 3: m.paint(Models.RUBBER.lightened(0.02), 0.95).cyl(Vector3(0.2, 0.02 + i * 0.23, -1.0), Vector3(0.2, 0.23 + i * 0.23, -1.0), 0.45, 0.45, 16)
+		4:
+			m.paint((Color(0.60, 0.50, 0.36) if Art.biome == "desert" else Color(0.40, 0.33, 0.24)), 0.98).ball(Vector3(0, -0.1, 0), Vector3(1.7, 1.05, 1.4), 16, true)
+			for i in 6: m.paint(Models.WOOD.lightened(0.08 * (i % 3)), 0.9).box(Vector3(2.3, 0.08 + i * 0.09, (i % 2) * 0.1), Vector3(0.7 - 0.05 * (i % 2), 0.07, 2.8))
+			for i in 7: m.paint(Color(0.55, 0.53, 0.50), 0.95).box(Vector3(-2.2 + (i % 2) * 0.42, 0.11 + (i / 4) * 0.21, -0.6 + (i % 4) * 0.4), Vector3(0.4, 0.2, 0.36), 0.02)
 	return m.done()
 
 static func reed(l: int) -> ArrayMesh:

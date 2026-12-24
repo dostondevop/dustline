@@ -43,18 +43,19 @@ void fragment() {
 	float k = mix(smoothstep(0.30, 0.66, big.r * 0.55 + mid.r * 0.45), smoothstep(0.25, 0.60, veg), green);
 	k = smoothstep(0.15, 0.85, k + (dot(a.rgb, vec3(0.33)) - dot(b.rgb, vec3(0.33))) * 0.6);
 	vec4 c = mix(b, a, k); float layer = k > 0.5 ? lay.x : lay.y;
+	{ vec4 det = textureGrad(tex_a, vec3(p.yx * s * 3.3, 10.0), dx.yx * s * 3.3, dy.yx * s * 3.3); float l3 = dot(det.rgb, vec3(0.33)); c.rgb *= mix(1.0, clamp(0.62 + l3 * 1.5, 0.6, 1.35), 0.75 * near * (1.0 - snow * 0.6)); }   // gravel close up
 	c.rgb *= 0.80 + 0.40 * big.g * mid.r * 1.6;            // large light and dark patches hide the repeat
 	float w = m.b * (1.0 - green) * smoothstep(0.32, 0.6, mid.r * 0.6 + big.a * 0.4) * (1.0 - snow * 0.6);
 	if (w > 0.02) { vec4 v = textureGrad(tex_a, vec3(p * s, lay.z), dx * s, dy * s); v.rgb *= col_v.rgb; c = mix(c, v, w); if (w > 0.5) layer = lay.z; }
 	w = smoothstep(0.12, 0.62, m.r + (mid.g - 0.5) * 0.25);
-	if (w > 0.02) { vec4 v = textureGrad(tex_a, vec3(p * s, lay.w), dx * s, dy * s); v.rgb *= mix(vec3(1.12, 0.96, 0.78), vec3(0.86, 0.86, 0.88), max(green, snow)); c = mix(c, v, w * 0.88); if (w > 0.5) layer = lay.w; }
+	if (w > 0.02) { vec4 v = textureGrad(tex_a, vec3(p * s, lay.w), dx * s, dy * s); v.rgb *= mix(vec3(0.98, 0.92, 0.84), vec3(0.80, 0.82, 0.86), max(green, snow)); c = mix(c, v, w * 0.88); if (w > 0.5) layer = lay.w; }
 	if (m2.g > 0.02) { vec4 v = textureGrad(tex_a, vec3(p * s, snow > 0.5 ? 7.0 : 18.0), dx * s, dy * s); c = mix(c, v, smoothstep(0.1, 0.8, m2.g + (mid.g - 0.5) * 0.4)); }
 	w = smoothstep(0.35, 0.65, m2.r + (mid.a - 0.5) * 0.22);
 	if (w > 0.02) { vec4 v = textureGrad(tex_a, vec3(p * 0.12, 12.0), dx * 0.12, dy * 0.12); v.rgb *= 0.72; v = mix(v, c, smoothstep(0.62, 0.72, mid.r) * 0.75 + snow * 0.35 * mid.g); c = mix(c, v, w); if (w > 0.5) layer = 12.0; }
 	float steep = 1.0 - gn.y;
 	w = smoothstep(0.11, 0.30, steep + (mid.g - 0.5) * 0.10);
 	if (w > 0.02) {                                       // cliffs: project the rock photo from the side
-		vec2 q = abs(gn.x) > abs(gn.z) ? wp.zy : wp.xy; vec4 v = texture(tex_a, vec3(q * 0.11, 9.0)); v.rgb *= mix(vec3(1.25, 1.02, 0.76), vec3(0.95, 0.94, 0.90), max(green, snow)); v.rgb *= 0.75 + 0.5 * big.r;
+		vec2 q = abs(gn.x) > abs(gn.z) ? wp.zy : wp.xy; vec4 v = texture(tex_a, vec3(q * 0.11, 9.0)); v.rgb *= mix(vec3(1.10, 1.0, 0.86), vec3(0.95, 0.94, 0.90), max(green, snow)); v.rgb *= 0.75 + 0.5 * big.r;
 		c = mix(c, v, w * (1.0 - snow * smoothstep(0.8, 0.95, gn.y) * 0.8)); if (w > 0.5) layer = 9.0;
 	}
 	float row = sin((p.x * 0.35 + p.y) * 4.2);
@@ -70,7 +71,7 @@ void fragment() {
 	float puddle = wet * smoothstep(0.60, 0.74, mid.r * 0.6 + big.r * 0.4) * smoothstep(0.03, 0.0, steep) * (1.0 - m2.g);
 	c.rgb *= mix(1.0, 0.55, max(shore, puddle));
 	n = normalize(mix(n, vec3(0.0, 1.0, 0.0), puddle * 0.85));
-	c.rgb *= mix(0.42, 1.0, mix(1.0, texture(fog_tex, p / (2.0 * map_half) + 0.5).r, fog_on));
+	c.rgb *= mix(0.62, 1.0, mix(1.0, texture(fog_tex, p / (2.0 * map_half) + 0.5).r, fog_on));
 	c.rgb *= mix(0.55, 1.0, smoothstep(26.0, 0.0, max(abs(p.x), abs(p.y)) - map_half));
 	ALBEDO = c.rgb;
 	ROUGHNESS = clamp(mix(c.a, 0.12, max(shore * 0.6, puddle)), 0.05, 1.0);

@@ -12,7 +12,8 @@ static func build(n: String, l: int) -> Dictionary:
 		"hq":
 			hall(m, Vector3(-2.5, 0.25, 0.8), 10.5, 9.5, 4.4, c)
 			m.paint(c, 0.8, 0.1).box(Vector3(5.2, 2.0, 1.5), Vector3(5.2, 3.6, 7.0), 0.08); m.box(Vector3(5.2, 4.9, 2.5), Vector3(4.2, 2.3, 4.2), 0.08)
-			m.paint(Models.GLASS, 0.06, 0.3).box(Vector3(5.2, 5.1, 2.5), Vector3(4.3, 0.8, 4.3), 0.03)
+			m.still(2); m.paint(Models.GLASS, 0.06, 0.3).box(Vector3(5.2, 5.1, 2.5), Vector3(4.3, 0.8, 4.3), 0.03); for i in 3: m.box(Vector3(3.6 + i * 1.6, 1.7, -2.03), Vector3(0.9, 0.8, 0.06)); m.box(Vector3(7.83, 2.3, -0.6 + i * 1.9), Vector3(0.06, 0.8, 1.0))
+			m.still(); m.paint(c.darkened(0.2), 0.7, 0.2).box(Vector3(5.2, 3.86, 1.5), Vector3(5.4, 0.16, 7.2), 0.03); m.box(Vector3(5.2, 6.1, 2.5), Vector3(4.5, 0.16, 4.5), 0.03); for i in 2: m.paint(Color(0.58, 0.58, 0.54), 0.6, 0.15).box(Vector3(3.6 + i * 1.4, 4.35, -0.9), Vector3(1.0, 0.75, 0.8), 0.06)
 			m.paint(steel, 0.6, 0.5); mast(m, Vector3(7.0, 6.0, 4.0), 6.5)
 			m.paint(Color(0.72, 0.72, 0.68), 0.5, 0.1); m.xf = Transform3D(Basis(Vector3.RIGHT, -0.8), Vector3(4.6, 7.0, 2.4)); m.cyl(Vector3.ZERO, Vector3(0, 0.5, 0), 0.3, 1.5, 20); m.cyl(Vector3(0, 0.45, 0), Vector3(0, 1.4, 0), 0.04, 0.04, 6); m.xf = Transform3D.IDENTITY
 			m.paint(steel, 0.7, 0.4).cyl(Vector3(4.6, 6.0, 2.4), Vector3(4.6, 7.0, 2.4), 0.16, 0.12, 10)
@@ -63,6 +64,7 @@ static func build(n: String, l: int) -> Dictionary:
 			m.xf = Transform3D.IDENTITY; m.team().box(Vector3(0, 4.7, -1.62), Vector3(1.3, 0.4, 0.06))
 			var p2 := Models.pickup(l); out["turret"] = p2.turret; out["barrel"] = p2.barrel; out["tp"] = Vector3(0, 6.35, 0); out["bp"] = p2.bp; out["muzzle"] = p2.muzzle
 	Models2.base(m, n, out, l)
+	if l == 0: dress(m, s, n)
 	out["hull"] = m.done()
 	return out
 
@@ -82,12 +84,36 @@ static func hall(m: MeshKit, p: Vector3, w: float, d: float, h: float, c: Color,
 	for s in [-1.0, 1.0]:
 		m.paint(c.darkened(0.08), 0.7, 0.15)
 		for i in n: m.tri(Vector3(0, 0, s * d * 0.49), Vector3(pts[i].x, pts[i].y, s * d * 0.49), Vector3(pts[i + 1].x, pts[i + 1].y, s * d * 0.49), Vector3(0, 0, s))
+	if m.lod == 0:
+		var top := h + 0.02
+		for k in int(d / 2.6): m.paint(Color(0.34, 0.34, 0.33), 0.6, 0.4).cyl(Vector3(0, top - 0.1, -d * 0.5 + 1.4 + k * 2.6), Vector3(0, top + 0.4, -d * 0.5 + 1.4 + k * 2.6), 0.26, 0.26, 12); m.cyl(Vector3(0, top + 0.4, -d * 0.5 + 1.4 + k * 2.6), Vector3(0, top + 0.58, -d * 0.5 + 1.4 + k * 2.6), 0.40, 0.12, 12)
+		for s in [-1.0, 1.0]:
+			for k in int(d / 2.2):                           # side windows in frames
+				var z := -d * 0.5 + 1.3 + k * 2.2; m.paint(c.darkened(0.25), 0.7, 0.25).box(Vector3(s * w * 0.485, h * 0.33, z), Vector3(0.26, 0.95, 1.25), 0.04); m.still(2); m.paint(Color(0.04, 0.05, 0.06), 0.12, 0.1).box(Vector3(s * w * 0.489, h * 0.33, z), Vector3(0.28, 0.72, 1.02)); m.still()
+			m.paint(Color(0.30, 0.28, 0.25), 0.8, 0.2).box(Vector3(s * w * 0.5, 0.18, 0), Vector3(0.35, 0.36, d), 0.05)
+			for k in 2: m.paint(c.darkened(0.3), 0.7, 0.3).box(Vector3(s * w * (0.30 + k * 0.09), h * 0.30, -d * 0.5 - 0.02), Vector3(0.07, h * 0.6, 0.12))
+			m.still(6); m.paint(Color(0.9, 0.8, 0.6), 0.3).box(Vector3(s * ((door if door > 0.0 else w * 0.42) * 0.5 + 0.12), h * 0.66 + 0.42, -d * 0.5 - 0.28), Vector3(0.3, 0.14, 0.3)); m.still()
+		m.still(2); m.paint(Color(0.04, 0.05, 0.06), 0.12, 0.1).box(Vector3(0, h * 0.83, -d * 0.5 - 0.03), Vector3(w * 0.22, h * 0.09, 0.08)); m.still()
 	var dw := door if door > 0.0 else w * 0.42; var dh := h * 0.66
 	m.paint(Color(0.16, 0.16, 0.15), 0.7, 0.3).box(Vector3(0, dh * 0.5, -d * 0.5), Vector3(dw, dh, 0.12)); m.paint(Color(0.24, 0.24, 0.23), 0.6, 0.35)
 	for i in (int(dh / 0.35) if m.lod == 0 else 0): m.box(Vector3(0, 0.2 + i * 0.35, -d * 0.5 - 0.07), Vector3(dw, 0.05, 0.05))
 	m.paint(c.lightened(0.1), 0.7, 0.2).box(Vector3(0, dh + 0.12, -d * 0.5 - 0.05), Vector3(dw + 0.5, 0.25, 0.3), 0.03)
 	for s in [-1.0, 1.0]: m.box(Vector3(s * (dw * 0.5 + 0.12), dh * 0.5, -d * 0.5 - 0.05), Vector3(0.25, dh, 0.3), 0.03)
 	m.xf = Transform3D.IDENTITY
+
+## Things people leave around a building: oil drums, crates, sandbags, a lamp post, cables, tyres.
+static func dress(m: MeshKit, s: Vector2, n: String) -> void:
+	var rng := RandomNumberGenerator.new(); rng.seed = hash(n) + 3; var hx := s.x * 0.5 - 0.7; var hz := s.y * 0.5 - 0.7; var y := 0.26
+	var p := Vector3(hx, y, hz); m.paint(Models.STEEL.lightened(0.1), 0.6, 0.4).cyl(p, p + Vector3(0, 6.2, 0), 0.07, 0.05, 8); m.box(p + Vector3(-0.4, 6.2, 0), Vector3(1.1, 0.12, 0.3), 0.03); m.still(6); m.paint(Color(0.9, 0.82, 0.66), 0.3).box(p + Vector3(-0.55, 6.11, 0), Vector3(0.7, 0.06, 0.24)); m.still()
+	if n in ["airfield", "sam", "tower", "yard"]: return
+	for k in 4:
+		var q := Vector3(-hx + 0.2 + (k % 2) * 0.75, y, hz - (k / 2) * 0.75)
+		m.paint([Color(0.16, 0.22, 0.13), Color(0.30, 0.11, 0.07), Color(0.13, 0.17, 0.24), Color(0.32, 0.26, 0.10)][rng.randi() % 4], 0.55, 0.25).cyl(q, q + Vector3(0, 0.92, 0), 0.31, 0.31, 14); for r in 3: m.cyl(q + Vector3(0, 0.04 + r * 0.42, 0), q + Vector3(0, 0.09 + r * 0.42, 0), 0.335, 0.335, 14)
+	for k in 5: var q := Vector3(hx - 0.2, y + 0.13 + (k % 3) * 0.24, -hz + 0.5 + (k / 3) * 0.95); m.paint(Models.RUBBER.lightened(0.03), 0.95).cyl(q - Vector3(0, 0.11, 0), q + Vector3(0, 0.11, 0), 0.46, 0.46, 16); m.paint(Color(0.02, 0.02, 0.02), 1.0).cyl(q + Vector3(0, 0.10, 0), q + Vector3(0, 0.115, 0), 0.24, 0.24, 12)
+	for k in 3: Models.crate(m, Vector3(-hx + 0.3 + k * 0.95, y + 0.42, -hz + 0.2), 0.8)
+	m.paint(Models.OLIVE, 0.8, 0.1); for k in 3: m.box(Vector3(-hx + 0.1, y + 0.2 + k * 0.33, -hz + 1.5), Vector3(0.6, 0.3, 1.1), 0.04)
+	var c := Vector3(hx - 1.6, y, hz - 0.1); m.paint(Color(0.05, 0.05, 0.05), 0.8)
+	for k in 9: m.cyl(c + Vector3(-k * 0.6, 0.03, sin(k * 1.3) * 0.25), c + Vector3(-(k + 1) * 0.6, 0.03, sin((k + 1) * 1.3) * 0.25), 0.03, 0.03, 5, false)
 
 static func bags(m: MeshKit, a: Vector3, b: Vector3, rows: int) -> void:
 	var d := b - a; var n := int(d.length() / 0.62); d = d.normalized(); var old := m.xf

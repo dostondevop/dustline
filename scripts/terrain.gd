@@ -48,6 +48,7 @@ var hdirty := false
 var sdirty := false
 var cdirty := false
 var up_t := 0.0
+var stones: MultiMeshInstance3D
 var grass: MultiMeshInstance3D
 
 func setup(map_id: String, sea_son: String, look_only := false) -> void:
@@ -60,7 +61,7 @@ func setup(map_id: String, sea_son: String, look_only := false) -> void:
 	splat = Image.create_from_data(sn, sn, false, Image.FORMAT_RGBA8, d.s1); stex = ImageTexture.create_from_image(splat)
 	var i2 := Image.create_from_data(sn, sn, false, Image.FORMAT_RGBA8, s2); i2.generate_mipmaps(); stex2 = ImageTexture.create_from_image(i2)
 	_ground(); if d.water: _water()
-	_bridges(); _nav(d.water); _plants(d.props); _fog()
+	_bridges(); _nav(d.water); _junk(d.props); _plants(d.props); _fog()
 	if not Cfg.headless and Cfg.v.quality > 0: _grass()
 
 func ground(x: float, z: float) -> float:
@@ -254,7 +255,18 @@ func path(a: Vector2, b: Vector2, g: AStarGrid2D = nav) -> PackedVector2Array:
 	if cb == cell(b): out.append(b)
 	return out
 
-const FELL := ["tree", "pine", "wall", "pole", "lamp", "car", "hedgehog"]
+## Clutter in the streets: only for the eye, so it is made here and not stored in the map.
+func _junk(props: Dictionary) -> void:
+	for k in 5: props["junk%d" % k] = []
+	var rng := RandomNumberGenerator.new(); rng.seed = hash(id); var spots := []
+	for h in houses_at: for i in 3: var a := rng.randf() * TAU; spots.append([h.p + Vector2.from_angle(a) * (Maps.house_size(h.kind).length() * 0.5 + rng.randf_range(0.5, 4.0)), rng.randi() % 5 if rng.randf() < 0.75 else 1])
+	for t in towns_at: for i in 9: var a := i * TAU / 9 + rng.randf() * 0.3; spots.append([t + Vector2.from_angle(a) * rng.randf_range(9.0, 15.0), 2 if i % 2 else rng.randi() % 5])
+	for s in spots:
+		var p: Vector2 = s[0]
+		if nav.is_point_solid(cell(p)) or s2[(clampi(int((p.y + HALF) / 0.625), 0, sn - 1) * sn + clampi(int((p.x + HALF) / 0.625), 0, sn - 1)) * 4] > 100 or ground(p.x, p.y) < WATER + 0.4 or houses_at.any(func(h): var q: Vector2 = (p - h.p).rotated(h.rot).abs(); var z := Maps.house_size(h.kind); return q.x < z.x * 0.5 + 1.2 and q.y < z.y * 0.5 + 1.2): continue
+		props["junk%d" % s[1]].append([p.x, p.y, rng.randf() * TAU, 1.0])
+
+const FELL := ["junk0", "junk1", "junk2", "junk3", "junk4", "tree", "pine", "wall", "pole", "lamp", "car", "hedgehog"]
 func _models(k: String) -> Array:
 	match k:
 		"tree": return ["palm0", "palm1"] if biome == "desert" else ["leaf0", "leaf1", "leaf2"]
@@ -280,7 +292,7 @@ func _plants(props: Dictionary) -> void:
 						var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; mi.position = ct; add_child(mi); nodes.append(mi)
 						if k == "bush" or k == "reed": mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 						mi.custom_aabb = AABB(Vector3(-ch * 0.5 - 5, -4, -ch * 0.5 - 5), Vector3(ch + 10, 40, ch + 10))
-					plant_chunks.append({"c": ct, "near": nodes[0], "far": nodes[1], "small": k in ["bush", "reed", "wall", "rock", "car", "lamp", "pole", "hedgehog"]})
+					plant_chunks.append({"c": ct, "near": nodes[0], "far": nodes[1], "small": k.begins_with("junk") or k in ["bush", "reed", "wall", "rock", "car", "lamp", "pole", "hedgehog"]})
 				for i in pts.size():
 					var e: Array = pts[i]; var p := Vector2(e[0], e[1]); var tr := Transform3D(Basis(Vector3.UP, e[2]).scaled(Vector3.ONE * e[3]), Vector3(p.x, ground(p.x, p.y) - 0.05, p.y) - ct)
 					for mm in mms: mm.set_instance_transform(i, tr)
@@ -317,6 +329,8 @@ func _grass() -> void:
 		var o := i * 16; buf[o] = 1; buf[o + 5] = 1; buf[o + 10] = 1; buf[o + 3] = rng.randf_range(-r, r); buf[o + 11] = rng.randf_range(-r, r); for c in 4: buf[o + 12 + c] = rng.randf()
 	mm.buffer = buf; var m := ShaderMaterial.new(); m.shader = load("res://shaders/grass.gdshader"); m.set_shader_parameter("size", r); m.set_shader_parameter("grid_half", gh); m.set_shader_parameter("splat", stex); m.set_shader_parameter("splat2", stex2); m.set_shader_parameter("noise_tex", Art.noise)
 	m.set_shader_parameter("c1", k.grass); m.set_shader_parameter("c2", k.grass2); m.set_shader_parameter("amount", k.amount); m.set_shader_parameter("green", 1.0 if biome == "green" else 0.0)
+	var st := m.duplicate() as ShaderMaterial; st.set_shader_parameter("stone", 1.0); st.set_shader_parameter("amount", 0.55 if biome == "desert" else 0.22); st.set_shader_parameter("splat", stex); var sc := Color(0.40, 0.36, 0.30) if biome == "desert" and not winter else Color(0.32, 0.32, 0.31); st.set_shader_parameter("c1", sc); st.set_shader_parameter("c2", sc.lightened(0.18))
+	var sm := MultiMesh.new(); sm.transform_format = MultiMesh.TRANSFORM_3D; sm.use_custom_data = true; sm.mesh = Models.pebble(); sm.instance_count = n / 4; sm.buffer = buf.slice(0, (n / 4) * 16); stones = MultiMeshInstance3D.new(); stones.multimesh = sm; stones.material_override = st; stones.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; stones.custom_aabb = AABB(Vector3(-400, -20, -400), Vector3(800, 60, 800)); stones.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; add_child(stones)
 	grass = MultiMeshInstance3D.new(); grass.multimesh = mm; grass.material_override = m; grass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; grass.custom_aabb = AABB(Vector3(-400, -20, -400), Vector3(800, 60, 800)); grass.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; add_child(grass)
 
 func crater(p: Vector2, r: float, depth: float) -> void:

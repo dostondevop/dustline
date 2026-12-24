@@ -29,7 +29,7 @@ void fragment() {
 	float crack = smoothstep(0.045, 0.012, texture(noise_tex, p * 0.028).b) + 0.6 * smoothstep(0.03, 0.01, texture(noise_tex, p * 0.09).b);
 	vec3 icec = mix(vec3(0.42, 0.55, 0.63), vec3(0.78, 0.84, 0.90), smoothstep(0.42, 0.62, a)) * (0.92 + 0.2 * b) + crack * 0.16;
 	c = mix(mix(c, vec3(0.80, 0.84, 0.84), foam * 0.75), icec, ice);
-	c *= mix(0.42, 1.0, mix(1.0, texture(fog_tex, p / (2.0 * map_half) + 0.5).r, fog_on));
+	c *= mix(0.62, 1.0, mix(1.0, texture(fog_tex, p / (2.0 * map_half) + 0.5).r, fog_on));
 	vec3 n = normalize(vec3(-g.x * (1.0 - ice * 0.8), 1.0, -g.y * (1.0 - ice * 0.8)));
 	ALBEDO = c; ALPHA = mix(clamp(0.35 + d * 1.6 + foam * 0.6, 0.0, 0.96) * smoothstep(-0.05, 0.1, depth), 0.97, ice);
 	ROUGHNESS = mix(0.07, 0.22 + 0.4 * smoothstep(0.45, 0.6, a), ice); SPECULAR = 0.65;

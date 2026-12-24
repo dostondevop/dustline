@@ -12,6 +12,9 @@ var kind := 0.0
 var piv := Vector3.ZERO
 var xf := Transform3D.IDENTITY
 var lod := 0
+var camo := false              # painted hull colour gets a camouflage pattern
+var base := Color.BLACK
+var X := PackedVector2Array()  # soft shadow, camouflage
 
 func _init(l := 0) -> void: lod = l
 
@@ -35,8 +38,10 @@ func tri3(a: Vector3, b: Vector3, c: Vector3, na: Vector3, nb: Vector3, nc: Vect
 		t = nb; nb = nc; nc = t
 	V.append(a); V.append(b); V.append(c)
 	N.append(na); N.append(nb); N.append(nc)
+	var cm := 0.0
+	if camo and cl.a > 0.5 and cl.g > 0.05 and absf(cl.r / cl.g - base.r / base.g) < 0.07 and absf(cl.b / cl.g - base.b / base.g) < 0.09: cm = 1.0
 	for i in 3:
-		C.append(cl); U.append(Vector2(ro, me))
+		C.append(cl); U.append(Vector2(ro, me)); X.append(Vector2(1.0, cm))
 		K.append(piv.x); K.append(piv.y); K.append(piv.z); K.append(kind)
 
 func tri(a: Vector3, b: Vector3, c: Vector3, n: Vector3, cl := col) -> void: tri3(a, b, c, n, n, n, cl)
@@ -128,8 +133,43 @@ func prism(poly: PackedVector2Array, x0: float, x1: float) -> void:
 		var n := Vector3(0, -e.x, e.y).normalized() * (-1.0 if cw else 1.0)
 		quad(Vector3(x0, a.y, a.x), Vector3(x1, a.y, a.x), Vector3(x1, b.y, b.x), Vector3(x0, b.y, b.x), n)
 
+## Soft shadows baked into the corners: marks which small cubes of space are filled, then looks around from every corner.
+static var baking := false
+func soft() -> void:
+	if V.is_empty(): return
+	var box := AABB(V[0], Vector3.ZERO); for v in V: box = box.expand(v)
+	var s := clampf(maxf(box.size.x, maxf(box.size.y, box.size.z)) / 72.0, 0.05, 0.30); box = box.grow(s * 2.0); var nx := int(box.size.x / s) + 1; var ny := int(box.size.y / s) + 1; var nz := int(box.size.z / s) + 1
+	var g := PackedByteArray(); g.resize(nx * ny * nz); var o := box.position
+	for i in range(0, V.size(), 3):
+		if K[i * 4 + 3] > 6.5: continue                       # leaves and rotors cast none
+		var a := V[i]; var b := V[i + 1] - a; var c := V[i + 2] - a; var nu := ceili(b.length() / s * 1.1) + 1; var nv := ceili(c.length() / s * 1.1) + 1
+		for u in nu + 1:
+			for v in nv + 1:
+				var fu := float(u) / nu; var fv := float(v) / nv
+				if fu + fv > 1.0: break
+				var q := (a + b * fu + c * fv - o) / s; g[int(q.y) * nx * nz + int(q.z) * nx + int(q.x)] = 1
+	var dirs: Array[Vector3] = []
+	for i in 20: var y := 1.0 - (i + 0.5) / 10.0; var r := sqrt(maxf(0.0, 1.0 - y * y)); dirs.append(Vector3(cos(i * 2.39996) * r, y, sin(i * 2.39996) * r))
+	var far := [1.7, 3.0, 4.8, 7.4, 11.0]
+	for i in V.size():
+		if K[i * 4 + 3] > 6.5: continue
+		var n := N[i]; var t := i - i % 3; var mid := (V[t] + V[t + 1] + V[t + 2]) / 3.0; var p := V[i] + (mid - V[i]).limit_length(0.30) + n * s * 0.9; var sum := 0.0; var tot := 0.0
+		for d in dirs:
+			var w := d.dot(n)
+			if w < 0.12: continue
+			tot += w
+			for k in 5:
+				var q: Vector3 = (p + d * s * far[k] - o) / s; var hit := false
+				if q.x < 0 or q.y < 0 or q.z < 0 or q.x >= nx or q.y >= ny or q.z >= nz:
+					if p.y + d.y * s * far[k] > 0.0 or box.position.y < -0.9: break
+					hit = true
+				else: hit = g[int(q.y) * nx * nz + int(q.z) * nx + int(q.x)] > 0
+				if hit: sum += w * (1.0 - k * 0.15); break
+		X[i].x = clampf(1.0 - 1.05 * sum / maxf(tot, 0.01), 0.12, 1.0)
+
 func done() -> ArrayMesh:
-	var a := []; a.resize(Mesh.ARRAY_MAX)
+	if baking and lod == 0: soft()
+	var a := []; a.resize(Mesh.ARRAY_MAX); a[Mesh.ARRAY_TEX_UV] = X
 	a[Mesh.ARRAY_VERTEX] = V; a[Mesh.ARRAY_NORMAL] = N; a[Mesh.ARRAY_COLOR] = C
 	a[Mesh.ARRAY_TEX_UV2] = U; a[Mesh.ARRAY_CUSTOM0] = K
 	var m := ArrayMesh.new()

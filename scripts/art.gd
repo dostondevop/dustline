@@ -81,5 +81,26 @@ static func _puff() -> void:
 static func get_model(n: String, lod := 0) -> Dictionary:
 	var key := "%s_%d" % [n, lod]
 	if not cache.has(key):
-		cache[key] = Models.build(n, lod)
+		var f := "res://models/%s/%s.mdl" % [look_key(n), key]
+		cache[key] = _load(f) if not MeshKit.baking and not Cfg.headless and FileAccess.file_exists(f) else Models.build(n, lod)
 	return cache[key]
+
+## Models are made once (tests/model_tool.gd) and stored; the game only reads them.
+static func look_key(n: String) -> String:
+	if n.begins_with("leaf") or n in ["bush", "reed"]: return biome + "_" + season
+	return "winter" if winter else biome
+static func _load(f: String) -> Dictionary:
+	var h := FileAccess.open_compressed(f, FileAccess.READ, FileAccess.COMPRESSION_ZSTD); var o: Dictionary = h.get_var(); var out := {}
+	for k in o:
+		if not o[k] is Array: out[k] = o[k]; continue
+		var m := ArrayMesh.new(); out[k] = m
+		if o[k].is_empty(): continue
+		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, o[k], [], {}, Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT); m.surface_set_material(0, surface)
+	return out
+static func store(n: String, lod: int) -> int:
+	var d := Models.build(n, lod); var o := {}; var tris := 0
+	for k in d:
+		if not d[k] is ArrayMesh: o[k] = d[k]; continue
+		if d[k].get_surface_count() == 0: o[k] = []; continue
+		var st := SurfaceTool.new(); st.create_from(d[k], 0); st.index(); st.optimize_indices_for_cache(); o[k] = st.commit_to_arrays(); tris += o[k][Mesh.ARRAY_INDEX].size() / 3
+	var dir := "res://models/%s" % look_key(n); DirAccess.make_dir_recursive_absolute(dir); var h := FileAccess.open_compressed("%s/%s_%d.mdl" % [dir, n, lod], FileAccess.WRITE, FileAccess.COMPRESSION_ZSTD); h.store_var(o); h.close(); return tris

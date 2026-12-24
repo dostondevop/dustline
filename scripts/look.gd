@@ -21,7 +21,7 @@ func setup(bio: String, sea_son: String) -> void:
 	RenderingServer.directional_shadow_atlas_set_size([1536, 2560, 4096, 8192][q], true); RenderingServer.directional_soft_shadow_filter_set_quality([RenderingServer.SHADOW_QUALITY_HARD, RenderingServer.SHADOW_QUALITY_SOFT_LOW, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM, RenderingServer.SHADOW_QUALITY_SOFT_ULTRA][q])
 	sky.sun_angle_max = 20.0; var s := Sky.new(); s.sky_material = sky; s.radiance_size = Sky.RADIANCE_SIZE_64 if q < 2 else Sky.RADIANCE_SIZE_256; s.process_mode = Sky.PROCESS_MODE_QUALITY
 	env.background_mode = Environment.BG_SKY; env.sky = s; env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
-	env.tonemap_mode = Environment.TONE_MAPPER_ACES; env.tonemap_white = 5.0; env.adjustment_enabled = true; env.adjustment_contrast = 1.08; env.adjustment_saturation = 1.08
+	env.tonemap_mode = Environment.TONE_MAPPER_AGX; env.adjustment_enabled = true; env.adjustment_contrast = 1.12; env.adjustment_saturation = 1.06
 	if q > 0: env.glow_enabled = true; env.glow_intensity = 0.55; env.glow_strength = 0.9; env.glow_bloom = 0.0; env.glow_hdr_threshold = 1.05
 	env.fog_enabled = true; env.fog_sky_affect = 0.0
 	if fwd:                                                  # gaming graphics cards only
@@ -41,7 +41,7 @@ func set_dark(d: float) -> void:
 	env.ambient_light_color = k[2].lerp(Color(0.62, 0.48, 0.50), dusk).lerp(Color(0.22, 0.32, 0.56), n); env.ambient_light_energy = lerpf(lerpf(k[3], 0.5, dusk), 0.26 if season != "winter" else 0.20, n)
 	var hor: Color = k[4].lerp(Color(0.95, 0.52, 0.28), dusk).lerp(Color(0.05, 0.075, 0.13), n)
 	sky.sky_top_color = Color(0.34, 0.50, 0.72).lerp(Color(0.25, 0.26, 0.42), dusk).lerp(Color(0.012, 0.02, 0.05), n); sky.sky_horizon_color = hor; sky.ground_horizon_color = hor; sky.ground_bottom_color = Color(0.36, 0.30, 0.22).lerp(Color(0.02, 0.025, 0.035), n)
-	env.fog_light_color = hor; fogd = k[5]; env.tonemap_exposure = lerpf(0.86, 1.05, n); RenderingServer.global_shader_parameter_set("gfx", float(Cfg.v.quality))
+	env.fog_light_color = hor; fogd = k[5]; env.tonemap_exposure = lerpf(1.12, 1.25, n); RenderingServer.global_shader_parameter_set("gfx", float(Cfg.v.quality))
 
 ## Shadows follow the zoom, so they are sharp when you are close.
 func follow(dist: float, fpv := false) -> void:

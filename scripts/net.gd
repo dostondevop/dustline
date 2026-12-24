@@ -41,6 +41,13 @@ static func clean(s: String) -> String:
 	for c in s.strip_edges().left(18): if c.unicode_at(0) >= 32: o += c
 	return o if o != "" else "Player"
 
+## Broadcast address of every home or office network this PC is on (cable, Wi-Fi, hotspot).
+func _nets() -> Array:
+	var l := ["255.255.255.255"]
+	for a in IP.get_local_addresses():
+		if a.begins_with("192.168.") or a.begins_with("10.") or (a.begins_with("172.") and int(a.get_slice(".", 1)) in range(16, 32)): var b := a.get_slice(".", 0) + "." + a.get_slice(".", 1) + "." + a.get_slice(".", 2) + ".255"; if not l.has(b): l.append(b)
+	return l
+
 # --- lobby --------------------------------------------------------------------------------------------------
 
 func open(map: String, season: String, tod: String, port := PORT) -> bool:
@@ -76,7 +83,7 @@ func join(ip: String, port := PORT) -> bool:
 func close() -> void:
 	if multiplayer.multiplayer_peer is ENetMultiplayerPeer:
 		if host: for p in peers: _bye.rpc_id(p, "The host closed the game")
-		multiplayer.multiplayer_peer.poll(); multiplayer.multiplayer_peer.close()
+		if multiplayer.multiplayer_peer.get_connection_status() != MultiplayerPeer.CONNECTION_DISCONNECTED: multiplayer.multiplayer_peer.poll(); multiplayer.multiplayer_peer.close()
 	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new(); on = false; host = false; playing = false; peers.clear(); waiting.clear(); sent.clear(); lobby = {}; w = null
 	if udp: udp.close(); udp = null
 
@@ -181,7 +188,7 @@ func pilot(d: Drone, dt: float) -> void:
 @rpc("authority", "call_remote", "reliable", 1)
 func _events(b: PackedByteArray) -> void:
 	bytes_in += b.size(); if w == null or not is_instance_valid(w): return
-	var l: Variant = bytes_to_var(b.decompress_dynamic(4000000, FileAccess.COMPRESSION_ZSTD)); if l is Array: for a in l: w.apply(a)
+	var l: Variant = bytes_to_var(b.decompress_dynamic(4000000, FileAccess.COMPRESSION_GZIP)); if l is Array: for a in l: w.apply(a)
 
 @rpc("authority", "call_remote", "reliable", 1)
 func _state(a: Array) -> void:
@@ -229,12 +236,21 @@ func _rec(e: Ent) -> PackedByteArray:
 	if e is Unit and e.kind == "droneop": b[12] = clampi(int(ceilf(e.drone_cd * 4.0)), 0, 255)
 	return b
 
+var third := 0
+var report_us := 0
+## Called every step. A third of the units is reported each time, so each unit goes out ten times a second
+## and the work is spread evenly.
 func _report() -> void:
-	slow += 1
+	var t0 := Time.get_ticks_usec(); third = (third + 1) % 3
+	if third == 0: slow += 1
+	_units(); if third == 0: _rest()
+	report_us = Time.get_ticks_usec() - t0
+
+func _units() -> void:
 	if not w.events.is_empty():
-		var b := var_to_bytes(w.events).compress(FileAccess.COMPRESSION_ZSTD); w.events.clear(); for p in peers: _events.rpc_id(p, b); bytes_out += b.size()
-	var shots: Array = w.shot_log; w.shot_log = []; var recs := {}; var hid := PackedByteArray(); hid.resize(13); hid[8] = 1
-	for e in w.ents: if not (e.is_b and e.civ and e.hp >= e.maxhp): recs[e.id] = [e, _rec(e)]
+		var b := var_to_bytes(w.events).compress(FileAccess.COMPRESSION_GZIP); w.events.clear(); for p in peers: _events.rpc_id(p, b); bytes_out += b.size()
+	var recs := {}; var hid := PackedByteArray(); hid.resize(13); hid[8] = 1
+	for e in w.ents: if e.id % 3 == third and not (e.is_b and e.civ and e.hp >= e.maxhp): recs[e.id] = [e, _rec(e)]
 	for p in peers:
 		var t: int = peers[p]; var sd := w.side[t]; if not sent.has(p): sent[p] = {}
 		var old: Dictionary = sent[p]; var out := PackedByteArray()
@@ -246,8 +262,12 @@ func _report() -> void:
 			if old.get(id) == r and (id + slow) % 12 != 0: continue     # unchanged; repeated now and then in case a packet was lost
 			old[id] = r; out.append_array(r); if out.size() > 1170: _snap.rpc_id(p, out); bytes_out += out.size(); out = PackedByteArray()
 		if not out.is_empty(): _snap.rpc_id(p, out); bytes_out += out.size()
-		if slow % 100 == 0: for id in old.keys(): if not recs.has(id): old.erase(id)
-		var sb := PackedByteArray()
+		if slow % 100 == 0: for id in old.keys(): if id % 3 == third and not recs.has(id): old.erase(id)
+
+func _rest() -> void:
+	var shots: Array = w.shot_log; w.shot_log = []
+	for p in peers:
+		var t: int = peers[p]; var sb := PackedByteArray()
 		for s in shots:
 			if not (w.land.visible_to(t, s[5]) or w.land.visible_to(t, s[6])): continue
 			var o := sb.size(); sb.resize(o + 12); sb.encode_u16(o, s[0]); sb.encode_u16(o + 2, s[1]); sb[o + 4] = s[2]; sb[o + 5] = 1 if s[4] else 0; sb.encode_u16(o + 6, _u(s[3].x)); sb.encode_u16(o + 8, _u(s[3].z)); sb.encode_u16(o + 10, clampi(int((s[3].y + 20.0) * 100.0), 0, 65535))
@@ -255,15 +275,16 @@ func _report() -> void:
 		if not sb.is_empty(): _shots.rpc_id(p, sb); bytes_out += sb.size()
 		if slow % 3 == 0: _state.rpc_id(p, [w.time, w.players[t].pack(), w.towns.map(func(x): return [x.owner, x.prog, x.by])])
 
-func _physics_process(dt: float) -> void:
+func _physics_process(_dt: float) -> void:
 	if not on or not host or not playing or w == null or not is_instance_valid(w) or not w.is_physics_processing(): return
-	net_t += dt; if net_t >= RATE: net_t = fmod(net_t, RATE); _report()
+	_report()
 
 func _process(dt: float) -> void:
 	if udp == null: return
 	beat -= dt
 	if on and host and beat <= 0.0:
-		beat = 1.0; var n: int = lobby.slots.filter(func(s): return s.kind != "open").size(); udp.put_packet(JSON.stringify({"g": VER, "n": lobby.slots[0].name, "m": lobby.map, "k": n, "x": lobby.slots.size()}).to_utf8_buffer())
+		beat = 1.0; var n: int = lobby.slots.filter(func(s): return s.kind != "open").size(); var msg := JSON.stringify({"g": VER, "n": lobby.slots[0].name, "m": lobby.map, "k": n, "x": lobby.slots.size()}).to_utf8_buffer()
+		for a in _nets(): udp.set_dest_address(a, FIND); udp.put_packet(msg)
 	elif not on:
 		while udp.get_available_packet_count() > 0:
 			var raw := udp.get_packet(); var ip := udp.get_packet_ip(); if raw.size() > 600: continue

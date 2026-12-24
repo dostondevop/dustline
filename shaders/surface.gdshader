@@ -22,13 +22,16 @@ varying vec3 wp;
 varying float mat_id;
 varying float base_y;
 varying float seed;
+varying vec2 bk;
+uniform vec4 camo_a : source_color = vec4(0.20, 0.15, 0.09, 1.0);
+uniform vec4 camo_b : source_color = vec4(0.13, 0.14, 0.08, 1.0);
 
 mat3 rx(float a) { float s = sin(a), c = cos(a); return mat3(vec3(1, 0, 0), vec3(0, c, s), vec3(0, -s, c)); }
 
 void vertex() {
 	float k = floor(CUSTOM0.w + 0.5);
 	mat_id = 0.0;
-	op = VERTEX; on = NORMAL;
+	op = VERTEX; on = NORMAL; bk = UV;
 	if (k < 0.5) {
 		mat_id = CUSTOM0.x;
 	} else if (k < 1.5) {
@@ -69,8 +72,16 @@ void fragment() {
 	float team = 1.0 - COLOR.a;
 	c = mix(c, tint.rgb, team);
 	float ro = UV2.x; float me = UV2.y;
-	c *= 0.86 + 0.30 * n.r;                       // broad stains
+	if (bk.y > 0.5) {                            // camouflage, soft-edged like sprayed paint
+		vec3 cp = op * 0.21 + vec3(seed * 3.0, 0.0, seed); float ca = texture(noise_tex, cp.xz * 1.0).a * 0.5 + texture(noise_tex, cp.zy * 1.1 + 0.4).a * 0.5; float cb = texture(noise_tex, cp.xz * 1.2 + 0.61).a * 0.5 + texture(noise_tex, cp.yx * 1.1 + 0.13).a * 0.5;
+		c = mix(c, camo_a.rgb, smoothstep(0.515, 0.535, ca) * 0.85); c = mix(c, camo_b.rgb, smoothstep(0.545, 0.565, cb) * 0.85);
+	}
+	c *= 0.92 + 0.16 * n.r;                       // broad stains
 	c *= 0.90 + 0.20 * f.g;                       // fine grain
+	if (mat_id < 0.5 && gfx > 0.5) {              // grime from a photo of old concrete
+		vec4 t = texture(tex_a, vec3(op.zy * 0.33, 16.0)) * b.x + texture(tex_a, vec3(op.xz * 0.33, 16.0)) * b.y + texture(tex_a, vec3(op.xy * 0.33, 16.0)) * b.z;
+		float g2 = dot(t.rgb, vec3(0.33)); c *= clamp(0.55 + g2 * 1.65, 0.6, 1.25); ro = clamp(ro + (t.a - 0.6) * 0.35, 0.05, 1.0);
+	}
 	vec3 bump = vec3(0.0); vec3 glow = vec3(0.0);
 	float walls = step(0.5, mat_id) * (1.0 - step(1.5, mat_id)) + step(3.5, mat_id) * (1.0 - step(5.5, mat_id));
 	vec2 q = b.y > 0.5 ? op.xz : (b.x > b.z ? op.zy : op.xy); q.y = -q.y;
@@ -100,8 +111,10 @@ void fragment() {
 	vec3 wn = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	c = mix(c, vec3(0.62, 0.66, 0.73), snow * smoothstep(0.55, 0.8, wn.y + 0.35 * (n.r - 0.5)) * (1.0 - tint.a) * (1.0 - team * 0.85));
 	c = mix(c, vec3(0.028, 0.024, 0.021) * (0.6 + 1.2 * n.r), tint.a * 0.93);
+	c *= mix(0.62, 1.0, max(smoothstep(-0.1, 1.1, op.y), step(0.5, on.y)));   // darker where walls and hulls meet the ground
+	c *= mix(1.0, mix(0.32, 1.0, bk.x), 0.85); AO = bk.x; AO_LIGHT_AFFECT = 0.35;
 	float vis = mix(1.0, texture(fog_tex, wp.xz / (2.0 * map_half) + 0.5).r, fog_on);
-	c *= mix(0.42, 1.0, vis);
+	c = mix(mix(vec3(dot(c, vec3(0.33))), c, 0.6) * 0.62, c, vis);
 	ALBEDO = c;
 	if (light_rect.w > 0.01) EMISSION = (c * lamp_light(wp, wp.y - base_y, wn) + glow) * (1.0 - 0.8 * tint.a) * mix(0.3, 1.0, vis);
 	ROUGHNESS = clamp(ro * (0.8 + 0.4 * f.g), 0.05, 1.0);
