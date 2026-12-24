@@ -109,9 +109,16 @@ func in_range(e: Ent) -> bool:
 ## Firing from inside a building the barrel stands at a window, not in the middle.
 func reach() -> float: return weap.range + (6.0 if hid else 0.0)
 
+## Can a shot fly straight to it? Shells of howitzers and missiles go over everything.
+func clear_to(e: Ent) -> bool:
+	if weap.is_empty() or weap.has("arc") or weap.has("only_air"): return true
+	return w.stopped(muzzle(), e.mid(), (self as Ent).get("inside").id if get("inside") else id, e.id).is_empty()
+var see_t := 0.0
+var sees := true
+
 ## Pick the best enemy in range: things this weapon is good against, close ones first.
 func find_target(rng: float) -> Ent:
-	var best: Ent = null; var bs := -1.0
+	var best: Ent = null; var bs := -1.0; var top := []
 	for e in w.foes_near(team, p2, rng + 6.0):
 		if not can_hit(e): continue
 		var d := gap_to(e)
@@ -120,8 +127,11 @@ func find_target(rng: float) -> Ent:
 		var s: float = Data.ARMOR[weap.type][e.armor] * (1.6 if not e.weap.is_empty() or e.kind == "droneop" else 1.0) * (1.6 - d / rng) + 0.05
 		if e.is_b and e.civ: s = (1.6 - d / rng) * 0.45           # soldiers firing from a house
 		if e.armor == "drone": s = 3.0 - d / rng
-		if s > bs: bs = s; best = e
-	return best
+		if s > bs: bs = s; best = e; top.append(e)
+	if best == null or clear_to(best): return best
+	top.reverse()                                          # the best one is behind a wall: take the next best that is not
+	for i in range(1, mini(top.size(), 4)): if clear_to(top[i]): return top[i]
+	return null
 
 ## Turn the gun and fire. Returns true while the target can be shot at.
 func fight(dt: float) -> bool:
@@ -135,7 +145,11 @@ func fight(dt: float) -> bool:
 	if target == null:
 		if turret: turret.rotation.y = rotate_toward(turret.rotation.y, 0.0, dt * 0.8)
 		return false
-	var ok := aim_gun(dt)
+	var ok := aim_gun(dt); see_t -= dt
+	if see_t <= 0.0:
+		see_t = 0.4; sees = clear_to(target)
+		if not sees and not forced: target = null; burst = 0; return false
+	if not sees: burst = 0; return false
 	if burst > 0:
 		bt -= dt
 		if bt <= 0.0: burst -= 1; bt = weap.bgap; _shot()

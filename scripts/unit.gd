@@ -91,11 +91,14 @@ func tick(dt: float) -> void:
 			elif arrived: act_t += dt; if act_t > 0.6: act_t = 0.0; phase += "x"; go(job.edge(p2) if not Shelter.open(job) else Shelter.spot(job, id % 8)); if phase.length() > 12: give("idle")
 		"attack":
 			if not can_hit(target): give("idle")
-			elif in_range(target) and (turret == null or arrived or gap_to(target) < weap.range * 0.85):
+			elif in_range(target) and sees and (turret == null or arrived or gap_to(target) < weap.range * 0.85):
 				if not arrived: halt()
 			elif arrived or scan <= 0.0:
 				if gap_to(target) < weap.get("min", 0.0): go(p2 + (p2 - target.p2).normalized() * 20.0)
 				elif not in_range(target): go(target.p2)
+				elif scan <= 0.0:                               # near enough, but something stands between us
+					sees = clear_to(target)
+					if not sees and (arrived or path.is_empty()): go(target.p2)
 		"build", "repair": _work(dt)
 		"gather": _gather(dt)
 		"salvage": _salvage(dt)

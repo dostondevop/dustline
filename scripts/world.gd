@@ -122,7 +122,7 @@ func _reg(e: Ent, id: int) -> void:
 	e.id = id; by_id[id] = e
 
 func add_building(k: String, t: int, p: Vector2, yaw: float, ready := false, id := 0) -> Building:
-	var b := Building.new(); _reg(b, id); add_child(b); b.setup(self, k, t, p, yaw, ready); ents.append(b); ev(["b", k, t, b.id, p, yaw, ready]); return b
+	var b := Building.new(); _reg(b, id); add_child(b); b.setup(self, k, t, p, yaw, ready); ents.append(b); _stand(b, true); ev(["b", k, t, b.id, p, yaw, ready]); return b
 
 func add_unit(k: String, t: int, p: Vector2, yaw := 0.0, id := 0) -> Unit:
 	var u: Unit = Air.new() if Data.UNITS[k].get("layer", "") == "air" else Unit.new(); _reg(u, id); add_child(u); u.setup(self, k, t, p, yaw); ents.append(u); u.reset_physics_interpolation(); u.visible = mine(u) or land.visible_to(me, p); ev(["u", k, t, u.id, p, yaw]); return u
@@ -324,6 +324,35 @@ func knock_out(i: int) -> void:
 
 # --- weapons ---------------------------------------------------------------------------------------
 
+## Which building stands on each two-metre square, for shots that fly along the ground.
+const WC := 2.0
+var stands := PackedInt32Array()
+var wn := 0
+func _stand(b: Building, on: bool) -> void:
+	if b.data.has("open"): return
+	if stands.is_empty(): wn = ceili(Terrain.HALF * 2.0 / WC); stands.resize(wn * wn)
+	var h: Vector2 = b.data.size * 0.5; var rad := h.length()
+	for j in range(maxi(0, int((b.p2.y - rad + Terrain.HALF) / WC)), mini(wn, int((b.p2.y + rad + Terrain.HALF) / WC) + 1)):
+		for i in range(maxi(0, int((b.p2.x - rad + Terrain.HALF) / WC)), mini(wn, int((b.p2.x + rad + Terrain.HALF) / WC) + 1)):
+			var q := (Vector2((i + 0.5) * WC - Terrain.HALF, (j + 0.5) * WC - Terrain.HALF) - b.p2).rotated(b.rotation.y)
+			if absf(q.x) < h.x and absf(q.y) < h.y and (on or stands[j * wn + i] == b.id): stands[j * wn + i] = b.id if on else 0
+
+## First thing in the way of a straight shot: [place, building or null for the ground], or an empty list.
+func stopped(a: Vector3, b: Vector3, skip: int, skip2: int) -> Array:
+	var n := int(Vector2(a.x, a.z).distance_to(Vector2(b.x, b.z)) / WC); if n < 2: return []
+	var st := (b - a) / n; var q := a
+	for i in n - 1:
+		q += st
+		if q.y > 22.0: continue
+		if i > 1 and i < n - 3 and land.height(q.x, q.z) > q.y + 1.0: return [q, null]
+		if wn == 0: continue
+		var x := int((q.x + Terrain.HALF) / WC); var y := int((q.z + Terrain.HALF) / WC); if x < 0 or y < 0 or x >= wn or y >= wn: continue
+		var id := stands[y * wn + x]
+		if id == 0 or id == skip or id == skip2: continue
+		var o := get_ent(id)
+		if o is Building and q.y < o.position.y + o.height_top() * clampf(o.prog, 0.1, 1.0): return [q, o]
+	return []
+
 func shoot(by: Ent, tg: Ent, wp: Dictionary, from: Vector3) -> void:
 	shot_count += 1
 	var to := tg.mid(); var ok := true; var dir := (to - from).normalized(); var dist := from.distance_to(to); var up := tg.armor == "drone" or tg.armor == "air"
@@ -336,6 +365,9 @@ func shoot(by: Ent, tg: Ent, wp: Dictionary, from: Vector3) -> void:
 		if not ok: to += Vector3(randf_range(-1.8, 1.8), 0, randf_range(-1.8, 1.8)); to.y = land.height(to.x, to.z) if not up else to.y
 	elif wp.has("spread"): var a := randf() * TAU; to += Vector3(cos(a), 0, sin(a)) * wp.spread * randf(); to.y = land.height(to.x, to.z)
 	elif tg is Unit and tg.speed > 0.5: to += Vector3(tg.fwd().x, 0, tg.fwd().y) * tg.speed * dist / wp.speed
+	if not wp.has("arc") and not wp.has("only_air"):       # a wall or a hill in the way takes the shot
+		var st := stopped(from, to, by.inside.id if by is Unit and by.inside else by.id, tg.id)
+		if not st.is_empty(): to = st[0]; ok = false
 	if net_on: shot_log.append([by.id, tg.id, Data.WEAPONS.values().find(wp), to, ok, by.p2, tg.p2])
 	fire(by, tg, wp, from, to, ok, wp.dmg * by.vet().dmg)
 
@@ -389,7 +421,7 @@ func hurt(e: Ent, amount: float, type: String, team: int, by: Ent, dir := Vector
 	if e.hp <= 0.0: kill(e, team, by, dir); return
 	if by and not by.dead and foe(by.team, e.team) and e is Unit and e.target == null and e.can_hit(by) and e.order == "idle" and e.inside == null and e.gap_to(by) < 75.0:
 		e.target = by
-		if not e.in_range(by): e.give("amove", by.p2, by.p2)
+		if not e.in_range(by) or not e.clear_to(by): e.give("amove", by.p2, by.p2)
 
 func kill(e: Ent, team: int, by: Ent, dir := Vector2.ZERO) -> void:
 	if e.dead: return
@@ -447,7 +479,7 @@ func _collapse(b: Building) -> void:
 		if not puppet: blast.call_deferred(b.position + Vector3(0, 1, 0), 17.0, 260.0, "blast", NOBODY, null, 2.5)
 	var n := MeshInstance3D.new(); n.mesh = Art.get_model("ruin_" + b.kind, 0).hull; n.position = b.position; n.rotation.y = b.rotation.y; n.scale.y = 0.05; add_child(n); n.set_instance_shader_parameter("tint", Color(0.5, 0.5, 0.5, 0.25))
 	ruins.append({"n": n, "h": b, "t": 0.0, "civ": b.civ}); land.paint(b.p2, sz.length() * 0.6, 1, 0.6)
-	ents.erase(b); by_id.erase(b.id)
+	ents.erase(b); by_id.erase(b.id); _stand(b, false)
 	for c in b.get_children(): if c is StaticBody3D: c.queue_free()
 	if not b.civ:
 		if not b.data.has("open"): land.block_rect(b.p2, sz, b.rotation.y, false, 0.8)

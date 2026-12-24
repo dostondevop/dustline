@@ -167,6 +167,14 @@ func shelter() -> void:
 	fresh(); finish_field("trench", 1, L[0]); for e in w.ents.duplicate(): if e is Building and e.team == 1 and not e.data.has("field"): w.hurt(e, 99999, "blast", 0, null)
 	run(1); t("a trench is not a base", w.over and w.winner == 0)
 	for x in [["enter", [[1], 1]], ["enter", ["x", 1]], ["empty", [999999]]]: w.do_cmd(0, x[0], x[1])
+	# walls stop shots
+	clear_units(); var hw: Building; for e in w.ents: if e is Building and e.civ and e.kind.begins_with("b") and w.ents.all(func(o): return o == e or not o.is_b or o.p2.distance_to(e.p2) > 24.0): hw = e; break
+	if hw == null: for e in w.ents: if e is Building and e.civ: hw = e; break
+	var hx := Vector2(hw.data.size.length() * 0.5 + 5.0, 0); var wa := w.add_unit("tank", 0, hw.p2 - hx); var wb := w.add_unit("tank", 1, hw.p2 + hx); wb.weap = {}; w.refresh()
+	t("a house blocks the shot", not wa.clear_to(wb) and w.stopped(wa.mid(), wb.mid(), wa.id, wb.id)[1] is Building); t("no target behind a wall", wa.find_target(60.0) == null)
+	var hh := hw.hp; w.shoot(wa, wb, wa.weap, wa.mid()); run(1.5); t("the wall takes the shell", wb.hp == wb.maxhp and hw.hp < hh, [wb.hp, hw.hp, hh])
+	wa.give("attack", Vector2.INF, wb); run(30); t("drives round to get a clear shot", not is_instance_valid(wb) or wb.dead or wb.hp < wb.maxhp, [wa.p2, wb.p2, hw.p2] if is_instance_valid(wb) else 0)
+	clear_units()
 
 func eight() -> void:
 	for id in Maps.DEFS:
