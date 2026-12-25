@@ -21,6 +21,8 @@ uniform float green = 0.0;
 uniform float snow = 0.0;
 #include "meadow.gdshaderinc"
 uniform float wet = 0.0;
+uniform sampler2D track_tex : filter_linear, repeat_disable, hint_default_black;   // ruts and footprints: r pressed down, g pushed up
+uniform float track_px = 0.00025;
 uniform vec4 earth : source_color = vec4(0.23, 0.18, 0.12, 1.0);
 varying vec3 wp;
 varying vec3 wn;
@@ -83,7 +85,23 @@ void fragment() {
 	}
 	float row = sin((p.x * 0.35 + p.y) * 4.2);
 	c.rgb *= 1.0 + row * 0.20 * m.a;
-	{ float lu = dot(c.rgb, vec3(0.3, 0.59, 0.11)); vec3 dry = mix(vec3(1.13, 0.985, 0.79), vec3(1.07, 1.0, 0.86), big.g); c.rgb = mix(lu * dry, c.rgb, mix(0.30, 0.85, max(green, snow))); }   // one family of dusty colours
+	float open = (1.0 - smoothstep(0.1, 0.5, max(m2.r, m2.a))) * (1.0 - smoothstep(0.02, 0.12, steep)) * (1.0 - m.b * 0.6 * (1.0 - snow));      // open ground: no road, no town, no cliff
+	float lu = dot(c.rgb, vec3(0.3, 0.59, 0.11)); vec2 wave = vec2(0.0);
+	if (green < 0.5 && snow < 0.5) {                      // golden sand with ripples of the wind
+		c.rgb = mix(lu * mix(vec3(1.24, 0.965, 0.66), vec3(1.15, 0.985, 0.76), big.g), c.rgb, 0.22);
+		float calm = open * (1.0 - 0.8 * smoothstep(0.1, 0.5, m.r)); c.rgb = mix(c.rgb, mix(vec3(0.42, 0.305, 0.180), vec3(0.50, 0.385, 0.245), smoothstep(0.3, 0.7, big.b * 0.6 + mid.g * 0.4)) * (0.82 + 0.9 * lu), 0.72 * calm);
+		float ph = dot(p, vec2(5.1, 2.6)) + big.r * 46.0 + mid.b * 4.5; float am = calm * near * smoothstep(0.34, 0.58, big.a * 0.6 + mid.a * 0.4); float sn = sin(ph);
+		c.rgb *= 1.0 + 0.055 * sn * am; wave = normalize(vec2(5.1, 2.6)) * cos(ph) * 0.17 * am + (vec2(big.g, big.b) - 0.5) * 0.55 * calm;
+	} else if (snow > 0.5) {                              // clean snow, hardly any pattern, soft drifts
+		float calm = open * (1.0 - smoothstep(0.15, 0.55, m.r)); c.rgb = mix(c.rgb, mix(vec3(0.66, 0.655, 0.655), vec3(0.75, 0.735, 0.715), smoothstep(0.3, 0.7, big.b * 0.7 + mid.g * 0.3)) * (0.93 + 0.16 * lu), 0.95 * calm);
+		wave = (vec2(big.g, big.b) - 0.5) * 0.5 * calm; c.a = mix(c.a, 0.78, calm);
+	} else c.rgb = mix(lu * vec3(1.10, 0.99, 0.82), c.rgb, 0.85);
+	vec2 tuv = p / (2.0 * map_half) + 0.5; vec2 tk = texture(track_tex, tuv).rg * inside * (1.0 - 0.85 * smoothstep(0.2, 0.6, m2.r)); vec2 dent = vec2(0.0);
+	if (tk.r + tk.g > 0.01) {                             // ruts and footprints
+		vec3 press = snow > 0.5 ? vec3(0.66, 0.71, 0.80) : (green > 0.5 ? vec3(0.62, 0.53, 0.42) : vec3(0.76, 0.66, 0.54));
+		c.rgb *= mix(vec3(1.0), press, min(tk.r, 1.0)); c.rgb *= 1.0 + tk.g * (snow > 0.5 ? 0.16 : 0.10); if (green > 0.5) c.rgb = mix(c.rgb, vec3(0.115, 0.088, 0.055) * (0.6 + lu * 3.0), tk.r * 0.6);
+		if (gfx > 0.5 && near > 0.0) { vec2 e = texture(track_tex, tuv + vec2(track_px, 0.0)).rg; vec2 f = texture(track_tex, tuv + vec2(0.0, track_px)).rg; float h0 = tk.g - tk.r; dent = vec2((e.g - e.r) - h0, (f.g - f.r) - h0) * -0.75 * near; }
+	}
 	w = clamp(m.g * 1.25 - 0.25 * mid.r, 0.0, 0.96);
 	if (w > 0.02) { vec3 v = textureGrad(tex_a, vec3(p * 0.21, 19.0), dx * 0.21, dy * 0.21).rgb; c.rgb = mix(c.rgb, v * 0.34, w); c.a = mix(c.a, 0.95, w); }
 #ifdef DUG
@@ -93,7 +111,7 @@ void fragment() {
 	vec3 n = gn;
 	if (gfx > 0.5 && near > 0.0) {
 		vec3 t = textureGrad(tex_n, vec3((layer == 9.0) ? (abs(gn.x) > abs(gn.z) ? wp.zy : wp.xy) * 0.11 : p * s, layer), dx * s, dy * s).xyz * 2.0 - 1.0;
-		n = normalize(gn + vec3(t.x, 0.0, -t.y) * (0.9 + 0.5 * gfx * 0.33) * near + vec3(0.0, 0.0, cos((p.x * 0.35 + p.y) * 4.2) * -0.30 * m.a));
+		n = normalize(gn + vec3(t.x, 0.0, -t.y) * (0.9 + 0.5 * gfx * 0.33) * near * (1.0 - open * (1.0 - green) * 0.55) + vec3(wave.x + dent.x, 0.0, wave.y + dent.y) + vec3(0.0, 0.0, cos((p.x * 0.35 + p.y) * 4.2) * -0.30 * m.a));
 	}
 	float shore = smoothstep(-0.35, -0.95, wp.y);
 	float puddle = wet * smoothstep(0.60, 0.74, mid.r * 0.6 + big.r * 0.4) * smoothstep(0.03, 0.0, steep) * (1.0 - m2.g);

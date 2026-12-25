@@ -10,6 +10,7 @@ global uniform vec4 cam_at;                            // x, z on the ground, di
 uniform sampler2D splat : filter_linear, repeat_disable;
 #include "meadow.gdshaderinc"
 global uniform sampler2D dig_tex : filter_linear, repeat_disable;
+uniform sampler2D track_tex : filter_linear, repeat_disable, hint_default_black;
 uniform sampler2D splat2 : filter_linear, repeat_disable;
 uniform sampler2D noise_tex : repeat_enable, filter_linear;
 uniform sampler2D tex : source_color, filter_linear_mipmap, repeat_disable;
@@ -42,6 +43,7 @@ void vertex() {
 	if (green > 0.5) dens = max(dens, clamp(0.74 + (n - 0.5) * 0.9, 0.0, 1.0) * amount * (1.0 - smoothstep(0.10, 0.5, m.r)) * (1.0 - m.g * 1.6) * (1.0 - smoothstep(0.02, 0.3, m2.r)) * (1.0 - m2.g));      // a meadow is grass nearly everywhere
 	dens = max(dens, m.a * (1.0 - m.r) * 0.9);
 	dens *= 1.0 - smoothstep(0.3, 0.6, m2.a) * smoothstep(3.2, 3.4, m2.b * 8.0) * smoothstep(5.3, 5.0, m2.b * 8.0); dens = max(dens, 0.0);
+	if (stone < 0.5) dens *= 1.0 - 0.95 * smoothstep(0.12, 0.45, textureLod(track_tex, uv, 0.0).r);       // wheels press it down for good
 	if (stone > 0.5) dens = amount * (0.25 + 1.3 * smoothstep(0.42, 0.7, n)) * (1.0 - 0.55 * m.r) * (1.0 - m2.r * 0.8);
 	float wall = textureLod(dig_tex, uv, 0.0).r * 4.0 - 1.0; dens *= mix(smoothstep(1.1, 2.3, wall), smoothstep(0.6, 1.3, wall), stone);        // bare earth beside a trench
 	float edge = 1.0 - smoothstep(size * 0.72, size * 0.98, length(p - at));
@@ -70,6 +72,7 @@ void vertex() {
 		float k = smoothstep(0.15, 0.85, mix(smoothstep(0.30, 0.66, big.r * 0.55 + mid.r * 0.45), smoothstep(0.25, 0.60, veg), green));
 		vec3 g = mix(ground_b, ground_a, k) * (0.80 + 0.64 * big.g * mid.r); float lu = dot(g, vec3(0.3, 0.59, 0.11)); vec3 dry = mix(vec3(1.13, 0.985, 0.79), vec3(1.07, 1.0, 0.86), big.g); g = mix(lu * dry, g, mix(0.30, 0.85, max(green, snow)));
 		col = mix(g * mix(0.92, 1.18, r.w), col * (0.35 + 0.65 * lu / max(dot(col, vec3(0.3, 0.59, 0.11)), 0.02)), mix(0.24, 0.38, green)) * mix(1.22, 1.0, max(green, snow));
+		if (green < 0.5) { float st = smoothstep(0.55, 0.9, m.b); col = snow > 0.5 ? mix(vec3(0.17, 0.135, 0.085), vec3(0.30, 0.25, 0.17), r.w) : mix(mix(vec3(0.30, 0.205, 0.075), vec3(0.42, 0.31, 0.13), r.w), col, st); v.xz *= mix(mix(0.55, 1.0, st), 0.42, snow); v.y *= mix(1.0, 0.75, snow); wpos = vec3(p.x, y, p.y) + v; VERTEX = (inverse(MODEL_MATRIX) * vec4(wpos, 1.0)).xyz; }      // thin dry stalks in sand and snow
 		if (green > 0.5) col = mix(meadow(p, big, mid, m.b), col, 0.10) * mix(1.0, 1.42, r.w);
 		up = clamp(VERTEX_UP, 0.0, 1.0);
 	}

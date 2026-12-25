@@ -69,7 +69,8 @@ func _ready() -> void:
 	await key(KEY_P); await wait(0.3); await key(kc.call(pd.powers[pn].key)); if P0.aim != pn: await key(kc.call(pd.powers[pn].key))
 	t("power aimed", P0.aim == pn, [pn, P0.aim]); await click(at(b + Vector2(-20, -30))); t("power used", w.players[0].powers.get(pn, 0.0) > 0.0, [pn, w.players[0].powers])
 	for e in w.ents.duplicate(): if e is Building and e.team == 1: w.hurt(e, 1e6, "blast", 0, null)
-	await till(func(): return P0.pause_ui != null, 20.0); t("victory screen", find(get_tree().root, "Play again") != null); await press("Play again"); await wait(1.0); while main.play == null or main.play.hud == null: await get_tree().process_frame
+	var t9 := Time.get_ticks_msec(); await till(func(): return P0.pause_ui != null, 20.0); if P0.pause_ui == null: print("LEFT ", w.ents.filter(func(e): return e.team == 1).map(func(e): return [e.kind, e is Building, e.get("done")]), " out ", w.players[1].out, " time ", w.time, " real ", Time.get_ticks_msec() - t9)
+	t("victory screen", find(get_tree().root, "Play again") != null); await press("Play again"); await wait(1.0); while main.play == null or main.play.hud == null: await get_tree().process_frame
 	await wait(2.0); P0 = main.play; P0.autotest = true; P0.w.hide(); await key(KEY_ESCAPE); await wait(0.2); await press("Main menu"); await wait(0.2); t("asks before leaving", find(get_tree().root, "Yes") != null); await press("Yes"); print("pressed ", Time.get_ticks_msec()); for i in 8: await wait(0.25); print("tick ", i, " ", main.play, " ", main.demo)
 	t("back at menu", main.play == null and find(get_tree().root, "Battle") != null, [main.play, main.menu, find(get_tree().root, "Yes"), find(get_tree().root, "Continue"), find(get_tree().root, "Main menu"), get_tree().paused])
 	Cfg.v = saved; print("INPUT ok=", ok, " bad=", bad); get_tree().quit()

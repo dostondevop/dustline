@@ -1,6 +1,6 @@
 # What the 16 videos teach, and what Dustline has of it
 The player sent 16 pages (25 December) with a description of each video and 3,828 screenshots. The descriptions were read completely.
-The screenshots come in parts. **Seen so far:** the close-ups, video 01 part 1, video 05 parts 1 and 2 (section F). 01 to 07 are about Defilade, 08 about AI voices,
+The screenshots come in parts. **Seen so far:** the close-ups, video 01 part 1, video 05 complete, video 03 (section F). 01 to 07 are about Defilade, 08 about AI voices,
 09 to 16 about Zero Hour. These are ideas in our own words. No picture, model, text or sound from those games goes into this project.
 
 ## A. Already in Dustline
@@ -52,7 +52,11 @@ Ultra must stay quick on a GTX 1650: measure each step with `test=perf`.
   sandbags only here and there. Built so in 6.2. The plan is a flat outline on the ground, like ours.
 - **Ground** (05, 01): grass is thick and tall almost everywhere and changes from yellow to green in patches; tracks stay as dark lines for the whole
   battle; furrows show through snow. Since 6.2 our green maps are meadows too
-  (`meadow.gdshaderinc`: one colour rule for ground and grass, `mead` in `seasons.gd` sets how dry it is), worn earth is dark brown. Desert and winter are still to do.
+  (`meadow.gdshaderinc`: one colour rule for ground and grass, `mead` in `seasons.gd` sets how dry it is), worn earth is dark brown. Since 6.3: desert is golden sand
+  with wind ripples and few dry stalks, snow is clean and smooth, and wheels, belts and boots leave marks that stay (`tracks.gd`).
+- **Sand and snow** (03): one calm warm colour with large soft light and dark areas, ripples about a metre apart, hardly any plants; thin double wheel
+  lines cross everywhere, every man leaves a row of footprints; in snow the ruts have a light raised edge. Telephone poles give scale and long shadows.
+- **Town** (03): blocks of flats with open top floor show rooms, furniture, burnt corners; yards with fences, garden beds, playground; craters stay as dark holes.
 - **Buildings** (01, 05): stains, cracks, moss on roofs, balconies, rooms with floors and furniture where a wall is gone.
 - **Explosions** (close-ups): flash, sparks, dark smoke, grey dust and debris one after the other, not one cloud.
 - **Light:** low warm sun, long soft shadows, blue shade. **Interface:** small dark see-through panels, thin lines.

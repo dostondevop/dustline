@@ -50,6 +50,7 @@ var cdirty := false
 var up_t := 0.0
 var stones: MultiMeshInstance3D
 var grass: MultiMeshInstance3D
+var tracks: Tracks
 
 func setup(map_id: String, sea_son: String, look_only := false) -> void:
 	var d := Maps.load_map(map_id); id = map_id; season = sea_son; biome = d.biome; winter = season == "winter"
@@ -63,6 +64,7 @@ func setup(map_id: String, sea_son: String, look_only := false) -> void:
 	_ground(); if d.water: _water()
 	_bridges(); _nav(d.water); _junk(d.props); _plants(d.props); _fog()
 	if not Cfg.headless and Cfg.v.quality > 0: _grass()
+	if not Cfg.headless: tracks = Tracks.new(); add_child(tracks); tracks.setup(self); for x: ShaderMaterial in [mat, dug_mat] + ([grass.material_override] if grass else []): x.set_shader_parameter("track_tex", tracks.get_texture()); x.set_shader_parameter("track_px", 1.0 / tracks.size.x)
 
 func ground(x: float, z: float) -> float:
 	var fx := clampf((x + gh) / CELL, 0.0, gn - 1.001); var fz := clampf((z + gh) / CELL, 0.0, gn - 1.001)
@@ -413,7 +415,7 @@ func _grass() -> void:
 	mm.buffer = buf; var m := ShaderMaterial.new(); m.shader = load("res://shaders/grass.gdshader"); m.set_shader_parameter("size", r); m.set_shader_parameter("tex", Art.plants); m.set_shader_parameter("grid_half", gh); m.set_shader_parameter("splat", stex); m.set_shader_parameter("splat2", stex2); m.set_shader_parameter("noise_tex", Art.noise)
 	m.set_shader_parameter("c1", k.grass); m.set_shader_parameter("c2", k.grass2); m.set_shader_parameter("amount", k.amount); m.set_shader_parameter("green", 1.0 if biome == "green" and not winter else 0.0); m.set_shader_parameter("snow", 1.0 if winter else 0.0); var ga: Color = Seasons.MEAN[k.a] * k.ca; var gb: Color = Seasons.MEAN[k.b] * k.cb; m.set_shader_parameter("ground_a", Vector3(ga.r, ga.g, ga.b)); m.set_shader_parameter("ground_b", Vector3(gb.r, gb.g, gb.b))
 	if k.has("mead"): m.set_shader_parameter("mead_mix", k.mead)
-	var st := m.duplicate() as ShaderMaterial; st.set_shader_parameter("stone", 1.0); st.set_shader_parameter("amount", 0.55 if biome == "desert" else 0.22); st.set_shader_parameter("splat", stex); var sc := Color(0.40, 0.36, 0.30) if biome == "desert" and not winter else Color(0.32, 0.32, 0.31); st.set_shader_parameter("c1", sc); st.set_shader_parameter("c2", sc.lightened(0.18))
+	var st := m.duplicate() as ShaderMaterial; st.set_shader_parameter("stone", 1.0); st.set_shader_parameter("amount", 0.05 if winter else 0.22); st.set_shader_parameter("splat", stex); var sc := Color(0.40, 0.36, 0.30) if biome == "desert" and not winter else Color(0.32, 0.32, 0.31); st.set_shader_parameter("c1", sc); st.set_shader_parameter("c2", sc.lightened(0.18))
 	var sm := MultiMesh.new(); sm.transform_format = MultiMesh.TRANSFORM_3D; sm.use_custom_data = true; sm.mesh = Models.pebble(); sm.instance_count = n / 4; sm.buffer = buf.slice(0, (n / 4) * 16); stones = MultiMeshInstance3D.new(); stones.multimesh = sm; stones.material_override = st; stones.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; stones.custom_aabb = AABB(Vector3(-400, -20, -400), Vector3(800, 60, 800)); stones.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; add_child(stones)
 	grass = MultiMeshInstance3D.new(); grass.multimesh = mm; grass.material_override = m; grass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; grass.custom_aabb = AABB(Vector3(-400, -20, -400), Vector3(800, 60, 800)); grass.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; add_child(grass)
 

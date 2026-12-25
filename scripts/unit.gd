@@ -31,6 +31,8 @@ var alert := 0.0
 var kick := 0.0
 var calm := 0.0
 var track_d := 0.0
+var mark_at := Vector2.INF         # where the last rut or footprint ended
+var mark_s := Vector2.ZERO
 var ticks_road := 0
 var on_road := false
 var load_n := 0
@@ -458,6 +460,9 @@ func _pose(dt: float, moving: bool, fighting: bool) -> void:
 			if guard_t <= 0.0: guard_t = 2.5; Shelter.look_round(w, self)
 		roll_n += speed * dt * (4.4 if data.has("robot") else 2.1); run_n = move_toward(run_n, clampf(speed / 3.0, 0, 1), dt * 5.0); crouch = move_toward(crouch, 1.0 if (fighting and not moving) or (kind == "droneop" and drone) or (not moving and not guards.is_empty()) else 0.0, dt * 3.5)
 		if not w.headless: _act(dt, moving, fighting)
+		if moving and p2.distance_squared_to(mark_at) > 2.2:
+			if inside == null and p2.distance_squared_to(mark_at) < 9.0 and w.eye(p2) and not w.land.on_bridge(p2.x, p2.y): w.land.tracks.steps(mark_at, p2)
+			mark_at = p2
 		if track_d > 3.0: track_d = 0.0; if w.eye(p2) and randf() < 0.3: w.fx.puff(position, Vector3(0, 0.4, 0), 0.2, 0.9, 0.8, Color(w.fx.dust, 0.25))
 		return
 	# vehicles lean on the ground under them and rock on springs
@@ -471,8 +476,11 @@ func _pose(dt: float, moving: bool, fighting: bool) -> void:
 	if track_d > 1.5:
 		track_d = 0.0
 		if w.eye(p2):
-			var side := fwd().orthogonal() * (1.4 if armor == "heavy" or kind == "arty" else 0.95)
-			for s in [-1.0, 1.0]: w.land.paint(p2 + side * s, 0.75, 0, 0.38 if armor == "heavy" else 0.22)
+			var side := fwd().orthogonal() * (1.4 if armor == "heavy" or kind == "arty" else 0.95); var belt: bool = armor == "heavy" or kind == "arty"
+			for s in [-1.0, 1.0]: w.land.paint(p2 + side * s, 0.75, 0, (0.38 if belt else 0.22) if w.land.biome == "green" and not w.land.winter else 0.07)
+			var ms := fwd().orthogonal() * clampf(r / 3.2, 0.72, 1.15); var gap := p2.distance_to(mark_at)
+			if gap < 6.0 and not w.land.on_bridge(p2.x, p2.y) and w.land.ground(p2.x, p2.y) > Terrain.WATER + 0.2: w.land.tracks.rut(mark_at, p2, mark_s, ms, belt)
+			mark_at = p2; mark_s = ms
 			if absf(speed) > 2.0 and not w.land.on_bridge(p2.x, p2.y):
 				if w.wet(p2):
 					for i in 3: w.fx.puff(position + w.fx.rnd(1.2), Vector3(0, 2.5, 0) + w.fx.rnd(1.5), 0.4, 1.6, 0.7, Color(0.8, 0.88, 0.9, 0.5), 0, -7.0)

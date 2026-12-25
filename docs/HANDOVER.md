@@ -1,5 +1,5 @@
 # Dustline: handover
-Everything a new session needs to continue. Written 25 December 2026 at version 5, kept up to date since (now 6.2). Short start: section 1. Keep this file true.
+Everything a new session needs to continue. Written 25 December 2026 at version 5, kept up to date since (now 6.3). Short start: section 1. Keep this file true.
 
 Other documents: `VIDEO-NOTES.md` (what 16 videos teach and what we lack), `ZERO-HOUR.md` (the original game: units, generals, maps, what may be used), `ARMIES.md` (every unit, price,
 power; generated), `HOW-TO-PLAY.txt` (for the player), `REQUEST.md` (what the player asked, in their words and summarised),
@@ -16,7 +16,7 @@ radio line with directions), `GAME-SPEC.md` and `PLAN.md` (first design of versi
 
 ### Two sessions at once: who is working on what
 Pull before you start and before you push, commit small, never force-push. Write here what you are changing; remove it when pushed.
-- Cloud session, 25 December: 6.2 is finished (trenches, meadows); nothing half done. Next: desert and winter ground, buildings, explosions, following `VIDEO-NOTES.md` section F.
+- Cloud session, 25 December: 6.3 is finished (trenches, all ground, tracks); nothing half done. Next: buildings, explosions, wounds and rescue, drones, following `VIDEO-NOTES.md` section F.
 
 ## 2. What the game is
 Dustline (working title) is a real-time strategy game about a modern war: collect supplies, build a base, train an army, take
@@ -70,6 +70,7 @@ saltsea, works, delta, border, silk, pines; 6 sixwinds, longvalley; 8 front, rin
 | 5 | 20 more maps, large graphics speed-up, all models read behind the loading screen, speed log |
 | 6, 6.1 | The 61 original maps, reverse, facing, vision view; all English voices natural |
 | 6.2 | Trenches as lines (`dig.gd`): dragged with the mouse, four shapes, joined at any angle, walked inside; communication trench; round foxholes; new boulders; green maps covered in grass that changes between green and yellow |
+| 6.3 | Golden sand with wind ripples, clean snow, wheel ruts and footprints that stay the whole battle (`tracks.gd`: one picture of the map, 4096 dots wide on High and Ultra, 2048 below; about 128 MB of video memory on High), wheels press grass down |
 
 **State on 25 December:** version 5 was sent to the player. They had confirmed that 4.1 opens, and complained about lag and too few
 maps; version 5 answers both. **No report on version 5 yet: ask how it runs.** The game writes a line starting with `SPEED` to
@@ -135,7 +136,7 @@ Data files: `maps/*.map` and `*.pre` (made from the plans), `models/` (made by t
 | `tools/cloud.sh pic OUT test=shots list=base,town,fight,fpv,air,sea,menu map= season= time= q=0..3` | Pictures |
 | `tools/cloud.sh models LOOK [names]`, `tools/cloud.sh icons LOOK` | After changing a model; looks green_summer, desert_summer, green_winter |
 | `godot --headless --path . -- test=match seed=3 mins=8 a=usa b=uz` | Computer against computer |
-| `... test=gen maps=all`, `test=where`, `test=hitch`, `test=perf` | Maps fair, time of a rule step, late loading (must be 0), cost of a frame |
+| `... test=gen maps=all`, `test=where`, `test=hitch`, `test=perf`, `test=tracks` | Maps fair, time of a rule step, late loading (must be 0), cost of a frame, marks of wheels and boots |
 | `tools/release.sh OUT v6` | Windows app and zip |
 | `tools/wine_check.sh OUT/Dustline.exe` | Starts the real app from an empty folder; `R=forward_plus T=1200` in front checks High and Ultra |
 

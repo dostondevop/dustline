@@ -52,7 +52,9 @@ func _ready() -> void:
 		for i in 6: Shelter.enter(w, w.add_unit("rifle", 0, q), ho)
 		await view("garrison", ho.p2, 42.0, 1.5)
 	if "field" in list:                                    # open ground from near, middle and far
-		var q := spot(b + Vector2(0, 38)); var tk := army(0, q + Vector2(6, 0), 0.4, ["tank", "rifle", "rifle"]); for i in 14: for s in [-1.0, 1.0]: w.land.paint(q + Vector2(-16 + i * 1.3, 6 + s * 1.3), 0.75, 0, 0.6)
+		var q := spot(b + Vector2(0, 38)); var tk := army(0, q + Vector2(6, 0), 0.4, ["tank", "rifle", "rifle"]); for n in 3:
+			var lp := q + Vector2(-20, 4 + n * 4); var ls := Vector2.DOWN; for i in range(1, 30): var np := q + Vector2(-20 + i * 1.6, 4 + n * 4 + sin(i * (0.12 + n * 0.05)) * 6.0); var ns := (np - lp).normalized().orthogonal(); w.land.tracks.rut(lp, np, ls if i > 1 else ns, ns, n != 1); lp = np; ls = ns
+		for n in 5: for i in 22: w.land.tracks.steps(q + Vector2(-14 + i * 1.5, -6 + n * 1.7 + sin(i * 0.3 + n) * 1.2), q + Vector2(-12.5 + i * 1.5, -6 + n * 1.7 + sin(i * 0.3 + 0.3 + n) * 1.2))
 		w.refresh(); await view("field1", q, 24.0, 1.0); await view("field2", q, 58.0, 0.6); await view("field3", q, 120.0, 0.6)
 	if "plan" in list:                                     # drawing a trench with the mouse
 		var q := spot(b + Vector2(0, 38)); P0.select(w.ents.filter(func(e): return e.team == 0 and e.kind == "digger")); P0.start_place("trench"); P0.shape = int(a.get("shape", "0")); P0.cam.at = q; P0.cam.dist = 48.0; P0.cam.want = 48.0; await wait(0.5); P0.line_a = q + Vector2(-17, 2); P0.drawn = PackedVector2Array([P0.line_a]); P0.test_mouse = P0.cam.unproject_position(w.land.pos3(q + Vector2(17, -4))); await wait(1.0); await snap("plan"); P0.cancel()
