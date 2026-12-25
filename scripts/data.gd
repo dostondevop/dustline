@@ -74,7 +74,7 @@ const SEASONS := ["spring", "summer", "autumn", "winter"]
 const BAYS := 6                # jets an airfield can hold
 const MAX_UNITS := 150          # per player, so that eight big armies stay smooth
 const RANKS := [0, 1200, 3200, 6500, 11000]
-const DOWN_TIME := 42.0        # a wounded soldier bleeds this long
+const DOWN_TIME := 60.0        # a wounded soldier bleeds this long
 
 const START_MONEY := 5000
 const LOAD_BOXES := 4

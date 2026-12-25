@@ -78,6 +78,28 @@ func _ready() -> void:
 		await view("ruin", b + Vector2(-16, 33), 60.0, 0.4); await view("ruin2", b + Vector2(28, 33), 44.0, 0.4)
 	if "yard" in list:                                     # one garden, one playground, one shed
 		print("yards ", w.land.yards.size()); for k in ["5", "7", "8"]: for y in w.land.yards: if y[0] == k: await view("yard" + k, y[1], float(a.get("yz", "34"))); break
+	if "village" in list:                                  # wooden houses near, three of them
+		var seen := {}; for e in w.ents: if e is Building and e.kind.begins_with("house") and int(e.kind.trim_prefix("house")) % 4 != 0 and seen.size() < int(a.get("n", "2")) and not seen.has(e.kind): seen[e.kind] = 1; await view("vil%d" % seen.size(), e.p2, 27.0, 0.4, -e.rotation.y + 0.5 + PI)
+	if "care" in list:                                     # wounded men: crawling, dragged into cover, treated, carried to the tent
+		var q := spot(b + Vector2(0, 40)); var up := Vector2(0, -1); var tent := w.add_building("medtent", 0, spot(q + Vector2(-13, -7)), 0.0, true); w.refresh(); seed(5)
+		var bad := w.add_unit("rifle", 1, spot(q + Vector2(14, -60))); bad.weap = {}; var hurt := []; var well := []
+		for i in 7: hurt.append(w.add_unit(["rifle", "rifle", "rpg", "rifle", "rifle", "rifle", "rifle"][i], 0, q + [Vector2(2, 1), Vector2(6, 3), Vector2(4.5, -3), Vector2(-3, 6), Vector2(9, -1), Vector2(-9, 9), Vector2(12, 5)][i], i * 1.3))
+		for i in 3: well.append(w.add_unit("rifle", 0, q + Vector2(1 + i * 5, 10)))
+		w.add_unit("medic", 0, q + Vector2(3, 12)); for t in 2: Care.tent(w, tent); tent.crew_t = 0.0
+		w._seen(); w.refresh(); for u in hurt: u.foe_at = up; u.last_hit = w.time; u.fall(); u.last_hit = w.time
+		w.bubbles.clear(); var go := func(s: float): for i in int(s * 30.0): w.step(1.0 / 30.0)
+		P0.cam.at = q; P0.cam.dist = 25.0
+		for k in 5: go.call([2.5, 2.5, 3.0, 4.0, 6.0][k]); await view("care%d" % (k + 1), q + Vector2(3, 2), 21.0, 0.3)
+		await view("tent1", tent.p2 + Vector2(1, -1), 21.0, 0.3, 0.5); go.call(7.0); await view("care6", q + Vector2(-4, 0), 30.0, 0.3); await view("tent2", tent.p2 + Vector2(0, -2), 16.0, 0.3, -0.5)
+	if "drag" in list:                                     # under fire: crawling behind a bunker, smoke, dragged into cover
+		var q := spot(b + Vector2(0, 44)); w.add_building("bunker", 0, q + Vector2(-2, -4), 0.0, true); w.add_building("bunker", 0, q + Vector2(12, -5), 0.3, true); w.refresh(); seed(5)
+		for i in 3: var bad := w.add_unit("rifle", 1, spot(q + Vector2(6 + i * 3, -52))); bad.weap = {}; bad.hp = 9e5; bad.maxhp = 9e5
+		var hurt := []; for p in [Vector2(5, 4), Vector2(6.5, -5), Vector2(-9, -4)]: hurt.append(w.add_unit("rifle", 0, q + p, p.x))
+		for i in 2: w.add_unit("rifle", 0, q + Vector2(4 + i * 8, 11)); 
+		w._seen(); w.refresh(); w._foe_side(w.side[0]); for u in hurt: u.foe_at = Vector2(0.1, -1).normalized(); u.last_hit = w.time; u.fall(); u.last_hit = w.time
+		var go := func(s: float): for i in int(s * 30.0): w.step(1.0 / 30.0); w.fx._process(1.0 / 30.0)
+		P0.cam.at = q; P0.cam.dist = 20.0
+		for k in 6: go.call([2.6, 2.6, 3.0, 3.0, 4.0, 6.0][k]); await view("drag%d" % (k + 1), q + Vector2(4.5, 0), 18.0, 0.2)
 	if "spot" in list: await view("spot", Vector2(float(a.at.get_slice(",", 0)), float(a.at.get_slice(",", 1))), float(a.get("z", "95")))
 	if "water" in list: var q := Vector2.ZERO; await view("water", q, 80.0)
 	if "nation" in list:                                   # one country: its whole base, then its whole army

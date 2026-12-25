@@ -16,6 +16,7 @@ var name := ""
 var start := 0
 var home := Vector2.ZERO
 var units := 0
+var smoke_t := -9.0           # next smoke grenade for a rescue
 var money := Data.START_MONEY
 var frac := 0.0
 var made := 0

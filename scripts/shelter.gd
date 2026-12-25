@@ -23,7 +23,7 @@ static func owner(b: Ent) -> int:
 	return -1
 
 static func may_enter(w: World, b: Ent, team: int) -> bool:
-	if b.dead or room(b) == 0: return false
+	if b.dead or room(b) == 0 or b.data.has("ward"): return false
 	if b is Unit: return b.team == team or (b.team < 8 and not w.foe(b.team, team) and b.inside == null)
 	if not b.done: return false
 	if not b.civ and (b.team > 7 or w.foe(b.team, team)): return false
@@ -67,7 +67,9 @@ static func _door(b: Ent, from: Vector2) -> Vector2:
 	return b.edge(from) if b is Building else b.p2 + (from - b.p2).normalized() * (b.r + 0.6)
 
 static func enter(w: World, u: Unit, b: Ent, at := -1) -> bool:
-	if not w.puppet and (not may_enter(w, b, u.team) or people(b).size() >= room(b)): return false
+	if u.down > 0.0:
+		if not b.data.has("ward") or people(b).size() >= b.data.ward: return false
+	elif not w.puppet and (not may_enter(w, b, u.team) or people(b).size() >= room(b)): return false
 	if at < 0:
 		var used := people(b).map(func(x): return x.spot_n); at = 0
 		while used.has(at): at += 1

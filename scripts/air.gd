@@ -107,7 +107,7 @@ func landing() -> bool: return load_t > w.time or saving
 var saving := false
 func _rescue() -> void:
 	saving = false; var best: Unit = null; var bd := 60.0
-	for e in w.near(p2, 60.0): if e is Unit and e.down > 0.0 and e.team < 8 and w.side[e.team] == w.side[team]: var d: float = e.p2.distance_to(p2); if d < bd: bd = d; best = e
+	for e in w.near(p2, 60.0): if e is Unit and e.down > 0.0 and e.inside == null and e.team < 8 and w.side[e.team] == w.side[team]: var d: float = e.p2.distance_to(p2); if d < bd: bd = d; best = e
 	if best == null: return
 	if bd > 6.0:
 		if arrived: go(best.p2 + (p2 - best.p2).normalized() * 4.0)

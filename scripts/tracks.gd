@@ -1,6 +1,7 @@
 class_name Tracks extends SubViewport
 ## Wheel ruts and footprints. They are drawn once into a picture of the whole map that is never wiped, so they stay for the
-## whole battle and any number of them costs the ground one look into this picture. Red = pressed down, green = pushed up at the edge.
+## whole battle and any number of them costs the ground one look into this picture. Red = pressed down, green = pushed up at the edge,
+## blue = blood.
 var half := 200.0
 var px := 0.1                    # metres for one dot of the picture
 var art: Node2D
@@ -11,7 +12,8 @@ var wait := 0.0
 var born := false
 var strip: ImageTexture
 ## Kinds of mark side by side in the strip: name -> [first column, columns, half width in metres]
-const KIND := {"belt": [0, 64, 2.1], "wheel": [64, 64, 1.45], "foot": [128, 16, 0.16]}
+const KIND := {"belt": [0, 64, 2.1], "wheel": [64, 64, 1.45], "foot": [128, 16, 0.16], "smear": [144, 16, 0.19], "pool": [160, 16, 1.0]}
+const WIDE := 176
 
 func setup(land: Terrain) -> void:
 	half = land.HALF; var n := 4096 if Cfg.v.quality > 1 else 2048; px = 2.0 * half / n
@@ -22,7 +24,7 @@ func setup(land: Terrain) -> void:
 
 ## Cross sections of a mark. Edges are never thinner than the dots of the picture.
 func _strip() -> ImageTexture:
-	var im := Image.create(144, 16, false, Image.FORMAT_RGBA8); im.fill(Color(0, 0, 0, 1))
+	var im := Image.create(WIDE, 16, false, Image.FORMAT_RGBA8); im.fill(Color(0, 0, 0, 1))
 	for k in ["belt", "wheel"]:
 		var d: Array = KIND[k]; var mid := 1.35 if k == "belt" else 0.95; var w := 0.27 if k == "belt" else 0.14; var soft := maxf(px * 0.7, 0.05)
 		for i in d[1]:
@@ -31,10 +33,14 @@ func _strip() -> ImageTexture:
 			for j in 16: im.set_pixel(d[0] + i, j, Color(cut * (0.62 + 0.10 * (j % 4 / 2)), rim * 0.55, 0, 1))
 	for j in 16:
 		for i in 16: var q := Vector2((i - 7.5) / 6.5, (j - 7.5) / 7.0).length(); im.set_pixel(128 + i, j, Color(smoothstep(1.0, 0.55, q) * 0.8, smoothstep(0.75, 0.95, q) * smoothstep(1.15, 1.0, q) * 0.4, 0, 1))
+	for j in 16:
+		for i in 16:
+			var x := absf(i - 7.5) / 7.5; var a := smoothstep(1.0, 0.35, x); im.set_pixel(144 + i, j, Color(a * 0.38, 0, a * (0.66 + 0.20 * sin(i * 2.7)), 1))
+			var d := Vector2((i - 7.5) / 7.0, (j - 7.5) / 7.0); var q := d.length() * (1.0 + 0.16 * sin(d.angle() * 3.0 + 0.7) + 0.10 * sin(d.angle() * 7.0)); im.set_pixel(160 + i, j, Color(smoothstep(1.0, 0.5, q) * 0.3, 0, smoothstep(1.0, 0.45, q), 1))
 	return ImageTexture.create_from_image(im)
 
 func _quad(a: Vector2, b: Vector2, sa: Vector2, sb: Vector2, k: String, force: float) -> void:
-	var d: Array = KIND[k]; var u0: float = (d[0] + 0.5) / 144.0; var u1: float = (d[0] + d[1] - 0.5) / 144.0; var o := Vector2(half, half); var col := Color(force, force, force)
+	var d: Array = KIND[k]; var u0: float = (d[0] + 0.5) / WIDE; var u1: float = (d[0] + d[1] - 0.5) / WIDE; var o := Vector2(half, half); var col := Color(force, force, force)
 	var q := [[a - sa, Vector2(u0, 0.03)], [a + sa, Vector2(u1, 0.03)], [b + sb, Vector2(u1, 0.97)], [b - sb, Vector2(u0, 0.97)]]
 	for i in [0, 1, 2, 0, 2, 3]: v.append((q[i][0] + o) / px); u.append(q[i][1]); c.append(col)
 
@@ -46,6 +52,12 @@ func rut(a: Vector2, b: Vector2, sa: Vector2, sb: Vector2, belt: bool, wide := 1
 func steps(a: Vector2, b: Vector2) -> void:
 	var d := (b - a).normalized(); var s := d.orthogonal(); var w := maxf(0.16, px * 0.95); var l := maxf(0.24, px * 1.25)
 	for i in 2: var p := a.lerp(b, 0.25 + i * 0.5) + s * (0.15 if i else -0.15); _quad(p - d * l, p + d * l, s * w, s * w, "foot", 1.0)
+
+## The trail of a wounded man who crawls or is dragged, and what stays where he lies.
+func smear(a: Vector2, b: Vector2, force: float) -> void:
+	var s := (b - a).normalized().orthogonal() * maxf(KIND.smear[2], px * 1.6); _quad(a, b, s * randf_range(0.75, 1.1), s * randf_range(0.75, 1.1), "smear", force)
+func pool(p: Vector2, r: float, force: float) -> void:
+	var d := Vector2.from_angle(randf() * TAU) * maxf(r, px * 1.4); var s := d.orthogonal() * randf_range(0.7, 1.0); _quad(p - d, p + d, s, s, "pool", force)
 
 func _draw_new() -> void:
 	if not v.is_empty(): RenderingServer.canvas_item_add_triangle_array(art.get_canvas_item(), PackedInt32Array(range(v.size())), v, c, u, PackedInt32Array(), PackedFloat32Array(), strip.get_rid())

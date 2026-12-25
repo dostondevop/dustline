@@ -67,6 +67,8 @@ var wires := []
 var nets := []
 var planes := []               # flyovers without bombs
 var wounded := true            # soldiers may be saved by medics
+var lying := []                # men waiting for help
+var bubbles := []              # {u, s, t} words over men's heads
 var _aura_t := 0.0
 
 ## The usual two-player setup against the computer.
@@ -149,7 +151,7 @@ func spawn_drone(t: int, p: Vector3, tg: Ent, op: Unit, pilot := false, id := 0)
 func gone(e: Ent) -> void:
 	if e is Unit and is_instance_valid(e.inside): e.inside.holds.erase(e)
 	if not e.holds.is_empty(): Shelter.empty(self, e)
-	e.dead = true; e.sel = false; ents.erase(e); by_id.erase(e.id); ev(["g", e.id]); e.queue_free()
+	e.dead = true; e.sel = false; ents.erase(e); by_id.erase(e.id); lying.erase(e); ev(["g", e.id]); e.queue_free()
 
 func near(p: Vector2, rad: float) -> Array[Ent]:
 	var out: Array[Ent] = []; var x0 := floori((p.x - rad) * 0.1); var x1 := floori((p.x + rad) * 0.1); var y1 := floori((p.y + rad) * 0.1)
@@ -345,7 +347,7 @@ func _zones() -> void:
 	if not puppet: for p in players: p.units = 0
 	for e in ents:
 		if e.is_b or e.team > 7: continue
-		if not puppet: players[e.team].units += 1
+		if not puppet and not e.data.has("cross"): players[e.team].units += 1
 		if not puppet: e.lit = dark > 0.3 and zones[side[e.team]].has(Vector2i((e.p2 / 16.0).floor()))
 
 func paint_town(t: Dictionary) -> void: var c := colors[t.owner]; t.node.set_instance_shader_parameter("tint", Color(c.r, c.g, c.b, 0))
@@ -497,11 +499,13 @@ func hurt(e: Ent, amount: float, type: String, team: int, by: Ent, dir := Vector
 	if e is Unit and e.layer == "" and not e.inf and in_pit(e.p2): amount *= 0.55
 	if e is Unit and not above and dir.length() > 1.0: amount *= Data.facing(e.armor, type, e.fwd(), dir)       # thick in front, thin behind
 	e.hp -= Data.damage(amount, type, e.armor); e.last_hit = time; e.hit_team = team
+	if e.armor == "infantry" and e is Unit: if by and not by.dead and by.p2 != e.p2: e.foe_at = (by.p2 - e.p2).normalized()
 	if e.team < 8 and foe(e.team, team) and (e.is_b or e.data.has("haul") or e.data.has("builder")):
 		var p := players[e.team]
 		if time - p.last_alarm > 14.0: p.last_alarm = time; say(e.team, "Under attack: %s" % e.data.name, e.p2, true); ring_bell(e.team, "alarm")
 	if e.hp <= 0.0:
-		if wounded and e is Unit and e.inf and e.down <= 0.0 and not e.data.has("robot") and e.inside == null and e.team < 8 and e.hp > -e.maxhp * 1.2 and (e.data.has("hero") or randf() < 0.5): e.fall(); ev(["dn", e.id]); return
+		var whole: bool = not (type in ["shell", "rocket", "missile"] and not above and dir.length() > 0.5)      # hit by the shell itself: nothing left to save
+		if wounded and whole and e is Unit and e.inf and e.down <= 0.0 and not e.data.has("robot") and not e.data.has("cross") and (e.inside == null or Shelter.open(e.inside)) and e.team < 8 and e.hp > -e.maxhp * 1.2 and (e.data.has("hero") or randf() < (0.62 if type == "bullet" else 0.5)): e.fall(); ev(["dn", e.id]); return
 		kill(e, team, by, dir); return
 	if by and not by.dead and foe(by.team, e.team) and e is Unit and e.target == null and e.can_hit(by) and e.order == "idle" and e.inside == null and e.gap_to(by) < 75.0:
 		e.target = by
@@ -510,6 +514,7 @@ func hurt(e: Ent, amount: float, type: String, team: int, by: Ent, dir := Vector
 func kill(e: Ent, team: int, by: Ent, dir := Vector2.ZERO) -> void:
 	if e.dead: return
 	if e is Unit and not e.holds.is_empty() and not puppet: _bail(e, team, by)
+	if e.down > 0.0 or not lying.is_empty(): lying.erase(e)
 	e.dead = true; by_id.erase(e.id); var cost: float = e.data.get("cost", 0) / float(e.data.get("count", 1)); ev(["k", e.id, dir, e.boom if e is Unit else 0.0, by.id if by and not by.dead else 0])
 	if team >= 0 and team < 8 and foe(team, e.team):
 		players[team].killed += 1; players[team].razed += int(e.is_b); players[team].add_xp(cost * 0.8, self)
@@ -530,7 +535,7 @@ func kill(e: Ent, team: int, by: Ent, dir := Vector2.ZERO) -> void:
 		if show: fx.explosion(p + Vector3(0, 0.5, 0), 0.45); fx.chunk(p + Vector3(0, 0.6, 0), Vector3(dir.x, 0, dir.y).normalized() * 3.0 + Vector3(0, 5, 0), e.model.hull, Color(0.1, 0.1, 0.1, 0.8), 14.0, true)
 		e.queue_free(); return
 	if e.armor == "infantry":
-		if show: snd("hurt", e.p2, -8.0)
+		if show: snd("hurt", e.p2, -8.0); if land.tracks and not e.hid: land.tracks.pool(e.p2, randf_range(0.30, 0.46), 0.75)
 		var u: Unit = e; var f: float = u.boom; var dr := Vector3(dir.x, 0, dir.y).normalized()
 		corpses.append({"n": e, "v": dr * (1.2 + f * randf_range(3, 6)) + Vector3(0, f * randf_range(5, 9), 0), "t": 0.0, "a": 0.0, "side": 1.0 if randf() < 0.5 else -1.0, "spin": f * randf_range(-6, 6), "die": Men.clip(e.kind, "die1" if randf() < 0.55 else "die2") if not headless else [], "pace": randf_range(1.0, 1.25)})
 		if corpses.size() > 60: corpses[0].n.queue_free(); corpses.pop_front()
@@ -617,7 +622,7 @@ func _remains(dt: float) -> void:
 		if c.t < 3.0:
 			var g := land.height(n.position.x, n.position.z); c.v.y -= 14.0 * dt; n.position += c.v * dt
 			if n.position.y <= g: n.position.y = g; c.v = c.v * 0.6; c.v.y = 0.0; c.spin *= 0.8
-			n.rotation.y += c.spin * dt * 0.5; if not headless and n.visible: n.hull.set_instance_shader_parameter("pose", Vector4(Men.row(c.die, c.t * c.pace), Men.row(n.act, n.at), maxf(0.0, 1.0 - c.t * 6.0), 0))
+			n.rotation.y += c.spin * dt * 0.5; if not headless and n.visible: n.hull.set_instance_shader_parameter("pose", Vector4(Men.row(c.die, c.t * c.pace), Men.row(n.act, n.at), maxf(0.0, 1.0 - c.t * 6.0), 0)); if n.mate: n.mate.set_instance_shader_parameter("pose", Vector4(Men.row(c.die, c.t * c.pace * 0.9), Men.row(n.act, n.at), maxf(0.0, 1.0 - c.t * 6.0), 0)); n.bed.position.y = maxf(0.1, n.bed.position.y - dt * 2.0)
 		elif c.t > 26.0: n.position.y -= dt * 0.12
 		if c.t > 30.0: n.queue_free(); corpses.remove_at(i)
 	for i in range(wrecks.size() - 1, -1, -1):
@@ -734,7 +739,7 @@ func _sky(a: Vector3, b: Vector3, d: float, trail: bool, big: float) -> void: _d
 func later(sec: float, f: Callable) -> void: plans.append({"t": time + sec, "f": f})
 ## A thrown grenade: flies in an arc, then something happens.
 func lob(u: Unit, p: Vector2, sec: float, f: Callable) -> void:
-	if eye(u.p2): fx.chunk(u.mid() + Vector3(0, 0.6, 0), (land.pos3(p) - u.mid()) / sec + Vector3(0, 4.9 * sec, 0), null, Color(0.1, 0.12, 0.08, 0.4), sec + 0.2)
+	if eye(u.p2): fx.chunk(u.mid() + Vector3(0, 0.6, 0), (land.pos3(p) - u.mid()) / sec + Vector3(0, 4.9 * sec, 0), fx.grenade(), Color(0.1, 0.12, 0.08, 0.0), sec + 0.2)
 	later(sec, f)
 
 ## Does smoke, dust or snow stand between two places?
@@ -808,7 +813,7 @@ func cry(u: Unit) -> void: snd("hurt", u.p2, -6.0)
 ## People jump out of a burning vehicle, some of them hurt.
 func _bail(e: Unit, team: int, by: Ent) -> void:
 	for u in Shelter.people(e):
-		Shelter.leave(self, u)
+		Shelter.leave(self, u); if u.down > 0.0 and e.layer != "air": continue
 		if e.layer == "air" or randf() < 0.25: kill(u, team, by)
 		else: hurt(u, u.maxhp * randf_range(0.2, 0.9), "blast", team, by)
 
@@ -939,7 +944,7 @@ func cmd(n: String, a: Array) -> void:
 	if puppet: Net.send_cmd(n, a)
 	else: do_cmd(me, n, a)
 
-const CMD_ARGS := {"move": [TYPE_ARRAY, TYPE_VECTOR2, TYPE_BOOL], "face": [TYPE_ARRAY, TYPE_VECTOR2, TYPE_BOOL, TYPE_BOOL, TYPE_FLOAT], "reverse": [TYPE_ARRAY, TYPE_VECTOR2], "attack": [TYPE_ARRAY, TYPE_INT], "work": [TYPE_ARRAY, TYPE_INT], "gather": [TYPE_ARRAY, TYPE_INT], "home": [TYPE_ARRAY], "salvage": [TYPE_ARRAY, TYPE_INT], "enter": [TYPE_ARRAY, TYPE_INT], "empty": [TYPE_INT], "stop": [TYPE_ARRAY], "auto": [TYPE_ARRAY, TYPE_BOOL], "train": [TYPE_INT, TYPE_STRING], "untrain": [TYPE_INT, TYPE_INT], "sell": [TYPE_INT], "skill": [TYPE_ARRAY, TYPE_STRING, TYPE_VECTOR2, TYPE_INT], "capture": [TYPE_ARRAY, TYPE_INT], "kit": [TYPE_ARRAY, TYPE_STRING], "super": [TYPE_INT, TYPE_VECTOR2], "scout": [TYPE_INT, TYPE_VECTOR2], "line": [TYPE_STRING, TYPE_PACKED_VECTOR2_ARRAY, TYPE_INT], "drop": [TYPE_ARRAY], "rally": [TYPE_INT, TYPE_VECTOR2], "place": [TYPE_STRING, TYPE_VECTOR2, TYPE_FLOAT, TYPE_INT], "power": [TYPE_STRING, TYPE_VECTOR2], "buy": [TYPE_STRING], "fly": [TYPE_INT, TYPE_FLOAT], "boom": [TYPE_INT], "unpilot": [TYPE_INT], "quit": []}
+const CMD_ARGS := {"move": [TYPE_ARRAY, TYPE_VECTOR2, TYPE_BOOL], "face": [TYPE_ARRAY, TYPE_VECTOR2, TYPE_BOOL, TYPE_BOOL, TYPE_FLOAT], "reverse": [TYPE_ARRAY, TYPE_VECTOR2], "attack": [TYPE_ARRAY, TYPE_INT], "work": [TYPE_ARRAY, TYPE_INT], "gather": [TYPE_ARRAY, TYPE_INT], "home": [TYPE_ARRAY], "salvage": [TYPE_ARRAY, TYPE_INT], "enter": [TYPE_ARRAY, TYPE_INT], "aid": [TYPE_ARRAY, TYPE_INT], "empty": [TYPE_INT], "stop": [TYPE_ARRAY], "auto": [TYPE_ARRAY, TYPE_BOOL], "train": [TYPE_INT, TYPE_STRING], "untrain": [TYPE_INT, TYPE_INT], "sell": [TYPE_INT], "skill": [TYPE_ARRAY, TYPE_STRING, TYPE_VECTOR2, TYPE_INT], "capture": [TYPE_ARRAY, TYPE_INT], "kit": [TYPE_ARRAY, TYPE_STRING], "super": [TYPE_INT, TYPE_VECTOR2], "scout": [TYPE_INT, TYPE_VECTOR2], "line": [TYPE_STRING, TYPE_PACKED_VECTOR2_ARRAY, TYPE_INT], "drop": [TYPE_ARRAY], "rally": [TYPE_INT, TYPE_VECTOR2], "place": [TYPE_STRING, TYPE_VECTOR2, TYPE_FLOAT, TYPE_INT], "power": [TYPE_STRING, TYPE_VECTOR2], "buy": [TYPE_STRING], "fly": [TYPE_INT, TYPE_FLOAT], "boom": [TYPE_INT], "unpilot": [TYPE_INT], "quit": []}
 
 func do_cmd(t: int, n: String, a: Array) -> bool:
 	if over or t < 0 or t > 7 or players[t].out or not CMD_ARGS.has(n) or a.size() != CMD_ARGS[n].size(): return false
@@ -950,7 +955,7 @@ func do_cmd(t: int, n: String, a: Array) -> bool:
 	var u: Array[Unit] = []
 	if not a.is_empty() and a[0] is Array:
 		if a[0].size() > 400: return false
-		for id in a[0]: if id is int: var e := get_ent(id); if e is Unit and e.team == t: u.append(e)
+		for id in a[0]: if id is int: var e := get_ent(id); if e is Unit and e.team == t and not e.data.has("cross"): u.append(e)
 		if u.is_empty(): return false
 	var b: Building = null
 	if n in ["train", "untrain", "sell", "rally", "super"]: var e := get_ent(a[0]); if e is Building and e.team == t: b = e
@@ -974,7 +979,12 @@ func do_cmd(t: int, n: String, a: Array) -> bool:
 		"enter":
 			var e := get_ent(a[1]); if e == null or not (e is Building or e.data.has("carry")): return false
 			return Shelter.send(self, u, e)
-		"empty": var e := get_ent(a[0]); if e and (e is Building or e.team == t): Shelter.empty(self, e, t)
+		"aid":
+			var e := get_ent(a[1]); if not (e is Unit) or e.down <= 0.0 or e.inside or foe(e.team, t): return false
+			var l := u.filter(func(x): return x.inf and x.down <= 0.0 and not x.data.has("robot")); if l.is_empty(): return false
+			l.sort_custom(func(x, y): return x.p2.distance_to(e.p2) + (0.0 if x.data.has("medic") else 30.0) < y.p2.distance_to(e.p2) + (0.0 if y.data.has("medic") else 30.0)); Care.send(self, l[0], e)
+			if l.size() > 1: order_move(l.slice(1), e.p2, false)
+		"empty": var e := get_ent(a[0]); if e and not e.data.has("ward") and (e is Building or e.team == t): Shelter.empty(self, e, t)
 		"stop": for x in u: x.give("idle"); x.target = null
 		"auto": for x in u: x.auto_drone = a[1]
 		"train": return b != null and (Data.UNITS.has(a[1]) or Army.UPGRADES.has(a[1].trim_prefix("+"))) and train(b, a[1])
@@ -1043,7 +1053,8 @@ func apply(a: Array) -> void:
 		"sh": _sky(a[1], a[2], a[3], a[4], a[5])
 		"fly": flyby(a[1], a[2], a[3], a[4])
 		"dn": var e := get_ent(a[1]); if e is Unit: e.fall()
-		"up": var e := get_ent(a[1]); if e is Unit: e.down = 0.0
+		"up": var e := get_ent(a[1]); if e is Unit: e.rise()
+		"tk": var e := get_ent(a[1]); if e is Unit: Care.hear(self, e, a[2])
 		"mk": var e := get_ent(a[1]); if e: e.marked = time + 15.0
 		"cd": var e := get_ent(a[1]); if e is Unit: e.abil_cd[a[2]] = time + Army.ABIL[a[2]].cool
 		"su": var e := get_ent(a[1]); if e is Building: e.charge = 0.0

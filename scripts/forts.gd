@@ -200,12 +200,68 @@ static func special(m: MeshKit, n: String, out: Dictionary, l: int) -> void:
 			for s in [-1.0, 1.0]: box_office(m, Vector3(s * 5.4, y, 6.0), BRICK, 2)
 			m.team().box(Vector3(0, y + 1.0, 1.66), Vector3(1.2, 0.3, 0.08)); banner(m, Vector3(8.2, y, 3.4), 4.6)
 		"medtent":
-			var w := Color(0.52, 0.51, 0.46); tent(m, Vector3(-0.6, y, 0.7), 6.2, 5.0, 3.1, w if not Art.winter else w.lightened(0.1)); for s in [-1.0, 1.0]: Armory.redcross(m, Vector3(-0.6 + s * 1.55, y + 2.36, 0.6), 1.5, Basis(Vector3.BACK, -s * 0.42))
-			Armory.redcross(m, Vector3(2.9, y + 1.9, -2.9), 0.8, Basis(Vector3.RIGHT, -PI * 0.5)); steel(m).cyl(Vector3(2.9, y, -2.86), Vector3(2.9, y + 2.3, -2.86), 0.04, 0.04, 6)
-			for i in 2: var p := Vector3(-3.4 + i * 1.5, y + 0.55, -2.6); steel(m); for q in 4: m.cyl(p + Vector3((q % 2) * 0.6 - 0.3, -0.55, (q / 2) * 1.6 - 0.8), p + Vector3((q % 2) * 0.6 - 0.3, 0, (q / 2) * 1.6 - 0.8), 0.02, 0.02, 5); m.paint(Color(0.20, 0.22, 0.13), 0.95).box(p, Vector3(0.68, 0.05, 1.85), 0.02); m.paint(Color(0.55, 0.55, 0.52), 0.95).box(p + Vector3(0, 0.09, 0.15), Vector3(0.62, 0.10, 1.35), 0.04); m.box(p + Vector3(0, 0.10, -0.72), Vector3(0.45, 0.12, 0.28), 0.04)
-			m.paint(Color(0.45, 0.45, 0.43), 0.6, 0.2).box(Vector3(3.6, y + 0.5, 1.4), Vector3(0.9, 1.0, 1.6), 0.05); m.paint(DARK, 0.8); m.pipe([Vector3(3.2, y + 0.4, 1.4), Vector3(2.7, y + 0.3, 1.4)], 0.13, 8); for i in 3: Models.crate(m, Vector3(1.2 + i * 0.75, y + 0.32, -2.9), 0.62)
-			for i in 2: m.paint(Color(0.05, 0.22, 0.10), 0.4, 0.5).lathe(Vector3(3.9, y, -0.2 - i * 0.4), Vector3.UP, [[0, 0.13], [1.1, 0.13], [1.25, 0.06], [1.35, 0.0]], 12)
-			bags(m, Vector3(-4.2, y, 3.1), Vector3(3.4, y, 3.1), 2); m.team().box(Vector3(-0.6, y + 1.95, -1.86), Vector3(1.3, 0.24, 0.04)); banner(m, Vector3(-4.1, y, -3.0), 3.4)
+			var cl := Color(0.215, 0.225, 0.135) if not Art.winter and Art.biome != "desert" else (Color(0.40, 0.345, 0.235) if not Art.winter else Color(0.42, 0.43, 0.40)); var P := Vector3(-0.7, y, 0.75); var rnd := RandomNumberGenerator.new(); rnd.seed = 11
+			round_tent(m, P, 5.4, 5.0, 2.85, cl); Bases.bags(m, Vector3(-3.95, y, -1.6), Vector3(-3.95, y, 3.1), 2); Bases.bags(m, Vector3(-3.7, y, 3.35), Vector3(2.2, y, 3.35), 2)
+			var w0 := cl.darkened(0.08); var at := func(u: float, v: float) -> Vector3: return P + Vector3((u - 0.5) * 3.3, 2.30 - 0.42 * v - 0.13 * sin(PI * u) * sin(PI * minf(v * 1.1, 1.0)) - 0.05 * absf(sin(PI * u * 2.0)) * v, -2.45 - v * 1.95)      # awning over the door, sagging between its ropes
+			var nn0 := 10 if l == 0 else 3; var fr := m.V.size(); m.paint(w0, 0.96)
+			for i in nn0: for k in nn0: var q := [at.call(float(i) / nn0, float(k) / nn0), at.call(float(i + 1) / nn0, float(k) / nn0), at.call(float(i + 1) / nn0, float(k + 1) / nn0), at.call(float(i) / nn0, float(k + 1) / nn0)]; var nn: Vector3 = (q[3] - q[0]).cross(q[1] - q[0]).normalized(); nn = nn if nn.y > 0.0 else -nn; m.quad(q[0], q[1], q[2], q[3], nn); m.quad(q[0] - nn * 0.012, q[1] - nn * 0.012, q[2] - nn * 0.012, q[3] - nn * 0.012, -nn, w0.darkened(0.3))
+			m.smooth(fr, 0.6); Armory.redcross(m, P + Vector3(0, 2.07, -3.45), 0.95, Basis(Vector3.RIGHT, -0.23))
+			for s in [-1.0, 1.0]:
+				var top: Vector3 = at.call(0.5 + s * 0.5, 1.0); m.paint(wood(), 0.85).cyl(Vector3(top.x, y, top.z), top + Vector3(0, 0.16, 0), 0.035, 0.030, 7); m.paint(Color(0.45, 0.41, 0.30), 0.9); m.cyl(top + Vector3(0, 0.12, 0), Vector3(top.x + s * 1.0, y, top.z - 0.75), 0.011, 0.011, 4, false); m.paint(wood().darkened(0.3), 0.9).box(Vector3(top.x + s * 1.0, y + 0.07, top.z - 0.75), Vector3(0.05, 0.22, 0.05))
+			for i in 5:                                        # stretchers laid out ready
+				var p := Vector3(1.35 + i * 0.66, y + 0.17, -2.25 + 0.05 * sin(i * 2.0)); var tw := Basis(Vector3.UP, 0.05 * sin(i * 4.0 + 1.0)); T(m, tw, p); m.paint(wood().lightened(0.1), 0.8); for s in [-1.0, 1.0]: m.cyl(Vector3(s * 0.27, 0, -1.08), Vector3(s * 0.27, 0, 1.08), 0.02, 0.02, 6)
+				m.paint(Color(0.44, 0.085, 0.035).darkened(0.12 * (i % 2)), 0.95).box(Vector3(0, -0.012, 0), Vector3(0.52, 0.022, 1.74), 0.004); m.paint(Models.STEEL, 0.5, 0.6); for q in 4: m.box(Vector3((q % 2) * 0.54 - 0.27, -0.09, (q / 2) * 1.3 - 0.65), Vector3(0.03, 0.15, 0.05)); O(m)
+				if i == 1 or i == 4: T(m, tw, p); m.paint(Color(0.50, 0.49, 0.44), 0.95).box(Vector3(0, 0.05, 0.55), Vector3(0.44, 0.09, 0.42), 0.03); m.paint(Color(0.24, 0.25, 0.17), 0.95).box(Vector3(0, 0.045, -0.18), Vector3(0.50, 0.07, 0.98), 0.03); O(m)
+			for q in [[2.95, 0.30, 0.6, 0.10], [3.65, 0.30, 0.45, -0.15], [3.05, 0.80, 0.62, 0.35], [3.75, 0.30, 1.35, 0.05], [3.0, 0.30, 1.5, 0.6]]:      # green boxes with the sign of first aid
+				T(m, Basis(Vector3.UP, q[3]), Vector3(q[0], y + q[1] - 0.05, q[2])); m.paint(Color(0.10, 0.145, 0.07), 0.75).box(Vector3.ZERO, Vector3(0.62, 0.46, 0.44), 0.02); m.paint(Color(0.60, 0.59, 0.56), 0.8).box(Vector3(0, 0.0, -0.225), Vector3(0.24, 0.24, 0.01)); m.box(Vector3(0, 0.234, 0), Vector3(0.24, 0.01, 0.24)); m.paint(Color(0.02, 0.27, 0.085), 0.7)
+				m.box(Vector3(0, 0, -0.232), Vector3(0.17, 0.055, 0.01)); m.box(Vector3(0, 0, -0.232), Vector3(0.055, 0.17, 0.01)); m.box(Vector3(0, 0.241, 0), Vector3(0.17, 0.01, 0.055)); m.box(Vector3(0, 0.241, 0), Vector3(0.055, 0.01, 0.17)); m.paint(Models.STEEL, 0.5, 0.6); for s in [-1.0, 1.0]: m.box(Vector3(s * 0.17, 0.12, -0.235), Vector3(0.05, 0.07, 0.02)); O(m)
+			for i in 3: m.paint([Color(0.05, 0.22, 0.10), Color(0.50, 0.50, 0.47), Color(0.05, 0.22, 0.10)][i], 0.4, 0.5).lathe(Vector3(2.55 + i * 0.32, y, 2.85), Vector3.UP, [[0, 0.13], [1.1, 0.13], [1.25, 0.06], [1.35, 0.045], [1.42, 0.07], [1.45, 0.0]], 12)
+			m.paint(Color(0.15, 0.17, 0.10), 0.7, 0.2).box(Vector3(3.7, y + 0.42, 2.7), Vector3(0.95, 0.72, 0.75), 0.04); m.paint(DARK, 0.8); m.pipe([Vector3(3.25, y + 0.5, 2.5), Vector3(2.75, y + 0.35, 2.3), Vector3(2.0, y + 0.45, 2.2)], 0.12, 8); if l == 0: for i in 6: m.box(Vector3(3.45 + i * 0.1, y + 0.45, 2.32), Vector3(0.05, 0.4, 0.02))      # heater with its hose into the tent
+			for s in [-1.0, 1.0]: Bases.bags(m, Vector3(s * 4.0 if s < 0.0 else 4.15, y, -3.1), Vector3(s * 4.0 if s < 0.0 else 4.15, y, -1.9 if s < 0.0 else -0.9), 2)
+			if l == 0: for i in 3: m.paint(Color(0.52, 0.52, 0.49), 0.95).box(Vector3(-3.15 + i * 0.34, y + 0.10 + 0.05 * (i % 2), -2.35), Vector3(0.30, 0.18, 0.42), 0.04)       # folded sheets
+			m.team().box(P + Vector3(0, 2.52, -2.56), Vector3(0.9, 0.18, 0.04)); Bases.banner(m, Vector3(-4.0, y, -3.15), 3.9)
+
+## Half-round tent of cloth over hoops, with seams, laced ends, windows and guy ropes. Its door looks to -Z.
+static func round_tent(m: MeshKit, p: Vector3, w: float, d: float, h: float, c: Color) -> void:
+	var hi: bool = m.lod == 0; var na := 14 if hi else 7; var bays := 5; var sub := 6 if hi else 1; var nz := bays * sub; var fr := m.V.size()
+	var pt := func(a: float, k: float) -> Vector3: var t := PI * a; var hoop := absf(sin(PI * k * bays)); var q := 1.0 - 0.030 * hoop; return p + Vector3(-cos(t) * w * 0.5 * q * (1.0 + 0.05 * sin(t)), pow(sin(t), 0.78) * h * q, lerpf(-d * 0.5, d * 0.5, k))
+	for k in nz:
+		for i in na:
+			var a: Vector3 = pt.call(float(i) / na, float(k) / nz); var b: Vector3 = pt.call(float(i + 1) / na, float(k) / nz); var e: Vector3 = pt.call(float(i + 1) / na, float(k + 1) / nz); var g: Vector3 = pt.call(float(i) / na, float(k + 1) / nz); var nn := (e - a).cross(b - a).normalized(); nn = nn if nn.dot((a + e) * 0.5 - p) > 0.0 else -nn
+			m.paint(c.darkened(0.04 * ((k / sub * 2 + i / 3) % 3)), 0.97); m.quad(a, b, e, g, nn)
+	m.smooth(fr, 0.6); fr = m.V.size()
+	for s in [0.30, 0.70]:                                     # white patch with a green cross, sewn onto the round roof
+		var g := 10 if hi else 5; var at := func(i: int, k: int) -> Vector3: var v: Vector3 = pt.call(s + (float(i) / g - 0.5) * 0.20, 0.5 + (float(k) / g - 0.5) * 0.30); return v + (v - p).normalized() * 0.03
+		for i in g: for k in g:
+			var u := absf((i + 0.5) / g - 0.5); var v := absf((k + 0.5) / g - 0.5); var a: Vector3 = at.call(i, k); var b: Vector3 = at.call(i + 1, k); var e: Vector3 = at.call(i + 1, k + 1); var o: Vector3 = at.call(i, k + 1); var nn := (e - a).cross(b - a).normalized(); nn = nn if nn.dot(a - p) > 0.0 else -nn
+			m.paint(Color(0.02, 0.27, 0.085) if (u < 0.11 and v < 0.38) or (v < 0.11 and u < 0.38) else Color(0.66, 0.65, 0.62), 0.9); m.quad(a, b, e, o, nn)
+	m.smooth(fr, 0.6)
+	if hi:
+		m.paint(c.darkened(0.22), 0.95)
+		for k in bays + 1:
+			var q := []; for i in na + 1: var v: Vector3 = pt.call(float(i) / na, clampf(float(k) / bays, 0.004, 0.996)); q.append(v + (v - p).normalized() * 0.004)
+			m.pipe(q, 0.032, 5)
+		m.paint(c.darkened(0.16), 0.95)
+		for a in [0.24, 0.76]:
+			var q := []; for k in nz + 1: q.append(pt.call(a, float(k) / nz) + Vector3(0, 0.006, 0))
+			m.pipe(q, 0.014, 4)
+		for s in [-1.0, 1.0]:
+			m.paint(c.darkened(0.10), 0.96).box(p + Vector3(s * (w * 0.5 + 0.02), 0.07, 0), Vector3(0.20, 0.14, d), 0.05)          # skirt weighed down with earth
+			for k in bays:
+				var z := -d * 0.5 + (k + 0.5) * d / bays; T(m, Basis(Vector3.BACK, s * 0.20), p + Vector3(s * (w * 0.5 - 0.035), 1.05, z)); m.paint(c.darkened(0.30), 0.95).box(Vector3.ZERO, Vector3(0.05, 0.50, 0.62), 0.01); m.still(2); m.paint(Color(0.05, 0.05, 0.05), 0.5).box(Vector3(s * 0.012, 0, 0), Vector3(0.05, 0.38, 0.50)); m.still(); m.paint(c.lightened(0.05), 0.96).cyl(Vector3(s * 0.03, 0.30, -0.33), Vector3(s * 0.03, 0.30, 0.33), 0.055, 0.055, 7); O(m)
+			m.paint(Color(0.45, 0.41, 0.30), 0.9); for k in bays + 1: var z := -d * 0.5 + k * d / bays; m.cyl(p + Vector3(s * w * 0.46, h * 0.66, z), p + Vector3(s * (w * 0.5 + 0.55), 0.0, z), 0.010, 0.010, 4, false); m.box(p + Vector3(s * (w * 0.5 + 0.55), 0.06, z), Vector3(0.04, 0.18, 0.04))
+	for sz in [-1.0, 1.0]:                                     # laced ends; the front one is rolled open
+		var row := []; for i in na + 1: row.append(pt.call(float(i) / na, 0.0 if sz < 0.0 else 1.0))
+		var door := 0.95 if sz < 0.0 else 0.0; m.paint(c.darkened(0.12), 0.97)
+		for i in na:
+			var a: Vector3 = row[i]; var b: Vector3 = row[i + 1]; var ax := a.x - p.x; var bx := b.x - p.x
+			if door > 0.0 and absf(ax) < door + 0.02 and absf(bx) < door + 0.02: m.quad(Vector3(a.x, p.y + 1.98, a.z), Vector3(b.x, p.y + 1.98, b.z), b, a, Vector3(0, 0, sz)); continue
+			if door > 0.0: ax = signf(ax if absf(ax) > absf(bx) else bx) * maxf(absf(ax), door); bx = signf(ax) * maxf(absf(bx), door)
+			var lo := p.y; m.quad(Vector3(p.x + ax, lo, a.z), Vector3(p.x + bx, lo, b.z), Vector3(p.x + bx, maxf(b.y, lo), b.z), Vector3(p.x + ax, maxf(a.y, lo), a.z), Vector3(0, 0, sz))
+		if door > 0.0:
+			var z := p.z - d * 0.5; m.still(2); m.paint(Color(0.045, 0.043, 0.038), 1.0).quad(Vector3(p.x - door, p.y, z + 0.35), Vector3(p.x + door, p.y, z + 0.35), Vector3(p.x + door, p.y + 1.98, z + 0.35), Vector3(p.x - door, p.y + 1.98, z + 0.35), Vector3(0, 0, -1)); m.still()
+			for s in [-1.0, 1.0]: m.paint(c.lightened(0.04), 0.96).cyl(Vector3(p.x + s * door, p.y + 0.04, z - 0.05), Vector3(p.x + s * (door - 0.04), p.y + 2.0, z - 0.05), 0.115, 0.085, 9); m.paint(c.darkened(0.35), 0.9); for q in [0.5, 1.2, 1.8]: m.cyl(Vector3(p.x + s * (door - 0.02), p.y + q, z - 0.05), Vector3(p.x + s * (door - 0.02), p.y + q + 0.05, z - 0.05), 0.125, 0.125, 9)
+		elif hi: m.paint(c.darkened(0.32), 0.95); m.box(Vector3(p.x, p.y + 1.1, p.z + d * 0.5 + 0.01), Vector3(0.05, 2.1, 0.02)); for i in 9: m.box(Vector3(p.x, p.y + 0.2 + i * 0.22, p.z + d * 0.5 + 0.02), Vector3(0.18, 0.025, 0.02))
 const GLASS2 := Color(0.03, 0.04, 0.05)
 
 static func whips(m: MeshKit, p: Vector3, n: int) -> void:

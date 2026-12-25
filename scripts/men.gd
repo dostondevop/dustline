@@ -18,7 +18,7 @@ static func ready() -> void:
 	im.convert(Image.FORMAT_RGBAF); raw = im.get_data().to_float32_array()
 
 const HATS := {"us_recon": "boonie", "us_raven": "cap", "cn_lin": "cap", "nu_marksman": "hood", "nu_eira": "wool", "uz_tomaris": "wrap"}
-const ARMS := {"us_recon": "sniper", "nu_marksman": "sniper", "nu_eira": "sniper", "uz_tomaris": "sniper", "us_raven": "short", "medic": "short", "cn_rifles": "pup", "cn_lin": "pup", "us_rifles": "scoped", "nu_jaeger": "scoped", "us_javelin": "jav", "cn_at": "arrow", "nu_at": "gustav"}
+const ARMS := {"us_recon": "sniper", "nu_marksman": "sniper", "nu_eira": "sniper", "uz_tomaris": "sniper", "us_raven": "short", "medic": "short", "bearer": "none", "cn_rifles": "pup", "cn_lin": "pup", "us_rifles": "scoped", "nu_jaeger": "scoped", "us_javelin": "jav", "cn_at": "arrow", "nu_at": "gustav"}
 static func nat(n: String) -> String: return {"us": "usa", "cn": "china", "nu": "nordic"}.get(n.get_slice("_", 0), "" if n == "medic" else "uz")
 static func hold(k: String) -> String: return {"rpg": "rpg", "us_javelin": "rpg", "cn_at": "rpg", "nu_at": "rpg", "droneop": "pad"}.get(k, "rifle")
 static func clip(k: String, n: String) -> Array: return clips[hold(k) + "_" + n]
@@ -43,6 +43,7 @@ static func on(m: MeshKit, b: int, b2 := -1, w := 1.0) -> MeshKit: m.turn(9, Vec
 static func build(n: String, l: int) -> ArrayMesh:
 	ready(); var m := MeshKit.new(l); m.men = true; var c := pal(n); skin(m, bodies[mini(l, 1)], c); kit(m, n, c, l == 0); on(m, GUN)
 	match ARMS.get(n, hold(n)):
+		"none": pass
 		"jav", "arrow", "gustav": tube(m, c, l == 0, ARMS[n])
 		"sniper": sniper(m, c, l == 0)
 		"pup": pup(m, c, l == 0)
@@ -155,8 +156,13 @@ static func hat(m: MeshKit, k: String, c: Dictionary, o: Vector3, hi: bool) -> v
 
 ## Things only one kind of soldier carries.
 static func gear(m: MeshKit, n: String, c: Dictionary, hi: bool) -> void:
-	var g := girth(1.27); var bz := g.z + g.y; var fz := g.z - g.y; var white := Color(0.60, 0.59, 0.56); var red := Color(0.48, 0.02, 0.02)
+	var g := girth(1.27); var bz := g.z + g.y; var fz := g.z - g.y; var white := Color(0.60, 0.59, 0.56); var red := Color(0.02, 0.25, 0.08)
 	match n:
+		"bearer":                                              # white cloth with a green cross on chest and back
+			on(m, CHEST); for s in [-1.0, 1.0]: var z: float = bz + 0.20 if s > 0.0 else fz - 0.105; m.paint(white, 0.95).box(Vector3(0, 1.31, z), Vector3(0.30, 0.34, 0.014), 0.004); m.paint(red, 0.85).box(Vector3(0, 1.31, z + s * 0.009), Vector3(0.21, 0.062, 0.008)); m.box(Vector3(0, 1.31, z + s * 0.009), Vector3(0.062, 0.21, 0.008))
+			on(m, HEAD); var o := Vector3(0, 1.735, 0.020); m.paint(white, 0.9).box(o + Vector3(0, 0.137, 0.0), Vector3(0.105, 0.012, 0.105), 0.004); m.paint(red, 0.8).box(o + Vector3(0, 0.145, 0.0), Vector3(0.082, 0.006, 0.024)); m.box(o + Vector3(0, 0.145, 0.0), Vector3(0.024, 0.006, 0.082))
+			for a in [[ARML, -1.0], [ARMR, 1.0]]: on(m, a[0]); m.paint(white, 0.95).cyl(Vector3(a[1] * 0.262, 1.363, 0.030), Vector3(a[1] * 0.305, 1.314, 0.030), 0.078, 0.076, 12, false)
+			on(m, HIPS, SPINE, 0.6); m.paint(Color(0.16, 0.18, 0.10), 0.9).box(Vector3(0.20, 0.98, 0.05), Vector3(0.10, 0.17, 0.20), 0.03)
 		"medic":
 			on(m, CHEST); m.paint(white, 0.9).box(Vector3(0, 1.30, bz + 0.182), Vector3(0.15, 0.15, 0.012), 0.004); m.paint(red, 0.8).box(Vector3(0, 1.30, bz + 0.190), Vector3(0.10, 0.034, 0.008)); m.box(Vector3(0, 1.30, bz + 0.190), Vector3(0.034, 0.10, 0.008))
 			on(m, HEAD); var o := Vector3(0, 1.735, 0.020); for s in [-1.0, 1.0]: m.paint(white, 0.9).ball(o + Vector3(s * 0.092, 0.040, 0.0), Vector3(0.026, 0.034, 0.036), 10); m.paint(red, 0.8).box(o + Vector3(s * 0.116, 0.042, 0.0), Vector3(0.008, 0.012, 0.038)); m.box(o + Vector3(s * 0.116, 0.042, 0.0), Vector3(0.008, 0.038, 0.012))
@@ -176,6 +182,16 @@ static func gear(m: MeshKit, n: String, c: Dictionary, hi: bool) -> void:
 		"us_rifles", "cn_rifles", "rifle":
 			on(m, HIPS, SPINE, 0.6); if hi: var h := girth(1.03); m.paint(Color(0.12, 0.14, 0.08), 0.6, 0.2); for i in 2: m.cyl(Vector3(-h.x + 0.03 + i * 0.05, 0.96, h.z - h.y - 0.04), Vector3(-h.x + 0.03 + i * 0.05, 1.04, h.z - h.y - 0.04), 0.022, 0.022, 10)      # grenades
 			on(m, CHEST); if hi and n == "rifle": m.paint(Color(0.05, 0.20, 0.24), 0.95).box(Vector3(0.0, 1.475, bz + 0.03), Vector3(0.16, 0.05, 0.05), 0.02)
+## Stretcher: two poles, cloth, straps. Lies along Z, the cloth at height 0.
+static func litter(l: int) -> ArrayMesh:
+	var m := MeshKit.new(l); var cloth := Color(0.30, 0.31, 0.20) if not Art.winter else Color(0.44, 0.44, 0.38)
+	for s in [-1.0, 1.0]:
+		m.paint(Color(0.33, 0.24, 0.14), 0.75).cyl(Vector3(s * 0.285, 0.0, -1.22), Vector3(s * 0.285, 0.0, 1.22), 0.020, 0.020, 8); m.paint(Color(0.05, 0.05, 0.05), 0.8); for z in [-1.0, 1.0]: m.cyl(Vector3(s * 0.285, 0.0, z * 1.06), Vector3(s * 0.285, 0.0, z * 1.23), 0.025, 0.025, 8); m.paint(Models.STEEL, 0.5, 0.6).box(Vector3(s * 0.285, -0.065, z * 0.72), Vector3(0.03, 0.12, 0.06), 0.008); m.paint(Color(0.05, 0.05, 0.05), 0.8)
+	var n := 8 if l == 0 else 3; var dip := func(i: int) -> float: var x := (float(i) / n - 0.5) * 2.0; return -0.055 * (1.0 - x * x) + 0.012
+	for i in n: m.paint(cloth.darkened(0.05 * (i % 2)), 0.96).quad(Vector3((float(i) / n - 0.5) * 0.57, dip.call(i), -0.93), Vector3((float(i + 1) / n - 0.5) * 0.57, dip.call(i + 1), -0.93), Vector3((float(i + 1) / n - 0.5) * 0.57, dip.call(i + 1), 0.93), Vector3((float(i) / n - 0.5) * 0.57, dip.call(i), 0.93), Vector3.UP)
+	m.paint(cloth.darkened(0.25), 0.96).box(Vector3(0, -0.062, 0), Vector3(0.50, 0.006, 1.84)); m.paint(Color(0.60, 0.17, 0.025), 0.85); for z in [-0.42, 0.40]: m.box(Vector3(0, -0.020, z), Vector3(0.60, 0.012, 0.055), 0.004)
+	m.paint(cloth.lightened(0.18), 0.96).box(Vector3(0, 0.012, 0.74), Vector3(0.40, 0.05, 0.26), 0.02); m.paint(Color(0.60, 0.59, 0.56), 0.9).box(Vector3(0, -0.036, -0.72), Vector3(0.17, 0.008, 0.17)); m.paint(Color(0.02, 0.25, 0.08), 0.8).box(Vector3(0, -0.030, -0.72), Vector3(0.125, 0.006, 0.040)); m.box(Vector3(0, -0.030, -0.72), Vector3(0.040, 0.006, 0.125))
+	return m.done()
 static func wood_() -> Color: return Color(0.20, 0.13, 0.075)
 
 ## Suit of torn cloth and grass: scraps hang from the body and move with it.

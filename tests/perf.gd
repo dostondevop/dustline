@@ -10,7 +10,7 @@ func _ready() -> void:
 		var h: Vector2 = w.players[i].home; var l: Array[Unit] = []
 		for k in int(a.n): l.append(w.add_unit(kinds[k % 10], i, w.land.cell_mid(w.land.free_cell(w.land.cell(h * 0.75 + Vector2((k % 8 - 4) * 5.0, (k / 8 - 3) * 5.0))))))
 		w.refresh(); w.order_move(l, h * (0.6 if i == 0 else 0.5), true)
-	P0.cam.at = w.players[0].home * 0.8; P0.cam.dist = float(a.dist); P0.cam.want = float(a.dist)
+	P0.cam.at = w.land.towns_at[int(a.town)] if a.has("town") else w.players[0].home * 0.8; P0.cam.dist = float(a.dist); P0.cam.want = float(a.dist)
 	if int(a.step) >= 0:
 		var st := Steady.new(); st.look = w.look; st.land = w.land; w.add_child(st); st.use(int(a.step)); st.vp = get_viewport().get_viewport_rid(); st._log(100.0)
 	for i in int(a.at): await get_tree().process_frame

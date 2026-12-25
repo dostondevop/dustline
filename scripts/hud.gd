@@ -39,6 +39,7 @@ const TIPS := [["generator", "Select your builder and build: %s"], ["depot", "Cl
 var works := false            # builder: buildings or field works
 var pw_open := false
 
+func _init() -> void: say_box.set_corner_radius_all(7); say_box.set_border_width_all(1); say_box.border_color = Color(0.9, 0.88, 0.75, 0.16)
 func setup(play: Play) -> void:
 	g = play; w = g.w; layer = 5; process_mode = PROCESS_MODE_ALWAYS
 	feed.material = ShaderMaterial.new(); feed.material.shader = load("res://shaders/feed.gdshader"); feed.set_anchors_preset(Control.PRESET_FULL_RECT); feed.mouse_filter = Control.MOUSE_FILTER_IGNORE; feed.visible = false; add_child(feed)
@@ -196,6 +197,7 @@ func _facts(e: Ent) -> String:
 	if wp.has("dmg"): l.append(Lang.f("Damage %d", roundi(wp.dmg * e.vet().dmg * e.m_dmg * wp.get("burst", 1)))); l.append(Lang.f("Range %d m", roundi(wp.range * e.m_rng if e.kind != "droneop" else e.drone_range())))
 	if e is Unit: l.append(Lang.f("Speed %d km/h", roundi(e.data.speed * 3.6)))
 	l.append(Lang.f("Sight %d m", roundi(w.sight_of(e))))
+	if e is Building and e.data.has("teams") and e.team == w.me: l.append(Lang.f("Stretcher teams %d of %d", [w.ents.filter(func(x): return x is Unit and x.kind == "bearer" and x.team == e.team and x.p2.distance_to(e.p2) < Care.REACH).size(), e.data.teams])); l.append(Lang.f("In bed %d of %d", [Care.people(e).size(), e.data.ward]))
 	if e.downs > 0: l.append(Lang.f("Kills %d", e.downs))
 	var out := ""; for i in l.size(): out += ("\n" if i % 3 == 0 else "    ") + l[i]
 	return out
@@ -295,7 +297,7 @@ func _overlay() -> void:
 			n += 1; if n > 5: break
 			_circle(e.p2, rg, Color(1, 1, 1, 0.28)); if e.weap.has("min"): _circle(e.p2, e.weap.min, Color(1, 0.4, 0.3, 0.3))
 	if g.sel.size() == 1 and g.sel[0] is Building:
-		var b: Building = g.sel[0]; _rect(b.p2, b.data.size + Vector2(1, 1), b.rotation.y, Color(0.75, 0.95, 1.0, 0.9))
+		var b: Building = g.sel[0]; _rect(b.p2, b.data.size + Vector2(1, 1), b.rotation.y, Color(0.75, 0.95, 1.0, 0.9)); if b.data.has("teams") and b.done: _circle(b.p2, Care.REACH, Color(0.45, 1.0, 0.5, 0.45))
 		if b.rally != Vector2.INF: var a := cam.unproject_position(b.position); var c := cam.unproject_position(w.land.pos3(b.rally)); over.draw_dashed_line(a, c, Color(1, 1, 1, 0.5), 1.5, 8); over.draw_circle(c, 5, UI.GREEN)
 	for m in g.marks: _circle(m[0], 0.6 + m[1] * 2.6, Color(m[2], m[1] * 2.0))
 	if g.drag: var r := Rect2(g.d0, g.d1 - g.d0).abs(); over.draw_rect(r, Color(0.7, 0.9, 1.0, 0.10)); over.draw_rect(r, Color(0.8, 0.95, 1.0, 0.8), false, 1.2)
@@ -305,6 +307,7 @@ func _overlay() -> void:
 func _ic(e: Ent) -> String: return e.kind if not (e is Building) or e.civ or Icons.tex.has(e.kind) and e.kind == e.mdl else e.kind + "@" + e.mdl
 func flip() -> void: works = not works; sig = ""
 
+var say_box := StyleBoxFlat.new()
 ## Small marks: wounded men with their time, incoming drones, hidden own units, superweapon clocks, unspent orders.
 func _signs() -> void:
 	var cam := g.cam; var f := UI.theme.default_font
@@ -322,6 +325,11 @@ func _signs() -> void:
 		elif e.cloaked and ours and not e.is_b and (e.sel or cam.dist < 90.0):
 			var p := cam.unproject_position(e.position + Vector3(0, 2.7 if e.armor == "infantry" else 4.0, 0)); over.draw_arc(p, 6.0, PI * 1.15, PI * 1.85, 10, Color(0.8, 0.95, 1.0, 0.9), 2.0); over.draw_circle(p + Vector2(0, -3.4), 2.0, Color(0.8, 0.95, 1.0, 0.9)); over.draw_line(p + Vector2(-6, 2), p + Vector2(6, -8), Color(0.8, 0.95, 1.0, 0.9), 1.6)
 		if e is Building and e.cap > 0.02: var p := cam.unproject_position(e.position + Vector3(0, e.height_top() + 2.0, 0)); over.draw_arc(p, 16.0, -PI / 2, -PI / 2 + TAU * e.cap, 32, w.colors[e.cap_by].lightened(0.4), 5.0)
+	for q in w.bubbles:                                    # what men shout
+		var left: float = 2.9 - (w.time - q.t); if left <= 0.0 or not is_instance_valid(q.u) or q.u.dead or not q.u.visible or q.u.hid or cam.dist > 150.0: continue
+		var p3: Vector3 = q.u.position + Vector3(0, 2.6 if q.u.down <= 0.0 else 1.7, 0); if cam.is_position_behind(p3): continue
+		var tx := Lang.t(q.s); var wd := f.get_string_size(tx, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x; var p := cam.unproject_position(p3); var al := clampf(left * 3.0, 0.0, 1.0); var rc := Rect2(p + Vector2(-wd * 0.5 - 8.0, -34.0), Vector2(wd + 16.0, 23.0))
+		say_box.bg_color = Color(0.03, 0.035, 0.03, 0.72 * al); over.draw_style_box(say_box, rc); over.draw_colored_polygon(PackedVector2Array([p + Vector2(-5, -11.5), p + Vector2(5, -11.5), p + Vector2(0, -5)]), say_box.bg_color); over.draw_string(f, rc.position + Vector2(8, 16.5), tx, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(0.96, 0.95, 0.88, al))
 	var y := 0
 	for e in w.ents:
 		if not (e is Building) or not e.done or not e.data.has("super"): continue

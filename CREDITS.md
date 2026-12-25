@@ -17,7 +17,7 @@ The game sounds are mixed from these recordings; engines, rotors, drones and int
 
 ## Movement of the soldiers
 Walking, running, crouching, falling: the data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217. It is free to use.
-BVH conversion by Bruce Hahne (cgspeed.com), copy from https://github.com/una-dinosauria/cmu-mocap. Aiming, digging, crawling and other poses were added for this game.
+BVH conversion by Bruce Hahne (cgspeed.com), copy from https://github.com/una-dinosauria/cmu-mocap. Aiming, digging, crawling, dragging, carrying a stretcher and other poses were added for this game.
 
 ## Voices
 - Custom voices: the game can also play sound files the player puts in a "voices" folder next to the program. Those files are the player’s own; they are not part of the game and are not distributed with it.

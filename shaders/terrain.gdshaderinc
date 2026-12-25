@@ -96,12 +96,13 @@ void fragment() {
 		float calm = open * (1.0 - smoothstep(0.15, 0.55, m.r)); c.rgb = mix(c.rgb, mix(vec3(0.66, 0.655, 0.655), vec3(0.75, 0.735, 0.715), smoothstep(0.3, 0.7, big.b * 0.7 + mid.g * 0.3)) * (0.93 + 0.16 * lu), 0.95 * calm);
 		wave = (vec2(big.g, big.b) - 0.5) * 0.5 * calm; c.a = mix(c.a, 0.78, calm);
 	} else c.rgb = mix(lu * vec3(1.10, 0.99, 0.82), c.rgb, 0.85);
-	vec2 tuv = p / (2.0 * map_half) + 0.5; vec2 tk = texture(track_tex, tuv).rg * inside * (1.0 - 0.85 * smoothstep(0.2, 0.6, m2.r)); vec2 dent = vec2(0.0);
+	vec2 tuv = p / (2.0 * map_half) + 0.5; vec3 tv = texture(track_tex, tuv).rgb * inside; vec2 tk = tv.rg * (1.0 - 0.85 * smoothstep(0.2, 0.6, m2.r)); vec2 dent = vec2(0.0);
 	if (tk.r + tk.g > 0.01) {                             // ruts and footprints
 		vec3 press = snow > 0.5 ? vec3(0.66, 0.71, 0.80) : (green > 0.5 ? vec3(0.62, 0.53, 0.42) : vec3(0.76, 0.66, 0.54));
 		c.rgb *= mix(vec3(1.0), press, min(tk.r, 1.0)); c.rgb *= 1.0 + tk.g * (snow > 0.5 ? 0.16 : 0.10); if (green > 0.5) c.rgb = mix(c.rgb, vec3(0.115, 0.088, 0.055) * (0.6 + lu * 3.0), tk.r * 0.6);
 		if (gfx > 0.5 && near > 0.0) { vec2 e = texture(track_tex, tuv + vec2(track_px, 0.0)).rg; vec2 f = texture(track_tex, tuv + vec2(0.0, track_px)).rg; float h0 = tk.g - tk.r; dent = vec2((e.g - e.r) - h0, (f.g - f.r) - h0) * -0.75 * near; }
 	}
+	if (tv.b > 0.02) { float bl = smoothstep(0.10, 0.62, tv.b * (0.45 + 1.1 * texture(noise_tex, p * 0.43).g)); c.rgb = mix(c.rgb, (snow > 0.5 ? vec3(0.20, 0.018, 0.016) : vec3(0.075, 0.011, 0.008)) * (0.75 + lu), bl * 0.74); c.a = mix(c.a, 0.45, bl * 0.7); }
 	w = clamp(m.g * 1.25 - 0.25 * mid.r, 0.0, 0.96);
 	if (w > 0.02) { vec3 v = textureGrad(tex_a, vec3(p * 0.21, 19.0), dx * 0.21, dy * 0.21).rgb; c.rgb = mix(c.rgb, v * 0.34, w); c.a = mix(c.a, 0.95, w); }
 #ifdef DUG

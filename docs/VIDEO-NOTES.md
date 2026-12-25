@@ -14,8 +14,8 @@ direction, vision view, armour by side; pause with orders (alone); groups; rally
 | 1 | **Trenches as lines** | 05, 01 | **Done in 6.2** (`dig.gd`): drag a line, zigzag, straight, free or ring; pieces join at any angle, men walk inside; fire trench and narrow communication trench |
 | 2 | **Things joined to a trench** | 05 | Real round foxholes and nets over trenches: done in 6.2. Open: dugout room at the edge; machine gun nest with sandbags; bunker on the line; net over it that stops one drone and is then torn |
 | 3 | **Tank position** | 05, 03 | A ramp for one vehicle: hull hidden, good against rockets, but it is a fixed target for artillery |
-| 4 | **Wounds you can see** | 07 | Limping below half health, crawling to cover, bandaging oneself (about 10 s), a comrade helps (11 s, a medic 5 s). The bleeding clock stops while someone helps |
-| 5 | **Rescue under fire** | 07 | Smoke towards the enemy first, then drag the man into cover. Stretcher pairs. Ground ambulance with a waiting place, four wounded |
+| 4 | **Wounds you can see** | 07 | **Done in 6.5** (`care.gd`): limping below 40 % health, crawling to cover with a trail, bandaging oneself, a comrade helps (10 s, a medic 5 s). The bleeding clock stops while someone helps |
+| 5 | **Rescue under fire** | 07 | **Done in 6.5:** smoke towards the enemy first, then the man is dragged into cover; two stretcher teams from the medical tent. Open: a ground ambulance with a waiting place, four wounded; two men carrying one between them |
 | 6 | **Soldiers with their own head** | 03, 01 | Move from cover to cover under fire, pinned for some seconds, different reaction times, smoke before an assault. Must stay quick to obey: the player likes Generals more than slow orders |
 | 7 | **Select everything** | 10 | One key for all army units on the screen, twice for the whole map; the same for aircraft and for one type |
 | 8 | **Waypoints** | 10, 11 | Hold a key and click a route; at the end guard an area |
@@ -62,6 +62,16 @@ Ultra must stay quick on a GTX 1650: measure each step with `test=perf`.
   poles, parked cars. A hit is a bright fireball of many orange and black lumps, white smoke arcs behind flying pieces, debris, dust along the ground; a wreck
   gives a tall leaning black column with flames at two openings. Smoke grenades are dense and white. Done in 6.4. Still missing here: long rows of trees along
   fields, ploughed brown fields, dirt lanes with rounded crossings, furniture in open rooms, big dust behind a rocket launcher, round outpost with a mast.
+- **Wounded** (07, parts 1 and 2): a weak man limps; at zero he lies, bleeds (about 104 s there, 60 s here), crawls to the nearest wall or trench and leaves a dark red
+  trail and a pool. Short words appear over the men. A comrade throws a small, very thick white smoke, pulls him backwards behind a wall and then treats him.
+  Men in a trench pull a wounded man in. A direct hit of a big weapon leaves nobody to save.
+- **Medical tent** (07): half-round olive tent with ribs, white patches with a green cross on roof and awning, stretchers in rows, boxes, flag pole,
+  sandbags, a net beside it. Stretcher men cannot be ordered, they fetch wounded up to 170 m away (120 m here). Done in 6.5, own design. We use a green cross: the red one is
+  a protected sign.
+- **Winter village** (07): wooden houses painted blue, green, yellow, with white carved window frames, dark shutters, white edge boards, brick chimneys, patchy snow on
+  the roof. Done in 6.5 (`Models._carve`, `_izba`). Still missing: black sheds, dry reeds, plough lines through snow, firs with snow on the branches.
+- **Rooms** (07): cut-open rooms with tiled floors, torn wallpaper, furniture, stairs, radiators. **Desert** (07): walls of pale stone blocks with broken tops, striped awnings,
+  square outposts of earth-filled barriers with a mast and a flag. Not done yet.
 - **Buildings** (01, 05): stains, cracks, moss on roofs, balconies, rooms with floors and furniture where a wall is gone.
 - **Explosions** (close-ups): flash, sparks, dark smoke, grey dust and debris one after the other, not one cloud.
 - **Light:** low warm sun, long soft shadows, blue shade. **Interface:** small dark see-through panels, thin lines.

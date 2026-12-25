@@ -42,6 +42,7 @@ const KITS := ["era", "cage", "rcws", "mast"]
 const UNITS := {
 	# everybody
 	"medic": {"base": "man", "name": "Medic", "cost": 250, "time": 6.0, "heal": 14.0, "medic": true, "speed": 5.0, "desc": "Saves wounded soldiers and heals everyone close by", "mix": 0.10},
+	"bearer": {"base": "man", "name": "Stretcher team", "cost": 150, "hp": 130.0, "speed": 5.2, "r": 0.9, "sight": 24.0, "cross": true, "ward": 1, "desc": "Two men from the medical tent. They fetch the wounded by themselves"},
 	# --- USA
 	"us_dozer": {"base": "car", "name": "Armoured dozer", "cost": 500, "hp": 440.0, "speed": 7.2, "turn": 1.9, "r": 2.7, "sight": 45.0, "from": "hq", "builder": true, "desc": "Builds and repairs"},
 	"us_truck": {"base": "car", "name": "Cargo truck", "cost": 450, "time": 7.0, "hp": 300.0, "speed": 9.5, "turn": 2.0, "r": 2.8, "sight": 38.0, "from": "depot", "haul": 5, "desc": "Eight wheels. Collects supplies by itself"},
@@ -126,7 +127,7 @@ const WEAPONS := {
 }
 
 const BUILDINGS := {
-	"medtent": {"name": "Medical tent", "cost": 500, "time": 9.0, "hp": 600.0, "power": 0, "size": Vector2(9, 7), "sight": 32.0, "needs": "barracks", "heal": 20.0, "desc": "Heals soldiers around it. Wounded men are carried here"},
+	"medtent": {"name": "Medical tent", "cost": 500, "time": 9.0, "hp": 600.0, "power": 0, "size": Vector2(9, 7), "sight": 32.0, "needs": "barracks", "heal": 20.0, "ward": 6, "teams": 2, "desc": "Heals soldiers around it. Two stretcher teams fetch the wounded from up to 120 m away"},
 	# USA
 	"us_ops": {"name": "Operations center", "cost": 2000, "time": 24.0, "hp": 1800.0, "power": -2, "size": Vector2(16, 13), "sight": 60.0, "needs": "factory", "tech": true, "aura": "link", "desc": "High technology. Links everybody around it"},
 	"us_hub": {"name": "Logistics hub", "cost": 2000, "time": 19.0, "hp": 1200.0, "power": -2, "size": Vector2(15, 13), "sight": 32.0, "needs": "us_ops", "income": [58, 5.0], "desc": "Earns $700 a minute"},

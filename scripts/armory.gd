@@ -102,8 +102,9 @@ static func stack(m: MeshKit, p: Vector3, h: float, r := 0.075) -> Vector3:
 static func star(m: MeshKit, p: Vector3, r: float, c: Color, b := Basis.IDENTITY) -> void:
 	T(m, b, p); m.paint(c, 0.6); for i in 5: var a := TAU * i / 5; var u := Vector3(sin(a), 0, -cos(a)) * r; var v := Vector3(sin(a + 0.628), 0, -cos(a + 0.628)) * r * 0.40; var q := Vector3(sin(a - 0.628), 0, -cos(a - 0.628)) * r * 0.40; m.tri(Vector3.ZERO, u, v, Vector3.UP); m.tri(Vector3.ZERO, u, q, Vector3.UP)
 	O(m)
+## Green cross on white, the sign for first aid.
 static func redcross(m: MeshKit, p: Vector3, s: float, b: Basis) -> void:
-	T(m, b, p); m.paint(Color(0.80, 0.80, 0.78), 0.6).box(Vector3.ZERO, Vector3(s, 0.012, s)); m.paint(Color(0.60, 0.02, 0.02), 0.6); m.box(Vector3(0, 0.008, 0), Vector3(s * 0.76, 0.012, s * 0.24)); m.box(Vector3(0, 0.0085, 0), Vector3(s * 0.24, 0.012, s * 0.76)); O(m)
+	T(m, b, p); m.paint(Color(0.80, 0.80, 0.78), 0.6).box(Vector3.ZERO, Vector3(s, 0.012, s)); m.paint(Color(0.02, 0.27, 0.085), 0.6); m.box(Vector3(0, 0.008, 0), Vector3(s * 0.76, 0.012, s * 0.24)); m.box(Vector3(0, 0.0085, 0), Vector3(s * 0.24, 0.012, s * 0.76)); O(m)
 
 # --- battle tanks and tracked vehicles ---------------------------------------------------------------------------------
 

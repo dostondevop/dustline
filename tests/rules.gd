@@ -282,6 +282,21 @@ func tactics() -> void:
 	print("vision view: one tank %.1f ms, 60 units %.1f ms, in %d parts of at most %.1f ms" % [one, all, parts, top / 1000.0]); t("vision view in parts is the same picture", pv.hits == whole[1] and pv.sees == whole[0]); t("each part is short", top < 8000, top)
 func _cell(f: PackedByteArray, p: Vector2) -> int: return f[int((p.y + Terrain.HALF) * 0.25) * w.land.fn + int((p.x + Terrain.HALF) * 0.25)]
 
+func rescue() -> void:
+	# crawling, dragging, smoke, the stretcher team, a direct hit
+	fresh(); w.wounded = true; clear_units(); var P := strip(Vector2(-100, 70), 46.0); var fw: Vector2 = (P[1] - P[0]).normalized(); var bk := w.add_building("bunker", 0, P[0] + fw * 14.0, atan2(-fw.x, -fw.y), true); w.refresh(); var foe := w.add_unit("rifle", 1, P[1]); foe.weap = {}; foe.hp = 9e5; foe.maxhp = 9e5
+	var m1 := w.add_unit("rifle", 0, P[0] + fw * 14.0 + fw.orthogonal() * 6.5); w._seen(); w.refresh(); w._foe_side(w.side[0]); m1.foe_at = fw; m1.last_hit = w.time; m1.fall(); var p0 := m1.p2; run(9)
+	t("a wounded man crawls into cover", m1.down > 0.0 and m1.p2.distance_to(p0) > 2.0 and (m1.p2 - bk.p2).dot(fw) < (p0 - bk.p2).dot(fw), [p0, m1.p2, bk.p2, m1.crawl_to]); w.gone(m1)
+	var m2 := w.add_unit("rifle", 0, P[0] + fw * 14.0 + fw.orthogonal() * 7.5); var h2 := w.add_unit("rifle", 0, P[0] + fw * 4.0 + fw.orthogonal() * 8.0); m2.foe_at = fw; m2.last_hit = w.time; m2.fall(); var sm := false; var dg := false
+	for i in 30 * 22: w.step(1.0 / 30); sm = sm or not w.smokes.is_empty(); dg = dg or h2.load_n == 2
+	t("a comrade throws smoke, drags him into cover and saves him", sm and dg and m2.down <= 0.0 and not m2.dead, [sm, dg, m2.down, m2.aid, h2.order, h2.phase]); w.gone(foe)
+	clear_units(); var tn := w.add_building("medtent", 0, P[0], 0.0, true); w.refresh(); run(0.5); t("the tent sends out a stretcher team", tn.crew.size() == 1, tn.crew.size()); var m3 := w.add_unit("rpg", 0, P[0] + fw * 34.0); w.wounded = true; m3.fall(); var rode := false; var bed := false
+	for i in 30 * 40: w.step(1.0 / 30); rode = rode or (m3.inside is Unit); bed = bed or m3.inside == tn
+	t("it carries him to the tent and he is healed there", rode and bed and m3.down <= 0.0 and not m3.dead and m3.inside == null and m3.hp > m3.maxhp * 0.7, [rode, bed, m3.down, m3.hp, tn.crew.size()]); t("two teams, nobody can order them", tn.crew.size() == 2 and not w.do_cmd(0, "move", [[tn.crew[0].id], P[1], false]))
+	var hits := 0; for i in 12: var u := w.add_unit("rifle", 0, P[1]); u.hp = 4.0; w.hurt(u, 70.0, "shell", 1, null, Vector2(0, 30)); if not u.dead: hits += 1
+	t("nobody survives a direct hit by a shell", hits == 0, hits); w.kill(tn, 1, null); run(1.0); t("without their tent they work on as medics", w.ents.filter(func(e): return e is Unit and e.kind == "bearer").is_empty() and w.ents.filter(func(e): return e is Unit and e.kind == "medic").size() >= 2)
+	w.gone(bk)
+
 func care() -> void:
 	# a soldier falls, a medic brings him back
 	fresh(); w.wounded = true; clear_units(); var L := strip(Vector2(-100, 70), 40.0); seed(4); var men := []
@@ -292,6 +307,7 @@ func care() -> void:
 	clear_units(); men = []; for i in 12: men.append(w.add_unit("rifle", 0, L[0] + Vector2(i % 4, i / 4) * 2.0))
 	for u in men: w.hurt(u, u.maxhp + 1.0, "bullet", 1, null)
 	run(60); t("without help they die", men.all(func(u): return not is_instance_valid(u) or u.dead or u.down <= 0.0), men.filter(func(u): return is_instance_valid(u) and u.down > 0.0).size())
+	rescue()
 	# riding in vehicles
 	rich("usa"); clear_units(); var st := w.add_unit("us_stryker", 0, L[0]); men = []; for i in 4: men.append(w.add_unit("us_rifles", 0, L[0] + Vector2(6, i * 1.5)))
 	w.refresh(); w.do_cmd(0, "enter", [men.map(func(u): return u.id), st.id]); run(8); t("soldiers get into the carrier", Shelter.people(st).size() == 4, Shelter.people(st).size()); st.give("move", L[1]); run(9); t("they travel with it", men.all(func(u): return is_instance_valid(u) and u.p2.distance_to(st.p2) < 5.0) and st.p2.distance_to(L[0]) > 15.0, [st.p2, L])

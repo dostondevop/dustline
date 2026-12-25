@@ -1,6 +1,8 @@
 class_name Building
 extends Ent
 var done := false
+var crew: Array = []             # stretcher teams of a medical tent
+var crew_t := 0.0
 var prog := 0.0
 var queue: Array[String] = []
 var qt := 0.0
@@ -90,6 +92,7 @@ func tick(dt: float) -> void:
 		if pay_t >= data.income[1]: pay_t = 0.0; pl.earn(data.income[0] + data.get("per_town", 0) * w.towns.filter(func(x): return x.owner == team).size())
 	if data.has("super"): charge = minf(charge + dt * (1.0 if pl.rate() >= 1.0 else 0.0), data.super[1])
 	if data.has("self_fix"): hp = minf(maxhp, hp + maxhp * dt * 0.004)
+	if data.has("teams"): Care.tent(w, self)
 	if data.has("weapon"):
 		scan -= dt
 		if pl.rate() < 1.0: target = null                    # no power, no turrets

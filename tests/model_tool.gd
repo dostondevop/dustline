@@ -1,6 +1,6 @@
 extends Node
 ## Builds and stores the models. args: look=desert_summer,... part=i/n
-const PLAIN := ["rifle", "rpg", "droneop", "tank", "gun", "truck", "digger", "arty", "drone", "aa", "heli", "jet", "boat", "ship", "plane", "bomb", "supply", "flag", "pine", "pole", "lamp", "car0", "car1", "car2", "rock0", "rock1", "palm0", "palm1", "wall", "hedgehog", "junk0", "junk1", "junk2", "junk3", "junk4", "junk5", "junk6", "junk7", "junk8", "crate_box"]
+const PLAIN := ["rifle", "rpg", "droneop", "tank", "gun", "truck", "digger", "arty", "drone", "aa", "heli", "jet", "boat", "ship", "plane", "bomb", "supply", "flag", "pine", "pole", "lamp", "car0", "car1", "car2", "rock0", "rock1", "palm0", "palm1", "wall", "hedgehog", "junk0", "junk1", "junk2", "junk3", "junk4", "junk5", "junk6", "junk7", "junk8", "litter", "crate_box"]
 func _ready() -> void:
 	var look := "desert_summer"; var part := 0; var parts := 1
 	for a in OS.get_cmdline_user_args():

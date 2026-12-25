@@ -100,6 +100,7 @@ func order_at(p: Vector2, e: Ent, attack := false) -> bool:
 	if not attack and not (e and w.foe(e.team, w.me)) and e is Building and Shelter.may_enter(w, e, w.me) and u.any(func(x): return x.inf): hud.radio.say("enter")
 	else: hud.radio.answer("attack" if attack or (e and w.foe(e.team, w.me)) else "move", u[0].kind)
 	if e is Building and Shelter.owner(e) >= 0 and w.foe(Shelter.owner(e), w.me): attack = true
+	if e and e is Unit and e.down > 0.0 and not w.foe(e.team, w.me) and u.any(func(x): return x.inf): w.cmd("aid", [ids(u.filter(func(x): return x.inf)), e.id]); mark(e.p2, UI.GREEN); return false
 	if e and e is Unit and e.team == w.me and e.data.has("carry") and u.any(func(x): return x.inf and x != e): w.cmd("enter", [ids(u.filter(func(x): return x.inf)), e.id]); mark(e.p2, UI.GREEN); return false
 	if e and (w.foe(e.team, w.me) or (e.team == World.NOBODY and attack)): w.cmd("attack", [ids(u), e.id]); mark(e.p2, UI.RED); return false
 	if e is Building and w.mine(e) and (not e.done or e.hp < e.maxhp):
@@ -303,7 +304,7 @@ func _button(e: InputEventMouseButton) -> void:
 			elif pressing:
 				pressing = false
 				if drag:
-					drag = false; var r := Rect2(d0, d1 - d0).abs(); var l := w.ents.filter(func(x): return x.team == w.me and x is Unit and not x.hid and r.has_point(cam.unproject_position(x.mid())))
+					drag = false; var r := Rect2(d0, d1 - d0).abs(); var l := w.ents.filter(func(x): return x.team == w.me and x is Unit and not x.hid and not x.data.has("cross") and r.has_point(cam.unproject_position(x.mid())))
 					var more := []
 					for u in l: for q in squad(u): if not more.has(q): more.append(q)
 					var fight := more.filter(func(x): return not x.data.has("haul") and not x.data.has("builder")); select(fight if not fight.is_empty() else more, e.shift_pressed)

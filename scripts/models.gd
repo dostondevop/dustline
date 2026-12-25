@@ -25,6 +25,7 @@ static func build(n: String, lod: int) -> Dictionary:
 	if Plants.has(n): return {"hull": Plants.build(n, lod)}
 	match n:
 		_ when Data.UNITS.has(n) and Data.UNITS[n].has("inf"): return {"hull": Men.build(n, lod)}
+		"litter": return {"hull": Men.litter(lod)}
 		"gun": return pickup(lod)
 		"drone": return {"hull": drone(lod)}
 		"rock": return {"hull": rock(lod)}
@@ -249,7 +250,7 @@ static func wall(m: MeshKit, a: Vector3, b: Vector3, h: float, th: float, plaste
 			if door and f == 0 and i == wins / 2:
 				m.paint(Color(0.13, 0.17, 0.20), 0.6, 0.1).box(Vector3(x, 1.1, -th * 0.5), Vector3(1.2, 2.2, 0.08), 0.02); m.paint(plaster.lightened(0.1), 0.9).box(Vector3(x, 2.28, -th * 0.5 - 0.08), Vector3(1.6, 0.14, 0.3), 0.02); continue
 			var y := f * fh + fh * 0.55
-			var burnt := rng.randf() < (0.10 if mat != 7 else 0.04); var trim := Color(0.60, 0.60, 0.57) if rng.randf() < 0.65 else Color(0.34, 0.25, 0.17); var o := -th * 0.5; var ww := 1.42; var wh := 1.50
+			var burnt := rng.randf() < (0.10 if mat != 7 else 0.04); var trim := Color(0.60, 0.60, 0.57) if rng.randf() < (0.65 if mat != 7 else 0.9) else Color(0.34, 0.25, 0.17); var o := -th * 0.5; var ww := 1.42; var wh := 1.50
 			m.paint(Color(0.05, 0.048, 0.045) if burnt else (trim if mat == 7 else plaster.darkened(0.25)), 0.9).box(Vector3(x, y, o), Vector3(ww + (0.24 if mat == 7 else 0.10), wh + (0.24 if mat == 7 else 0.10), 0.07), 0.015)
 			m.still(2); m.piv.y = win_id(d, f, i); m.paint(Color(0.012, 0.012, 0.012) if burnt else Color(0.030, 0.038, 0.045).lerp(Color(0.16, 0.15, 0.13), 0.7 * float(rng.randf() < 0.3)), 0.9 if burnt else 0.08, 0.0).box(Vector3(x, y, o - 0.02), Vector3(ww - 0.06, wh - 0.06, 0.05)); m.still(0)
 			if burnt:                                        # soot above a burnt-out window
@@ -260,9 +261,65 @@ static func wall(m: MeshKit, a: Vector3, b: Vector3, h: float, th: float, plaste
 			if m.lod == 0:
 				m.paint(Color(0.33, 0.34, 0.34), 0.5, 0.4).box(Vector3(x, y - wh * 0.5 - 0.06, o - 0.10), Vector3(ww + 0.16, 0.035, 0.22))
 				if rng.randf() < 0.16 and mat != 7: m.paint(Color(0.55, 0.55, 0.52), 0.6, 0.1).box(Vector3(x + 1.08, y - 0.3, o - 0.22), Vector3(0.62, 0.48, 0.36), 0.03); m.paint(Color(0.08, 0.08, 0.08), 0.7).cyl(Vector3(x + 1.08, y - 0.3, o - 0.39), Vector3(x + 1.08, y - 0.3, o - 0.405), 0.18, 0.18, 12)
+	if mat == 7: _carve(m, ln, h, th, plaster, wins, floors, door)
 	if mat < 7: _dress(m, ln, h, th, plaster, wins, floors, door, int(a.x * 7.0 + a.z * 13.0))
 	else: m.paint(CONC.darkened(0.3) if mat == 12 else plaster.darkened(0.4) if mat == 8 else Color(0.33, 0.31, 0.29), 0.95).box(Vector3(0, 0.30, -th * 0.5 - 0.03), Vector3(ln + th + 0.10, 0.60, 0.10), 0.02)
 	m.xf = Transform3D.IDENTITY
+
+## Wooden houses: carved white frames and dark shutters round the windows, a frame round the door.
+static func _carve(m: MeshKit, ln: float, h: float, th: float, c: Color, wins: int, floors: int, door: bool) -> void:
+	var o := -th * 0.5; var fh := h / floors; var near := m.lod == 0; var white := Color(0.66, 0.66, 0.62); var g := RandomNumberGenerator.new(); g.seed = int(ln * 100.0 + c.r * 900.0) + (7 if door else 0)
+	var sh: Color = [Color(0.10, 0.17, 0.13), Color(0.09, 0.13, 0.19), Color(0.17, 0.10, 0.07), Color(0.13, 0.13, 0.12)][int(c.g * 97.0) % 4]
+	for f in floors:
+		for i in wins:
+			var x := (i + 0.5) / wins * ln - ln * 0.5; var y := f * fh + fh * 0.55
+			if door and f == 0 and i == wins / 2:
+				m.paint(white, 0.8); for s in [-1.0, 1.0]: m.box(Vector3(x + s * 0.72, 1.15, o - 0.05), Vector3(0.18, 2.3, 0.10))
+				m.box(Vector3(x, 2.42, o - 0.05), Vector3(1.75, 0.22, 0.12)); if near: m.paint(sh.lightened(0.08), 0.75); for q in 2: m.box(Vector3(x, 0.62 + q * 0.95, o - 0.05), Vector3(0.80, 0.70, 0.03))
+				if near: m.paint(STEEL, 0.4, 0.6).box(Vector3(x + 0.44, 1.05, o - 0.09), Vector3(0.05, 0.16, 0.05))
+				continue
+			if not near:                                       # far away: flat faces only
+				var F := func(c0: Vector2, c1: Vector2, wt: float, zz: float): m.quad(Vector3(c0.x, c0.y, zz), Vector3(c1.x, c0.y, zz), Vector3((c0.x + c1.x) * 0.5 + wt, c1.y, zz), Vector3((c0.x + c1.x) * 0.5 - wt, c1.y, zz), Vector3(0, 0, -1))
+				m.paint(white, 0.8); F.call(Vector2(x - 0.97, y + 0.86), Vector2(x + 0.97, y + 1.20), 0.45, o - 0.10); m.paint(sh, 0.8); if ln / wins >= 2.6: for s in [-1.0, 1.0]: F.call(Vector2(x + s * 1.13 - 0.28, y - 0.75), Vector2(x + s * 1.13 + 0.28, y + 0.75), 0.28, o - 0.07)
+				continue
+			m.paint(white, 0.8).box(Vector3(x, y + 0.93, o - 0.05), Vector3(1.95, 0.13, 0.17)); m.box(Vector3(x, y + 1.10, o - 0.04), Vector3(1.60, 0.24, 0.08), 0.0, Vector2(0.18, 1.0)); m.box(Vector3(x, y - 0.93, o - 0.04), Vector3(1.40, 0.16, 0.07), 0.0)
+			if near:
+				for q in 5: m.box(Vector3(x - 0.56 + q * 0.28, y - 1.05, o - 0.04), Vector3(0.10, 0.12, 0.05))
+				m.paint(sh, 0.8).box(Vector3(x, y + 1.08, o - 0.085), Vector3(0.16, 0.12, 0.02))
+			if ln / wins < 2.6: continue
+			for s in [-1.0, 1.0]:                              # shutters: one of them sometimes hangs loose or is gone
+				var k := g.randf(); if k < 0.08: continue
+				var at := Vector3(x + s * 1.13, y, o - 0.045); var keep := m.xf; if k < 0.16: m.xf = keep * Transform3D(Basis(Vector3.BACK, s * 0.13), Vector3(at.x, at.y + 0.6, 0)); at = Vector3(0, -0.6, at.z)
+				m.paint(sh, 0.8).box(at, Vector3(0.56, 1.50, 0.05))
+				if near: m.paint(sh.lightened(0.10), 0.8); for q in 2: m.box(at + Vector3(0, -0.36 + q * 0.72, -0.03), Vector3(0.38, 0.54, 0.02))
+				m.xf = keep
+
+## Round a wooden house: attic windows, white edge boards on the roof, steps and a rail at the porch, a wood pile, a bench, icicles.
+static func _izba(m: MeshKit, x: float, z: float, h: float, y: float, c: Color, sd: int) -> void:
+	var near := m.lod == 0; var white := Color(0.66, 0.66, 0.62); var g := RandomNumberGenerator.new(); g.seed = 40 + sd; var an := atan2(z * 0.75 + 0.05, z + 0.6); var sl := Vector2(z + 0.6, z * 0.75 + 0.05).length()
+	for e in [-1.0, 1.0]:
+		var gx: float = e * (x + 0.02)
+		m.paint(white, 0.8).box(Vector3(gx, y + z * 0.26, 0), Vector3(0.10, 1.15, 1.10)); m.box(Vector3(gx, y + z * 0.26 + 0.68, 0), Vector3(0.14, 0.24, 1.35), 0.0, Vector2(1.0, 0.2))
+		m.paint(Color(0.03, 0.038, 0.045), 0.1).box(Vector3(gx + e * 0.03, y + z * 0.26, 0), Vector3(0.08, 0.92, 0.86)); m.paint(white, 0.8); if near: m.box(Vector3(gx + e * 0.05, y + z * 0.26, 0), Vector3(0.07, 0.92, 0.05)); m.box(Vector3(gx + e * 0.05, y + z * 0.26, 0), Vector3(0.07, 0.05, 0.86))
+		for s in [-1.0, 1.0]:                                  # edge boards that meet under a point
+			m.xf = Transform3D(Basis(Vector3.RIGHT, s * an), Vector3(e * (x + 0.43), y + z * 0.375 + 0.02, s * (z + 0.6) * 0.5)); m.box(Vector3.ZERO, Vector3(0.06, 0.26, sl))
+		m.xf = Transform3D.IDENTITY; m.box(Vector3(e * (x + 0.46), y + z * 0.75 - 0.05, 0), Vector3(0.05, 0.75, 0.30))
+	m.paint(Color(0.24, 0.20, 0.16), 0.9); for i in 2 if near else 0: m.box(Vector3(0, 0.06 + i * 0.10, -z - 1.95 + i * 0.24), Vector3(1.5, 0.12 + i * 0.10, 0.30))
+	m.paint(white.darkened(0.12), 0.8); for s in [-1.0, 1.0]:
+		m.box(Vector3(s * 1.15, 1.08, -z - 0.80), Vector3(0.07, 0.08, 1.35)); m.box(Vector3(s * 1.15, 0.45, -z - 0.80), Vector3(0.05, 0.06, 1.35))
+		if near: for q in 5: m.box(Vector3(s * 1.15, 0.76, -z - 0.30 - q * 0.25), Vector3(0.05, 0.60, 0.05))
+	var bz := z + 0.55; var wx := x * (0.45 if sd % 2 else -0.45)      # wood pile under a small lean-to
+	if near:
+		for r in 5: for i in 9 - r % 2: var p := Vector3(wx - 0.95 + i * 0.235 + (r % 2) * 0.117, 0.12 + r * 0.205, bz); m.paint(Color(0.30, 0.22, 0.14).lerp(Color(0.46, 0.36, 0.23), g.randf()), 0.95).cyl(p - Vector3(0, 0, 0.32), p + Vector3(0, 0, g.randf_range(0.28, 0.40)), 0.115, 0.105, 5)
+	else: m.paint(Color(0.34, 0.26, 0.17), 0.95).box(Vector3(wx, 0.55, bz), Vector3(2.1, 1.1, 0.68))
+	m.paint(Color(0.21, 0.18, 0.15), 0.9); for s in [-1.0, 1.0]: m.box(Vector3(wx + s * 1.18, 0.68, bz + 0.3), Vector3(0.09, 1.36, 0.09))
+	m.prism(PackedVector2Array([Vector2(z + 0.16, 1.62), Vector2(bz + 0.55, 1.32), Vector2(bz + 0.55, 1.38), Vector2(z + 0.16, 1.69)]), wx - 1.35, wx + 1.35)
+	var bx := -x - 0.62 if sd % 3 else x + 0.62; m.paint(Color(0.17, 0.25, 0.30), 0.85).box(Vector3(bx, 0.46, 0.0), Vector3(0.40, 0.06, 1.7)); for s in [-0.6, 0.6]: m.box(Vector3(bx, 0.22, s), Vector3(0.34, 0.44, 0.08))
+	if Art.winter:
+		m.paint(Color(0.70, 0.74, 0.80), 0.9).box(Vector3(0, y + z * 0.75 + 0.30, 0), Vector3(x * 2 + 0.80, 0.12, 0.42), 0.05); m.box(Vector3(x * 0.5, y + z * 0.7 + 1.14, z * 0.3), Vector3(0.94, 0.12, 0.94), 0.04)
+		if near:
+			m.paint(Color(0.60, 0.70, 0.78), 0.12)
+			for s in [-1.0, 1.0]: for i in 22: if g.randf() < 0.7: var p := Vector3(-x + (i + g.randf()) * x / 11.0, y + 0.01, s * (z + 0.70)); m.cyl(p, p - Vector3(0, g.randf_range(0.12, 0.55), 0), 0.028, 0.004, 4, false)
 
 ## Small things on a wall: shutters, awnings, pipes, a darker foot, patches of bare brick, a cap on top. The same near and far, only finer near.
 static func _dress(m: MeshKit, ln: float, h: float, th: float, plaster: Color, wins: int, floors: int, door: bool, sd: int) -> void:
@@ -337,6 +394,7 @@ static func house(sd: int, l: int) -> ArrayMesh:
 			for sz in [-1.0, 1.0]: m.box(Vector3(0, h + 0.62, sz * (z + 0.20)), Vector3(w + 0.3, 0.22, 0.06), 0.01)
 			var px := (x / 3.0) * 0.0; m.paint(Color(0.20, 0.17, 0.14), 0.9).box(Vector3(px, 0.14, -z - 0.85), Vector3(2.6, 0.28, 1.5), 0.02); m.paint(Color(0.50, 0.50, 0.47), 0.8); for sx in [-1.15, 1.15]: m.cyl(Vector3(px + sx, 0.2, -z - 1.45), Vector3(px + sx, 2.55, -z - 1.45), 0.07, 0.07, 6)
 			m.paint(tl.darkened(0.05), 0.8).prism(PackedVector2Array([Vector2(-z - 1.75, 2.50), Vector2(-z, 3.05), Vector2(-z, 3.13), Vector2(-z - 1.75, 2.58)]), px - 1.5, px + 1.5)
+			_izba(m, x, z, h, y, c, sd)
 		m.paint(Color(0.36, 0.2, 0.15), 0.95).box(Vector3(x * 0.5, y + z * 0.7, z * 0.3), Vector3(0.8, 2.0, 0.8), 0.03); m.paint(CONC, 0.9).box(Vector3(x * 0.5, y + z * 0.7 + 1.03, z * 0.3), Vector3(1.0, 0.12, 1.0), 0.02); m.paint(Color(0.45, 0.22, 0.14), 0.9); for k in 2: m.cyl(Vector3(x * 0.5 - 0.2 + k * 0.4, y + z * 0.7 + 1.05, z * 0.3), Vector3(x * 0.5 - 0.2 + k * 0.4, y + z * 0.7 + 1.45, z * 0.3), 0.13, 0.11, 8)
 		var sl := Vector2(z + 0.6, z * 0.75 + 0.05).length(); var an := atan2(z * 0.75 + 0.05, z + 0.6)
 		for s in [-1.0, 1.0]:                               # rows of tiles, gutters and a ridge

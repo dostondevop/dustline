@@ -1,5 +1,5 @@
 # Dustline: handover
-Everything a new session needs to continue. Written 25 December 2026 at version 5, kept up to date since (now 6.4). Short start: section 1. Keep this file true.
+Everything a new session needs to continue. Written 25 December 2026 at version 5, kept up to date since (now 6.5). Short start: section 1. Keep this file true.
 
 Other documents: `VIDEO-NOTES.md` (what 16 videos teach and what we lack), `ZERO-HOUR.md` (the original game: units, generals, maps, what may be used), `ARMIES.md` (every unit, price,
 power; generated), `HOW-TO-PLAY.txt` (for the player), `REQUEST.md` (what the player asked, in their words and summarised),
@@ -16,7 +16,7 @@ radio line with directions), `GAME-SPEC.md` and `PLAN.md` (first design of versi
 
 ### Two sessions at once: who is working on what
 Pull before you start and before you push, commit small, never force-push. Write here what you are changing; remove it when pushed.
-- Cloud session, 25 December: 6.4 is finished (trenches, all ground, tracks, buildings, ruins, explosions); nothing half done. Next: wounds and rescue, medics, drones, following `VIDEO-NOTES.md` section F.
+- Cloud session, 25 December: 6.5 is finished (wounds, rescue, medical tent, wooden houses); nothing half done. Next: ambulance, drones, following `VIDEO-NOTES.md` section F.
 
 ## 2. What the game is
 Dustline (working title) is a real-time strategy game about a modern war: collect supplies, build a base, train an army, take
@@ -72,6 +72,7 @@ saltsea, works, delta, border, silk, pines; 6 sixwinds, longvalley; 8 front, rin
 | 6.2 | Trenches as lines (`dig.gd`): dragged with the mouse, four shapes, joined at any angle, walked inside; communication trench; round foxholes; new boulders; green maps covered in grass that changes between green and yellow |
 | 6.3 | Golden sand with wind ripples, clean snow, wheel ruts and footprints that stay the whole battle (`tracks.gd`: one picture of the map, 4096 dots wide on High and Ultra, 2048 below; about 128 MB of video memory on High), wheels press grass down |
 | 6.4 | Buildings: tiled roofs in seven colours with moss, tarred felt on flat roofs, red brick flats, soot that melts into the wall, dishes and rain pipes. Ruins of houses and flats show rooms with coloured walls and hanging floors (`Models.ruin_home`). Fenced vegetable gardens, sheds, playgrounds (`Terrain._yards`, models junk5 to junk8, placed from the map name so every player has the same). Explosions in layers with a lumpy fireball and white smoke lines (`FX.explosion`, `FX.trail`), black columns with two flames over wrecks (`FX.burn`). Autumn light is brighter. Same speed as 6.3 in a side by side run without a graphics card |
+| 6.5 | Wounded and rescue (`care.gd`): crawling into cover with a trail, smoke, dragging, treating, limping, stretcher teams, new medical tent with six beds, right click on a wounded man sends help, short words over the men. Eight new soldier movements (`tools/men/more.py`). Wooden houses with carved white window frames, shutters, attic windows, wood piles, icicles. Same speed as 6.4 in a side by side run |
 
 **State on 25 December:** version 5 was sent to the player. They had confirmed that 4.1 opens, and complained about lag and too few
 maps; version 5 answers both. **No report on version 5 yet: ask how it runs.** The game writes a line starting with `SPEED` to
@@ -89,6 +90,12 @@ squares of ground with a trench get `terrain_dug.gdshader`, which leaves the hol
 `surface.gdshader`. `Terrain.foot` is the height of a soldier's boots, `height` and `drive` ignore the hole, so vehicles cross. `cuts`/`dig()` in
 terrain is now only for the tank pit. The holes appear when all walls are ready (`show_pit`). `VER` is `dustline-9`.
 
+**Wounded (6.5), how it works:** everything is in `care.gd`, only the host decides. A man who would die by bullets often falls instead (`Unit.fall`, `down` counts the
+seconds left, `Data.DOWN_TIME` 60) and stands in `World.lying`. `Care.lie` lets him crawl (`haven` finds the place: trench, building, natural cover away from `foe_at`),
+`Care.help` runs the helper (order `help`, `phase`: empty while he comes, then drag, treat), `Care.bear` the stretcher teams (unit `bearer`, `cross` in its numbers: nobody aims at it, selects it or
+counts it), `Care.tent` sends them out again. Joined PCs see it through `load_n` (1 treats, 2 drags, 3 bandages himself, 10 to 110 = how far he is saved) and the events `up`
+and `tk` (words). Blood is the blue channel of the tracks picture. Pictures: `test=shots list=care` and `list=drag`. `VER` is `dustline-11`.
+
 **Engine question** (Unity or something else?): answered "stay with Godot". The lag came from how the scene was drawn, not from the
 engine. If battles of many hundred units become slow, move the hot parts of the rules (`World.step`, target search, paths) to C++.
 
@@ -104,6 +111,7 @@ About 10,000 lines in `scripts/`. One host runs the rules at 30 steps a second; 
 | `player`, `ai` | Money, power, rank, research; the computer player |
 | `dig` | Trenches: laying out a line, joints, model, way along the bottom |
 | `skills`, `shelter` | Special abilities, powers and big weapons; houses, trenches and cover |
+| `care` | Wounded men, comrades, medics, stretcher teams, beds |
 | `maps`, `map_plans`, `mapgen`, `terrain` | Map plans, the 20 newer plans, invented maps, the ground with water, paths and fog |
 | `models`, `models2`, `machines`, `armory`, `forts`, `bases`, `men`, `plants`, `meshkit` | Every model, built by code |
 | `art`, `icons` | Textures, materials, storing and loading models (`Art.warm`), button pictures |
@@ -124,6 +132,7 @@ Data files: `maps/*.map` and `*.pre` (made from the plans), `models/` (made by t
   `maps/zh_*`, `test=zh_bake from=OUT list=1` writes `scripts/map_zero.gd`. All 61 take about a minute. Do not edit the results by hand. EA's files come from
   github.com/electronicarts/CnC_Modding_Support. Longest side fits into 560 m, so the 16 biggest are drawn smaller (scale 0.64 to 0.99). A
   bridge may have its own height `y`; high ones block their sides, because our ground has one level only: nobody passes under a bridge.
+- *Soldier movement*: recorded ones come from `tools/men`, posed ones from `python3 tools/men/more.py art/moves.bin` (run again after a change; it replaces its own clips only).
 - *Text*: write it in English in the code; `words.gd` holds the translations.
 
 ## 6. Commands (Linux, from the project folder)
@@ -164,6 +173,10 @@ Version 6 (original maps), 25 December: all 61 pass `test=gen` and the reach tes
 armies on Whiteout and Tournament City (step 5 to 9 ms), a network battle of 4 copies on Golden Oasis, pictures of 5. **Not** looked at one by one
 in the game: the other 56. Balance between start places is as in the original, not measured.
 
+Version 6.5, 25 December: all rule tests, a network battle of 4 copies (missing 0), click test 59 of 59, late loading 0, two computer matches, full armies
+of 8 players (800 things: about 27 ms a step on two cloud cores, 6.4 the same), frame cost as in 6.4 in a battle and above a town. Not tested: a real graphics card,
+two real PCs, how often men survive in a long battle by a person.
+
 ## 9. Traps
 - One-line GDScript: `if X: a; b` puts `b` inside the `if`; `else` belongs to the innermost `if`. `tools/trap.py` finds some.
 - Most files have CRLF line ends.
@@ -177,7 +190,7 @@ in the game: the other 56. Balance between start places is as in the original, n
 - Machine: 4 cores, 15 GB. Run tests side by side, but no more than about eight.
 
 ## 10. What is next
-1. **Pictures from the videos** are still arriving in parts: note what they teach in `VIDEO-NOTES.md`, then ground, light, wounds, drones.
+1. **Pictures from the videos** are still arriving in parts: note what they teach in `VIDEO-NOTES.md`, then ambulance, drones, outposts.
 1. **The player's report on version 6**, above all speed. Tune the tables in `steady.gd` with the `SPEED` line.
 2. **Original maps.** Done in version 6. Ask how they feel. Possible later: the tech buildings (oil, hospital) instead of towns.
 3. **English voices.** Done on 25 December: all 114 lines are natural voices. New lines: add them to `radio.gd` and `VOICE-SHEET.html`, then

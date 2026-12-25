@@ -103,7 +103,7 @@ static func _read(f: String) -> Dictionary: var h := FileAccess.open_compressed(
 ## Everything the armies of this battle can bring, read behind the loading screen on all processor cores, so nothing has to be fetched in the middle of a fight.
 static func warm(w: World) -> void:
 	var names := {}
-	for n in ["drone", "plane", "bomb", "flag", "supply", "jet", "net", "junk0", "junk1", "junk2", "junk3", "junk4", "junk5", "junk6", "junk7", "junk8", "ruin_factory"]: names[n] = true
+	for n in ["drone", "plane", "bomb", "flag", "supply", "bearer", "litter", "medic", "jet", "net", "junk0", "junk1", "junk2", "junk3", "junk4", "junk5", "junk6", "junk7", "junk8", "ruin_factory"]: names[n] = true
 	for p in w.players:
 		if not p.on: continue
 		for u in p.d.units: names[p.d.units[u].get("mdl", u)] = true

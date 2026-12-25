@@ -149,6 +149,10 @@ func burn(p: Vector3, s: float, hot: float, along := Vector3.RIGHT) -> void:
 	for d in [-0.8, 0.75]: puff(p + along * d * s + rnd(0.18 * s), Vector3(0.35, randf_range(2.2, 3.4), 0.1) * sqrt(s), randf_range(1.0, 1.5) * s, 0.45 * s, randf_range(0.55, 0.9), Color(1.0, 0.45, 0.12, 0.95), 2.8, 0.4, 0.8)
 	if randf() < 0.3: puff(p, rnd(1.2) + Vector3(0.6, randf_range(4.0, 7.0), 0), 0.3, 0.2, randf_range(0.8, 1.5), Color(1.0, 0.62, 0.25), 2.5, -1.5, 0.6, 6)
 
+var nade: ArrayMesh
+func grenade() -> Mesh:
+	if nade == null: var m := MeshKit.new(0); m.paint(Color(0.20, 0.23, 0.13), 0.6, 0.3).cyl(Vector3(0, -0.08, 0), Vector3(0, 0.07, 0), 0.042, 0.042, 10); m.paint(Color(0.55, 0.54, 0.50), 0.5, 0.4).cyl(Vector3(0, 0.0, 0), Vector3(0, 0.03, 0), 0.044, 0.044, 10); m.paint(Color(0.10, 0.10, 0.09), 0.5, 0.5).cyl(Vector3(0, 0.07, 0), Vector3(0, 0.12, 0), 0.018, 0.015, 8); m.box(Vector3(0.035, 0.05, 0), Vector3(0.012, 0.13, 0.02)); nade = m.done()
+	return nade
 func chunk(p: Vector3, v: Vector3, mesh: Mesh = null, tint := Color(0, 0, 0, 0.3), life := 7.0, smoke := false) -> RigidBody3D:
 	if bodies.is_empty(): return null
 	bi = (bi + 1) % bodies.size(); var b := bodies[bi]; b.freeze = false; b.visible = true; b.position = p; b.linear_velocity = v; b.angular_velocity = rnd(9.0)

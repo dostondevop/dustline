@@ -37,7 +37,7 @@ static func auras(w: World) -> void:
 				if o.team > 7 or w.side[o.team] != sd or o.is_b or o.hp >= o.maxhp or now - o.last_hit < 2.0: continue
 				if o.armor == "infantry" and d.has("heal") and o.down <= 0.0: o.hp = minf(o.maxhp, o.hp + d.heal * 0.5)
 				elif o.armor in ["light", "heavy"] and d.has("fix"): o.hp = minf(o.maxhp, o.hp + d.fix * 0.5 * o.maxhp / 400.0)
-			if d.has("medic"): for o in w.near(e.p2, rad2 * 0.5): if o is Unit and o.down > 0.0 and w.side[o.team] == sd and (e.is_b or absf(e.speed) < 0.5): o.aid += 0.14
+			if d.has("medic"): for o in w.near(e.p2, rad2 * 0.5): if o is Unit and o.down > 0.0 and o.inside == null and w.side[o.team] == sd and (e.is_b or absf(e.speed) < 0.5): o.aid += 0.14
 
 static func _cloak(w: World, e: Ent) -> void:
 	if e.is_b and e.data.has("field"): e.cloaked = e.data.has("stealth"); return
@@ -60,7 +60,7 @@ static func step_clouds(w: World, dt: float) -> void:
 		var s: Dictionary = w.smokes[i]; s.t -= dt; s.e -= dt
 		if s.t <= 0.0: w.smokes.remove_at(i); w.smoky = not w.smokes.is_empty(); continue
 		if s.e <= 0.0 and w.eye(s.p):
-			s.e = 0.10 if s.r < 16.0 else 0.06; var a := randf() * TAU; var d: float = sqrt(randf()) * s.r; var c: Color = {"smoke": Color(0.90, 0.90, 0.885, 0.62), "dust": Color(w.fx.dust, 0.5), "snow": Color(0.92, 0.94, 0.97, 0.5)}[s.k]
+			s.e = 0.10 if s.r < 16.0 else 0.06; var a := randf() * TAU; var d: float = sqrt(randf()) * s.r; var c: Color = {"smoke": Color(0.80, 0.875, 0.98, 0.62), "dust": Color(w.fx.dust, 0.5), "snow": Color(0.92, 0.94, 0.97, 0.5)}[s.k]
 			w.fx.puff(w.land.pos3(s.p + Vector2(cos(a), sin(a)) * d) + Vector3(0, randf_range(0.5, 2.5), 0), Vector3(randf_range(-0.6, 0.6), 0.35, randf_range(-0.6, 0.6)) if s.k == "smoke" else Vector3(5.0, 0.2, 2.0), 2.0, 6.0 if s.r < 16.0 else 11.0, 3.4, c, 0.0, 0.0, 0.8)
 	for i in range(w.fields.size() - 1, -1, -1):
 		var f: Dictionary = w.fields[i]; f.t -= dt; f.n -= dt; f.e -= dt

@@ -187,7 +187,7 @@ func find_target(rng: float) -> Ent:
 		if not can_hit(e) or (w.smoky and w.veiled(p2, e.p2)): continue
 		var d := gap_to(e)
 		if d > rng or d < weap.get("min", 0.0): continue
-		if e is Air and e.parked: continue
+		if (e is Air and e.parked) or e.data.has("cross"): continue      # nobody aims at a stretcher
 		var s: float = Data.ARMOR[weap.type][e.armor] * (1.6 if not e.weap.is_empty() or e.kind == "droneop" else 1.0) * (1.6 - d / rng) + 0.05
 		if weap.has("stun_v") and e.stun > w.time + 0.5: s *= 0.2
 		if weap.has("bust") and e.is_b: s *= 1.5
