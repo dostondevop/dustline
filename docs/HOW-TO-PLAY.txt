@@ -55,7 +55,10 @@ Seasons and time
 Controls
  Left click / drag     select (double click: all of that type)
  Right click           move, attack, enter, build, repair, collect, set rally point
+ Right button, drag    move there and turn to face the way you drag
  A then click          move and attack on the way        S  stop
+ R then click          reverse: back away, front armour to the enemy (drone operator: scout drone)
+ Hold W                vision view: blue ground is seen, green can also be shot at
  Mouse wheel           zoom to the pointer
  Arrows, screen edge, middle drag   move camera (Alt + middle drag turns it)
  Ctrl + 1..9, 1..9     save / recall a group             Space  time stands still (alone), last alert (network)
@@ -63,6 +66,10 @@ Controls
                        mouse steers, W S speed, click explodes, Esc lets it fly itself
  Tab                   turn a building before placing    Del  sell
  P                     commander powers                  Esc  cancel, menu, exit
+
+Fighting tips
+ A tank's front takes 20 % less damage. Its side takes 25 % more, its back 80 % more. Light vehicles: 5 % less, 10 % and 30 % more.
+ Bombs, howitzers, drones and diving missiles come from above, so the direction does not matter for them.
 
 Graphics
  Low, Medium           for PCs without a gaming graphics card

@@ -282,6 +282,17 @@ Fly the drone yourself. Ready every %d seconds|Управляйте дроном
 Auto: on|Авто: вкл.|Avto: yoniq
 Auto: off|Авто: выкл.|Avto: o‘chiq
 Operators launch drones by themselves|Операторы сами запускают дроны|Operatorlar dronlarni o‘zi uchiradi
+Reverse|Задний ход|Orqaga
+Drive backwards with the front armour to the enemy|Ехать назад, лобовой бронёй к врагу|Old zirhini dushmanga qaratib orqaga yurish
+Reverse to where? The front keeps facing the enemy|Куда отъехать? Лоб остаётся к врагу|Qayerga chekinish? Oldi dushmanga qarab turadi
+Select a unit to see what it sees|Выберите отряд, чтобы увидеть его обзор|Nimani ko‘rishini bilish uchun birlikni tanlang
+Blue: seen     Green: can also be shot at|Синее: видно     Зелёное: можно обстрелять|Ko‘k: ko‘rinadi     Yashil: o‘qqa tutsa bo‘ladi
+Hold right button and drag|Правая кнопка и потянуть|O‘ng tugmani bosib torting
+Move there and turn to face the way you drag|Идти туда и повернуться, куда тянете|U yerga borib, tortilgan tomonga buriladi
+R, then click|R, затем щелчок|R, so‘ng bosing
+Reverse: back away with the front armour to the enemy|Задний ход: отъехать лобовой бронёй к врагу|Orqaga: old zirhini dushmanga qaratib chekinish
+Hold W|Держать W|W ni bosib turing
+Vision view: the ground your selected units really see and can shoot at|Обзор: что выбранные отряды видят и могут обстрелять|Ko‘rish: tanlangan birliklar ko‘radigan va o‘qqa tutadigan yer
 Attack where?|Куда атаковать?|Qayerga hujum?
 %s: click the target|%s: укажите цель|%s: nishonni ko‘rsating
 Click to build    Tab turns it    Shift keeps building|Щелчок строит    Tab поворачивает    Shift строит дальше|Bosish quradi    Tab buradi    Shift yana quradi

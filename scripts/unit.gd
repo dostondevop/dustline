@@ -5,7 +5,9 @@ var dest := Vector2.ZERO
 var path := PackedVector2Array()
 var pi := 0
 var want_path := false
-var speed := 0.0
+var speed := 0.0               # below zero when driving backwards
+var back := false              # this order is driven in reverse
+var face := INF                # turn the hull this way after arriving
 var arrived := true
 var stuck := 0.0
 var squad := 0
@@ -71,7 +73,7 @@ func fwd() -> Vector2: return Vector2(-sin(rotation.y), -cos(rotation.y))
 
 func every() -> int:
 	if down > 0.0: return 3
-	if order == "idle" and arrived and speed == 0.0 and extra.is_empty(): return 4 if target == null and drone == null else (2 if inf else 1)
+	if order == "idle" and arrived and speed == 0.0 and face == INF and extra.is_empty(): return 4 if target == null and drone == null else (2 if inf else 1)
 	return 1 if (visible and lod == 0) or w.pace == 1 else w.pace
 
 ## On a joined PC: glide to where the host says we are.
@@ -82,7 +84,7 @@ func puppet_tick(dt: float) -> void:
 		if not is_instance_valid(inside): inside = null; hid = false
 		elif hid: return
 		else: net_p = p2; net_v = 0.0
-	var o := p2; p2 = p2.move_toward(net_p, net_v * dt); speed = p2.distance_to(o) / dt; track_d += p2.distance_to(o); rotation.y = lerp_angle(rotation.y, net_yaw, 1.0 - exp(-dt * 14.0))
+	var o := p2; p2 = p2.move_toward(net_p, net_v * dt); speed = p2.distance_to(o) / dt * (-1.0 if not inf and (p2 - o).dot(fwd()) < 0.0 else 1.0); track_d += p2.distance_to(o); rotation.y = lerp_angle(rotation.y, net_yaw, 1.0 - exp(-dt * 14.0))
 	if not visible: position = Vector3(p2.x, w.land.height(p2.x, p2.y), p2.y); return
 	recoil = move_toward(recoil, 0.0, dt * 1.3)
 	if barrel: barrel.position.z = model.bp.z + recoil * 0.55
@@ -90,10 +92,12 @@ func puppet_tick(dt: float) -> void:
 	if target and turret and not weap.is_empty(): aim_gun(dt)
 	elif turret and not data.has("builder"): turret.rotation.y = rotate_toward(turret.rotation.y, 0.0, dt * 0.8)
 	elif turret: barrel.rotation.x = sin(w.time * 1.7) * 0.25 - 0.05 if net_fight else barrel.rotation.x
-	_pose(dt, speed > 0.2, net_fight)
+	_pose(dt, absf(speed) > 0.2, net_fight)
 
 func go(p: Vector2) -> void:
 	dest = p; want_path = true; arrived = false; stuck = 0.0
+
+func can_reverse() -> bool: return not inf and layer != "air"
 
 func halt() -> void:
 	path.clear(); arrived = true; want_path = false; dest = p2
@@ -101,7 +105,7 @@ func halt() -> void:
 func give(o: String, p := Vector2.INF, j: Variant = null) -> void:
 	if down > 0.0: return
 	if inside and o != "idle" and o != "attack": Shelter.leave(w, self, p)
-	order = o; job = j if j != null or o != "amove" else p; forced = false; phase = ""; act_t = 0.0
+	order = o; job = j if j != null or o != "amove" else p; forced = false; back = false; face = INF; phase = ""; act_t = 0.0
 	if o == "attack": target = j; forced = true
 	elif o != "idle": target = null if o == "move" else target
 	if o == "idle": halt()
@@ -114,10 +118,10 @@ func tick(dt: float) -> void:
 	if down > 0.0: _bleed(dt); return
 	if inside: _inside(dt); return
 	if stun > w.time and not inf: speed = move_toward(speed, 0.0, dt * 9.0); _pose(dt, false, false); return
-	still_t = still_t + dt if speed < 0.3 else 0.0
+	still_t = still_t + dt if absf(speed) < 0.3 else 0.0
 	if data.has("dug"): dug = still_t > 5.0
 	if data.has("steppe"):
-		run_t = minf(run_t + dt, 1.5) if speed > data.speed * 0.55 else maxf(0.0, run_t - dt * 2.0)
+		run_t = minf(run_t + dt, 1.5) if absf(speed) > data.speed * 0.55 else maxf(0.0, run_t - dt * 2.0)
 		if run_t > 1.0: wind = w.time + 7.0
 	match order:
 		"capture": _capture(dt)
@@ -360,6 +364,7 @@ func _move(dt: float) -> bool:
 		if ticks_road <= 0: ticks_road = 8; on_road = w.in_wire(p2)
 		ticks_road -= 1; if on_road: maxs *= 0.3
 	if frenzy > w.time: maxs *= 1.15
+	if back: maxs *= Data.REVERSE
 	var tgt := 0.0; var moving := false
 	if pi < path.size():
 		moving = true
@@ -368,15 +373,17 @@ func _move(dt: float) -> bool:
 			pi += 1
 			if last: path.clear(); arrived = true; moving = false
 		else:
-			var yaw := atan2(-to.x, -to.y); var err := angle_difference(rotation.y, yaw)
+			var yaw := atan2(-to.x, -to.y) if not back else atan2(to.x, to.y); var err := angle_difference(rotation.y, yaw)
 			rotation.y += clampf(err, -data.turn * dt, data.turn * dt)
 			var al := cos(err)
 			tgt = maxs * (clampf(al, 0.25, 1.0) if inf else (clampf((al - 0.35) / 0.6, 0.0, 1.0)))
 			if last: tgt = minf(tgt, maxf(d * 1.8, 1.0))
 			if not inf and absf(err) > 0.5 and d < 4.0 and tgt < 0.5: tgt = 1.2
 			if layer == "" and w.wet(p2): tgt *= 0.55
-	elif arrived and not want_path: arrived = true
-	var old := speed; speed = move_toward(speed, tgt, maxs * (4.0 if inf else (0.9 if tgt > speed else 2.0)) * dt)
+	elif arrived and face != INF and order == "idle" and not want_path and (turret or target == null):
+		rotation.y = rotate_toward(rotation.y, face, data.turn * dt); if absf(angle_difference(rotation.y, face)) < 0.02: face = INF
+	if back: tgt = -tgt
+	var old := speed; speed = move_toward(speed, tgt, maxs * (4.0 if inf else (0.9 if absf(tgt) > absf(speed) else 2.0)) * dt)
 	pitch_v += (speed - old) * 0.108
 	var np := p2 + fwd() * speed * dt; var push := Vector2.ZERO
 	near_t += 1
@@ -407,7 +414,7 @@ func _move(dt: float) -> bool:
 			if not g.is_point_solid(w.land.cell(a)): np = a
 			elif not g.is_point_solid(w.land.cell(b)): np = b
 			else: np = p2
-		if moving and np.distance_to(p2) < tgt * dt * 0.3 + 0.004:
+		if moving and np.distance_to(p2) < absf(tgt) * dt * 0.3 + 0.004:
 			stuck += dt
 			if stuck > 0.9:
 				stuck = 0.0
@@ -421,7 +428,7 @@ func _pose(dt: float, moving: bool, fighting: bool) -> void:
 	if beat > 1:                                       # far away or unseen: only the place matters
 		var to := Vector3(p2.x, Terrain.WATER if layer == "sea" else w.land.height(p2.x, p2.y), p2.y); glide = (to - position) / beat; position += glide
 		if not visible:
-			if track_d > 1.5: track_d = 0.0; if speed > 2.0 and not inf and layer == "" and not w.puppet: for t in w.land.trees_near(p2 + fwd() * r * 0.6, r * 0.75): w.fell(t, Vector3(fwd().x, 0, fwd().y), true)
+			if track_d > 1.5: track_d = 0.0; if absf(speed) > 2.0 and not inf and layer == "" and not w.puppet: for t in w.land.trees_near(p2 + fwd() * signf(speed) * r * 0.6, r * 0.75): w.fell(t, Vector3(fwd().x, 0, fwd().y) * signf(speed), true)
 			return
 	glide = Vector3.ZERO if beat == 1 else glide
 	if layer == "sea":
@@ -450,20 +457,20 @@ func _pose(dt: float, moving: bool, fighting: bool) -> void:
 	dt = minf(dt, 0.04); pitch_v += (-pitch * 70.0 - pitch_v * 6.0) * dt; pitch += pitch_v * dt; bank_v += (-bank * 60.0 - bank_v * 5.0) * dt; bank += bank_v * dt
 	var l := up * Basis(Vector3.UP, rotation.y)
 	body.rotation = Vector3(atan2(l.z, l.y) + clampf(pitch, -0.2, 0.2), 0, -atan2(l.x, l.y) + clampf(bank, -0.2, 0.2))
-	var tr := angle_difference(was_yaw, rotation.y) / dt; was_yaw = rotation.y; var ac := (speed - was_v) / dt; was_v = speed
-	bank_v += clampf(tr * speed, -14.0, 14.0) * dt * 0.42; aer_v += Vector2(-tr * speed * 0.55, ac * 0.5) * dt; if speed > 1.0: aer_v += Vector2(randf_range(-1, 1), randf_range(-1, 1)) * speed * (0.030 if on_road else 0.055)
-	roll_n += (speed + absf(tr) * r * 0.45) * dt / 0.42; gas = lerpf(gas, clampf(absf(ac) * 0.13 * float(ac > 0.0) + speed / data.speed * 0.42 + absf(tr) * 0.25, 0.0, 1.0), 1.0 - exp(-dt * 4.0)); _fumes(dt)
+	var tr := angle_difference(was_yaw, rotation.y) / dt; was_yaw = rotation.y; var ac := (speed - was_v) / dt; var pull := (absf(speed) - absf(was_v)) / dt; was_v = speed
+	bank_v += clampf(tr * speed, -14.0, 14.0) * dt * 0.42; aer_v += Vector2(-tr * speed * 0.55, ac * 0.5) * dt; if absf(speed) > 1.0: aer_v += Vector2(randf_range(-1, 1), randf_range(-1, 1)) * speed * (0.030 if on_road else 0.055)
+	roll_n += (speed + absf(tr) * r * 0.45) * dt / 0.42; gas = lerpf(gas, clampf(maxf(pull, 0.0) * 0.13 + absf(speed) / data.speed * 0.42 + absf(tr) * 0.25, 0.0, 1.0), 1.0 - exp(-dt * 4.0)); _fumes(dt)
 	if track_d > 1.5:
 		track_d = 0.0
 		if w.eye(p2):
 			var side := fwd().orthogonal() * (1.4 if armor == "heavy" or kind == "arty" else 0.95)
 			for s in [-1.0, 1.0]: w.land.paint(p2 + side * s, 0.75, 0, 0.30 if armor == "heavy" else 0.18)
-			if speed > 2.0 and not w.land.on_bridge(p2.x, p2.y):
+			if absf(speed) > 2.0 and not w.land.on_bridge(p2.x, p2.y):
 				if w.wet(p2):
 					for i in 3: w.fx.puff(position + w.fx.rnd(1.2), Vector3(0, 2.5, 0) + w.fx.rnd(1.5), 0.4, 1.6, 0.7, Color(0.8, 0.88, 0.9, 0.5), 0, -7.0)
-				elif not on_road or randf() < 0.3: for s in [-1.0, 1.0]: w.fx.puff(position - Vector3(fwd().x, 0, fwd().y) * r * 0.9 + Vector3(side.x * s, 0.2, side.y * s), Vector3(-fwd().x, 0.7, -fwd().y), 0.6, 2.8, randf_range(1.3, 2.4) * w.fx.dust_n, Color(w.fx.dust, 0.34 * minf(w.fx.dust_n, 1.3)))
-		if speed > 2.0:
-			for t in w.land.trees_near(p2 + fwd() * r * 0.6, r * 0.75): if not w.puppet: w.fell(t, Vector3(fwd().x, 0, fwd().y), true)
+				elif not on_road or randf() < 0.3: for s in [-1.0, 1.0]: w.fx.puff(position - Vector3(fwd().x, 0, fwd().y) * signf(speed) * r * 0.9 + Vector3(side.x * s, 0.2, side.y * s), Vector3(-fwd().x * signf(speed), 0.7, -fwd().y * signf(speed)), 0.6, 2.8, randf_range(1.3, 2.4) * w.fx.dust_n, Color(w.fx.dust, 0.34 * minf(w.fx.dust_n, 1.3)))
+		if absf(speed) > 2.0:
+			for t in w.land.trees_near(p2 + fwd() * signf(speed) * r * 0.6, r * 0.75): if not w.puppet: w.fell(t, Vector3(fwd().x, 0, fwd().y) * signf(speed), true)
 	if hp < maxhp * 0.4 and randf() < dt * 7.0 and w.eye(p2): w.fx.puff(position + Vector3(0, 1.6, 0) + w.fx.rnd(0.4), Vector3(0.4, 1.8, 0), 0.4, 2.4, 2.2, Color(0.13, 0.12, 0.12, 0.6), 0, 0.2)
 
 func _process(dt: float) -> void:

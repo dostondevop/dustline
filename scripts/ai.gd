@@ -44,7 +44,7 @@ func tick(dt: float) -> void:
 	if t > 0.0: return
 	t = 1.0; n_tick += 1; own.clear()
 	for e in w.ents: if e.team == p.id: own.get_or_add(e.kind, []).append(e)
-	_enemy(); _learn(); _build(); _train(); _towns(); _shelter(); _army(); _powers(); _skills(); _supers()
+	_enemy(); _learn(); _build(); _train(); _towns(); _shelter(); _army(); _powers(); _skills(); _back_off(); _supers()
 
 func _enemy() -> void:
 	var bd := 1e9
@@ -256,6 +256,17 @@ func _skills() -> void:
 			if n == "smoke":
 				if w.time - u.last_hit < 2.0 and u.hp < u.maxhp * 0.6 and is_instance_valid(u.target): Skills.order(w, u, n, u.p2.lerp(u.target.p2, 0.35), null); return
 			elif is_instance_valid(u.target) and u.p2.distance_to(u.target.p2) < a.range + 8.0 and (n != "stun" or u.target.armor == "infantry" or not u.target.holds.is_empty()) and (n != "pulse" or u.target.armor in ["light", "heavy"]): Skills.order(w, u, n, u.target.p2, u.target if a.at == "ent" else null); return
+
+## Badly hit vehicles back away with the front to the enemy, each at most once in 40 seconds.
+var saves := {}
+func _back_off() -> void:
+	if diff == 0: return
+	var n := 0
+	for u in army():
+		if n >= 3: return                                     # never the whole front at once
+		if not u.can_reverse() or u.layer != "" or u.order == "skill" or u.back or u.hp > u.maxhp * 0.4 or w.time - u.last_hit > 2.0 or not is_instance_valid(u.target) or w.time < saves.get(u.id, 0.0) or u.p2.distance_to(home) < 45.0: continue
+		var off := (u.p2 - u.target.p2).normalized(); if off.dot((home - u.p2).normalized()) < -0.2: continue
+		saves[u.id] = w.time + 40.0; n += 1; w.order_move([u], u.p2 + (off + (home - u.p2).normalized()).normalized() * 30.0, false, true)
 
 func _supers() -> void:
 	for k in own:

@@ -410,9 +410,10 @@ func _fog() -> void:
 	for i in 9: var f := PackedByteArray(); f.resize(fn * fn); fog.append(f)
 	seen.resize(fn * fn); seen.fill(0)
 	ftex = ImageTexture.create_from_image(Image.create_from_data(fn, fn, false, Image.FORMAT_L8, seen))
-	RenderingServer.global_shader_parameter_set("fog_tex", ftex); RenderingServer.global_shader_parameter_set("map_half", HALF)
+	RenderingServer.global_shader_parameter_set("fog_tex", ftex); RenderingServer.global_shader_parameter_set("map_half", HALF); RenderingServer.global_shader_parameter_set("view_on", 0.0)
 
-func update_fog(side: int, eyes: Array) -> void:
+## Marks every 4 m square these eyes can see. eyes = [[place, sight]...]
+func look(eyes: Array) -> PackedByteArray:
 	var f := PackedByteArray(); f.resize(fn * fn); var done := {}; var q := 1 if eyes.size() > 60 else 0       # big crowds: one look per 8 m square
 	for e in eyes:                                         # [Vector2, sight]
 		var cx: float = (e[0].x + HALF) * 0.25; var cy: float = (e[0].y + HALF) * 0.25; var r: float = e[1] * 0.25
@@ -422,13 +423,27 @@ func update_fog(side: int, eyes: Array) -> void:
 			var w := r * r - (j + 0.5 - cy) * (j + 0.5 - cy); if w <= 0.0: continue
 			w = sqrt(w); var row := j * fn
 			for i in range(row + maxi(0, int(cx - w + 0.5)), row + mini(fn, int(cx + w + 0.5))): f[i] = 255
-	fog[side] = f
+	return f
+
+func update_fog(side: int, eyes: Array) -> void:
+	var f := look(eyes); fog[side] = f
 	if side == eye_side and not Cfg.headless:
 		var o := PackedByteArray(); o.resize(fn * fn)
 		for i in fn * fn:
 			if f[i] > 0: seen[i] = 1; o[i] = 255
 			elif seen[i] > 0: o[i] = 90
 		ftex.update(Image.create_from_data(fn, fn, false, Image.FORMAT_L8, o))
+
+## Colours the ground for the vision view: red channel = seen, green channel = can be shot at. Empty turns it off.
+var vtex: ImageTexture
+func show_view(sees: PackedByteArray, hits: PackedByteArray) -> void:
+	RenderingServer.global_shader_parameter_set("view_on", 0.0 if sees.is_empty() else 1.0)
+	if sees.is_empty(): return
+	var o := PackedByteArray(); o.resize(fn * fn * 2)
+	for i in fn * fn: o[i * 2] = sees[i]; o[i * 2 + 1] = hits[i]
+	var im := Image.create_from_data(fn, fn, false, Image.FORMAT_RG8, o)
+	if vtex: vtex.update(im)
+	else: vtex = ImageTexture.create_from_image(im); RenderingServer.global_shader_parameter_set("view_tex", vtex)
 
 func visible_to_side(s: int, p: Vector2) -> bool:
 	var i := int((p.x + HALF) * 0.25); var j := int((p.y + HALF) * 0.25)

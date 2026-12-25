@@ -286,6 +286,34 @@ func _fog_side(s: int) -> void:
 			for e in near(q.p, q.r): if e.cloaked: e.spotted |= 1 << s
 	land.update_fog(s, eyes); _foe_side(s)
 
+## What the vision view shows: [seen, can be shot at] for these units, by the same rules the battle uses:
+## range, walls, hills and smoke. Units standing close together look the same way, so one of them is enough.
+## It is worked out in small pieces: view_go(view_new(units), microseconds) until it says true.
+func view_of(list: Array) -> Array: var v := view_new(list); view_go(v, 1 << 40); return [v.sees, v.hits]
+func view_new(list: Array, most := 12) -> Dictionary:
+	var eyes := []; var guns := []; var done := {}
+	for e in list:
+		eyes.append([e.p2, sight_of(e)]); if e.weap.is_empty() or (e.is_b and not e.done) or e.weap.has("only_air"): continue
+		var key := "%d %d %d %s" % [int(e.p2.x / 8.0), int(e.p2.y / 8.0), int(e.reach()), e.weap.has("arc")]
+		if not done.has(key) and guns.size() < most: done[key] = true; guns.append(e)
+	var sees := land.look(eyes); var hits := PackedByteArray(); hits.resize(sees.size()); return {"sees": sees, "hits": hits, "guns": guns, "row": -1}
+func view_go(v: Dictionary, us: int) -> bool:
+	var t0 := Time.get_ticks_usec(); var n: int = land.fn; var ours: PackedByteArray = land.fog[side[me]]; var hits: PackedByteArray = v.hits; var sees: PackedByteArray = v.sees; var guns: Array = v.guns
+	while not guns.is_empty():
+		if not is_instance_valid(guns[0]) or guns[0].dead: guns.pop_front(); v.row = -1; continue
+		var e: Ent = guns[0]
+		var far := e.reach(); var least: float = e.weap.get("min", 0.0); var over: bool = e.weap.has("arc"); var from := e.muzzle(); var skip: int = e.inside.id if e is Unit and e.inside else e.id
+		for j in range(maxi(v.row, maxi(0, int((e.p2.y - far + Terrain.HALF) * 0.25))), mini(n, int((e.p2.y + far + Terrain.HALF) * 0.25) + 1)):
+			if Time.get_ticks_usec() - t0 > us: v.row = j; v.hits = hits; v.sees = sees; return false
+			for i in range(maxi(0, int((e.p2.x - far + Terrain.HALF) * 0.25)), mini(n, int((e.p2.x + far + Terrain.HALF) * 0.25) + 1)):
+				var k := j * n + i; if hits[k] > 0 or ours[k] == 0: continue          # nobody on our side sees it, so nobody can aim there
+				var q := Vector2((i + 0.5) * 4.0 - Terrain.HALF, (j + 0.5) * 4.0 - Terrain.HALF); var d := q.distance_to(e.p2); if d > far or d < least: continue
+				if smoky and veiled(e.p2, q): continue
+				if not over: var st := stopped(from, land.pos3(q) + Vector3(0, 1.3, 0), skip, 0); if not st.is_empty() and Vector2(st[0].x, st[0].z).distance_to(q) > 4.0: continue
+				hits[k] = 255; sees[k] = 255
+		guns.pop_front(); v.row = -1
+	v.hits = hits; v.sees = sees; return true
+
 func _seen() -> void:
 	if headless: return
 	var full: float = [24.0, 55.0, 90.0, 130.0][Cfg.v.quality]; var rich := []
@@ -400,7 +428,7 @@ func shoot(by: Ent, tg: Ent, wp: Dictionary, from: Vector3) -> void:
 		ok = randf() < acc or tg.is_b
 		if not ok: to += Vector3(randf_range(-1.8, 1.8), 0, randf_range(-1.8, 1.8)); to.y = land.height(to.x, to.z) if not up else to.y
 	elif wp.has("spread"): var a := randf() * TAU; to += Vector3(cos(a), 0, sin(a)) * wp.spread * randf(); to.y = land.height(to.x, to.z)
-	elif tg is Unit and tg.speed > 0.5: to += Vector3(tg.fwd().x, 0, tg.fwd().y) * tg.speed * dist / wp.speed
+	elif tg is Unit and absf(tg.speed) > 0.5: to += Vector3(tg.fwd().x, 0, tg.fwd().y) * tg.speed * dist / wp.speed
 	if not wp.has("arc") and not wp.has("only_air"):       # a wall or a hill in the way takes the shot
 		var st := stopped(from, to, by.inside.id if by is Unit and by.inside else by.id, tg.id)
 		if not st.is_empty(): to = st[0]; ok = false
@@ -433,11 +461,12 @@ func _shots(dt: float) -> void:
 			shots[i] = shots[-1]; shots.pop_back(); var by: Ent = s.by if is_instance_valid(s.by) else null
 			var hits: bool = tg != null and not tg.dead and s.ok and (tg.is_b or tg.mid().distance_to(s.b) < tg.r + 1.4)
 			if wp.has("field") and not puppet: Skills.burn(self, wp.field[0], Vector2(s.b.x, s.b.z), wp.field[1], wp.field[2], wp.field[3], s.team, by)
+			var above: bool = wp.has("arc") or (wp.has("dive") and s.arc > 4.0)
 			if wp.has("splash"):
-				if hits: hurt(tg, s.dmg, wp.type, s.team, by, Vector2(s.b.x - s.a.x, s.b.z - s.a.z))
+				if hits: hurt(tg, s.dmg, wp.type, s.team, by, Vector2(s.b.x - s.a.x, s.b.z - s.a.z), above)
 				blast(s.b, wp.splash, s.dmg * (0.55 if not wp.has("arc") else 0.9), wp.type, s.team, by, (1.9 if wp.has("arc") else (1.05 if wp.has("recoil") else 0.85)) * wp.get("big", 1.0), tg if hits else null)
 			else:
-				if hits: hurt(tg, s.dmg, wp.type, s.team, by, Vector2(s.b.x - s.a.x, s.b.z - s.a.z))
+				if hits: hurt(tg, s.dmg, wp.type, s.team, by, Vector2(s.b.x - s.a.x, s.b.z - s.a.z), above)
 				if eye(Vector2(s.b.x, s.b.z)): fx.hit(s.b, hits and tg.armor != "infantry" and not tg.is_b)
 			continue
 		var q: Vector3 = s.a.lerp(s.b, f); q.y += 4.0 * s.arc * f * (1.0 - f)
@@ -457,7 +486,7 @@ func _shots(dt: float) -> void:
 		if b.t <= 0.0: beams.remove_at(i)
 	if show and cam: fx.tracers(draw, cam.position)
 
-func hurt(e: Ent, amount: float, type: String, team: int, by: Ent, dir := Vector2.ZERO) -> void:
+func hurt(e: Ent, amount: float, type: String, team: int, by: Ent, dir := Vector2.ZERO, above := false) -> void:
 	if e.dead or puppet: return
 	if e.armor == "infantry": amount *= Shelter.share(e, type, dir)
 	elif e.is_b and not e.holds.is_empty(): Shelter.pass_on(self, e, amount, type, team, by, dir)
@@ -465,8 +494,7 @@ func hurt(e: Ent, amount: float, type: String, team: int, by: Ent, dir := Vector
 	if e.data.has("era") and type in ["rocket", "shell"]: amount *= e.data.era
 	if type == "drone" and e.data.has("cage"): amount *= e.data.cage
 	if e is Unit and e.layer == "" and not e.inf and in_pit(e.p2): amount *= 0.55
-	if e is Unit and e.layer == "" and not e.inf and dir.length() > 1.0 and type in ["shell", "rocket"]:       # thick in front, thin behind
-		var c: float = -dir.normalized().dot(e.fwd()); amount *= 0.85 if c > 0.6 else (1.4 if c < -0.6 else 1.0)
+	if e is Unit and not above and dir.length() > 1.0: amount *= Data.facing(e.armor, type, e.fwd(), dir)       # thick in front, thin behind
 	e.hp -= Data.damage(amount, type, e.armor); e.last_hit = time; e.hit_team = team
 	if e.team < 8 and foe(e.team, team) and (e.is_b or e.data.has("haul") or e.data.has("builder")):
 		var p := players[e.team]
@@ -560,7 +588,7 @@ func blast(p: Vector3, rad: float, dmg: float, type: String, team: int, by: Ent,
 		if d > rad or ((e.armor == "drone" or e.armor == "air") and absf(e.position.y - p.y) > rad): continue
 		var a := dmg * (1.0 - 0.7 * d / rad) * (1.0 if foe(e.team, team) or e.team == NOBODY else 0.3)
 		if e is Unit: e.boom = vis; e.rock(c, vis * 3.0 * (1.0 - 0.6 * d / rad))
-		hurt(e, a, type, team, by, e.p2 - c)
+		hurt(e, a, type, team, by, e.p2 - c, true)
 		if is_instance_valid(e) and e is Unit and not e.dead: e.boom = 0.0
 	blast_fx(p, rad, vis)
 
@@ -872,7 +900,8 @@ func deploy(b: Building, k: String) -> void:
 	ring_bell(b.team, "ready")
 
 ## Spread a group around a point, keeping its rough shape so lines do not cross.
-func order_move(all: Array, p: Vector2, attack: bool) -> void:
+## back: vehicles drive there in reverse. face: everyone turns this way after arriving.
+func order_move(all: Array, p: Vector2, attack: bool, back := false, face := INF) -> void:
 	for layer in ["", "sea", "air"]:
 		var list := all.filter(func(u): return u.layer == layer); if list.is_empty(): continue
 		var g: AStarGrid2D = land.sea if layer == "sea" else land.nav; var c := Vector2.ZERO; var big := 0.0
@@ -896,7 +925,7 @@ func order_move(all: Array, p: Vector2, attack: bool) -> void:
 			var s := spots[bi]
 			if spots.size() > 1: spots[bi] = spots[-1]; spots.pop_back()
 			if u.inf and list.size() < 60: s = Shelter.better(self, s, dir, used)
-			u.give("amove" if attack and not u.weap.is_empty() else "move", s, s)
+			u.give("amove" if attack and not u.weap.is_empty() else "move", s, s); u.back = back and u.can_reverse(); u.face = face if not u.data.has("plane") else INF
 
 ## Every order from a person comes through here, also those from other PCs. t is the player who sent it.
 ## Nothing is trusted: ids must belong to the sender and values must make sense.
@@ -904,7 +933,7 @@ func cmd(n: String, a: Array) -> void:
 	if puppet: Net.send_cmd(n, a)
 	else: do_cmd(me, n, a)
 
-const CMD_ARGS := {"move": [TYPE_ARRAY, TYPE_VECTOR2, TYPE_BOOL], "attack": [TYPE_ARRAY, TYPE_INT], "work": [TYPE_ARRAY, TYPE_INT], "gather": [TYPE_ARRAY, TYPE_INT], "home": [TYPE_ARRAY], "salvage": [TYPE_ARRAY, TYPE_INT], "enter": [TYPE_ARRAY, TYPE_INT], "empty": [TYPE_INT], "stop": [TYPE_ARRAY], "auto": [TYPE_ARRAY, TYPE_BOOL], "train": [TYPE_INT, TYPE_STRING], "untrain": [TYPE_INT, TYPE_INT], "sell": [TYPE_INT], "skill": [TYPE_ARRAY, TYPE_STRING, TYPE_VECTOR2, TYPE_INT], "capture": [TYPE_ARRAY, TYPE_INT], "kit": [TYPE_ARRAY, TYPE_STRING], "super": [TYPE_INT, TYPE_VECTOR2], "scout": [TYPE_INT, TYPE_VECTOR2], "line": [TYPE_STRING, TYPE_VECTOR2, TYPE_VECTOR2, TYPE_INT], "drop": [TYPE_ARRAY], "rally": [TYPE_INT, TYPE_VECTOR2], "place": [TYPE_STRING, TYPE_VECTOR2, TYPE_FLOAT, TYPE_INT], "power": [TYPE_STRING, TYPE_VECTOR2], "buy": [TYPE_STRING], "fly": [TYPE_INT, TYPE_FLOAT], "boom": [TYPE_INT], "unpilot": [TYPE_INT], "quit": []}
+const CMD_ARGS := {"move": [TYPE_ARRAY, TYPE_VECTOR2, TYPE_BOOL], "face": [TYPE_ARRAY, TYPE_VECTOR2, TYPE_BOOL, TYPE_BOOL, TYPE_FLOAT], "reverse": [TYPE_ARRAY, TYPE_VECTOR2], "attack": [TYPE_ARRAY, TYPE_INT], "work": [TYPE_ARRAY, TYPE_INT], "gather": [TYPE_ARRAY, TYPE_INT], "home": [TYPE_ARRAY], "salvage": [TYPE_ARRAY, TYPE_INT], "enter": [TYPE_ARRAY, TYPE_INT], "empty": [TYPE_INT], "stop": [TYPE_ARRAY], "auto": [TYPE_ARRAY, TYPE_BOOL], "train": [TYPE_INT, TYPE_STRING], "untrain": [TYPE_INT, TYPE_INT], "sell": [TYPE_INT], "skill": [TYPE_ARRAY, TYPE_STRING, TYPE_VECTOR2, TYPE_INT], "capture": [TYPE_ARRAY, TYPE_INT], "kit": [TYPE_ARRAY, TYPE_STRING], "super": [TYPE_INT, TYPE_VECTOR2], "scout": [TYPE_INT, TYPE_VECTOR2], "line": [TYPE_STRING, TYPE_VECTOR2, TYPE_VECTOR2, TYPE_INT], "drop": [TYPE_ARRAY], "rally": [TYPE_INT, TYPE_VECTOR2], "place": [TYPE_STRING, TYPE_VECTOR2, TYPE_FLOAT, TYPE_INT], "power": [TYPE_STRING, TYPE_VECTOR2], "buy": [TYPE_STRING], "fly": [TYPE_INT, TYPE_FLOAT], "boom": [TYPE_INT], "unpilot": [TYPE_INT], "quit": []}
 
 func do_cmd(t: int, n: String, a: Array) -> bool:
 	if over or t < 0 or t > 7 or players[t].out or not CMD_ARGS.has(n) or a.size() != CMD_ARGS[n].size(): return false
@@ -921,6 +950,8 @@ func do_cmd(t: int, n: String, a: Array) -> bool:
 	if n in ["train", "untrain", "sell", "rally", "super"]: var e := get_ent(a[0]); if e is Building and e.team == t: b = e
 	match n:
 		"move": order_move(u, a[1], a[2])
+		"face": order_move(u, a[1], a[2] and not a[3], a[3], wrapf(a[4], -PI, PI))
+		"reverse": order_move(u, a[1], false, true)
 		"attack":
 			var e := get_ent(a[1]); if e == null or not (foe(e.team, t) or (e.team == NOBODY and not (e.is_b and Shelter.owner(e) >= 0 and not foe(Shelter.owner(e), t)))) or not (land.visible_to(t, e.p2) or e.is_b): return false
 			var f := u.filter(func(x): return x.can_hit(e)); for x in f: x.give("attack", Vector2.INF, e)

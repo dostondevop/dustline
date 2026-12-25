@@ -34,6 +34,7 @@ func _physics_process(dt: float) -> void:
 		act = 1.5; var my := w.ents.filter(func(e): return e.team == w.me and e is Unit and not (e is Drone)); var ids := my.map(func(e): return e.id)
 		if t < float(a.secs) - 8.0: w.cmd("move", [ids, Vector2(rng.randf_range(-60, 60), rng.randf_range(-60, 60)), true])
 		else: w.cmd("stop", [ids])
+		if not my.is_empty() and t < float(a.secs) - 8.0: w.cmd("reverse", [ids.slice(0, 4), Vector2(rng.randf_range(-60, 60), rng.randf_range(-60, 60))]); w.cmd("face", [ids.slice(4, 8), Vector2(rng.randf_range(-60, 60), rng.randf_range(-60, 60)), true, false, rng.randf_range(-3, 3)])
 		for b in w.ents: if b.team == w.me and b.kind == "hq": w.cmd("train", [b.id, "digger"])
 	if int(a.quit) > 0 and t > int(a.quit): print(a.id, " leaves"); done = true; Net.close(); get_tree().quit(); return
 	if Net.host and t > float(a.secs) - 1.0: for e in w.ents: seen[e.id] = seen.get(e.id, 0) + 1

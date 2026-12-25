@@ -30,8 +30,8 @@ static func auras(w: World) -> void:
 					"robot": if o.data.has("robot"): o.link = now + 1.0
 					"wind": if o.data.has("steppe"): o.wind = now + 1.0
 					"shield": if o != e: o.shield = now + 1.0
-					"dug": if o is Unit and o.data.has("dug") and o.speed < 0.3: o.still_t = maxf(o.still_t, 5.5)
-		if (d.has("heal") or d.has("fix")) and not (d.has("camp") and e.speed > 0.3):
+					"dug": if o is Unit and o.data.has("dug") and absf(o.speed) < 0.3: o.still_t = maxf(o.still_t, 5.5)
+		if (d.has("heal") or d.has("fix")) and not (d.has("camp") and absf(e.speed) > 0.3):
 			var rad2 := 9.0 if e is Unit and e.inf else 18.0
 			for o in w.near(e.p2, rad2):
 				if o.team > 7 or w.side[o.team] != sd or o.is_b or o.hp >= o.maxhp or now - o.last_hit < 2.0: continue

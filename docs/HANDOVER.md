@@ -69,6 +69,11 @@ saltsea, works, delta, border, silk, pines; 6 sixwinds, longvalley; 8 front, rin
 maps; version 5 answers both. **No report on version 5 yet: ask how it runs.** The game writes a line starting with `SPEED` to
 `%APPDATA%\Dustline\logs` after 20 seconds and then every minute; ask for that line.
 
+**After version 5 (not in a sent app yet):** reverse (R), final direction by dragging the right button, vision view (hold W) and
+front, side and back armour (`Data.FACING`) were moved over from the branch `local-tactics`, which was made on the player's PC on top
+of version 2. The computer backs badly hit vehicles away. Left out on purpose: that branch's smoke and pause, because version 5 has
+its own. `VER` is now `dustline-7`: everyone in a network game needs the same new app. Tests: `test=rules part=6`, `test=input`, `test=shots list=tactics`.
+
 **Engine question** (Unity or something else?): answered "stay with Godot". The lag came from how the scene was drawn, not from the
 engine. If battles of many hundred units become slow, move the hot parts of the rules (`World.step`, target search, paths) to C++.
 

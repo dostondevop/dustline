@@ -122,6 +122,8 @@ func _move(dt: float) -> bool:
 	if moving:
 		if d < 1.2: arrived = true; moving = false
 		else: rotation.y = rotate_toward(rotation.y, atan2(-to.x, -to.y), data.turn * dt); tgt = minf(data.speed, d * 0.9 + 1.0) * clampf(cos(angle_difference(rotation.y, atan2(-to.x, -to.y))) + 0.2, 0.15, 1.0)
+	elif face != INF and target == null:
+		rotation.y = rotate_toward(rotation.y, face, data.turn * dt); if absf(angle_difference(rotation.y, face)) < 0.02: face = INF
 	var old := speed; speed = move_toward(speed, tgt, 9.0 * dt); tilt.x = lerpf(tilt.x, clampf((old - speed) / dt * 0.02 - speed * 0.011, -0.35, 0.3), 1.0 - exp(-dt * 3.0))
 	var push := Vector2.ZERO
 	for e in w.near(p2, r + 6.0): if e != self and e is Air and not e.parked: var v: Vector2 = p2 - e.p2; if v.length() < r + e.r: push += v.normalized() * (r + e.r - v.length())

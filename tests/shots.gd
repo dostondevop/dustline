@@ -87,6 +87,10 @@ func _ready() -> void:
 			if w.strikes.is_empty() or true: await wait(0.25)
 			if i == 3: await snap("fight2")
 		c.want = 45.0; c.at = f + Vector2(0, -14); await wait(1.4); await snap("fight3")
+	if "tactics" in list:                                  # vision view, vision view with smoke, reverse and the arrow
+		var f := spot(tn + Vector2(0, 34)); var A := army(0, f, 0.0, ["tank", "gun", "tank", "rpg", "rifle", "rifle"], 8.0); army(1, f + Vector2(0, -44), PI, ["tank", "gun"], 9.0).map(func(e): e.weap = {}); w.refresh(); P0.select([A[0]]); await wait(0.8); P0.view(true); await view("view1", f + Vector2(0, -20), 150.0, 1.0)
+		Skills.cloud(w, "smoke", f + Vector2(-8, -20), 9.0, 12.0); await view("view2", f + Vector2(0, -20), 150.0, 2.0); P0.view(false)
+		P0.select(A); w.cmd("reverse", [P0.ids([A[0], A[2]]), f + Vector2(0, 30)]); await wait(1.0); P0.turn_p = f + Vector2(20, 0); P0.cam.at = f; P0.cam.dist = 100.0; P0.cam.want = 100.0; await wait(0.3); P0.test_mouse = P0.cam.unproject_position(w.land.pos3(f + Vector2(32, -8))); P0.turn_m = P0.test_mouse + Vector2(80, 0); await view("arrow", f, 100.0, 0.5); P0.turn_p = Vector2.INF
 	if "fpv" in list:
 		var op := w.add_unit("droneop", 0, spot(tn + Vector2(0, 58))); op.drone_cd = 0; var tk := w.add_unit("tank", 1, spot(tn + Vector2(4, 10)), 0.8); tk.weap = {}; w.refresh(); P0.select([op]); P0.fly(); var sh := P0.ship; sh.yaw = 0.0; sh.tilt = 0.35; await wait(1.1); sh.tilt = -0.16; await wait(0.7); await snap("fpv1")
 		for i in 80:

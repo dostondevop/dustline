@@ -31,6 +31,7 @@ func _ready() -> void:
 	if part == 0 or part == 3: shelter(); eight()
 	if part >= 40: armies(Army.COUNTRIES.keys()[part - 40])
 	if part == 5: care()
+	if part == 0 or part == 6: tactics()
 	print("RULES part ", part, " ok=", ok, " bad=", bad, " ms=", Time.get_ticks_msec() - t0); get_tree().quit(bad)
 
 func battle() -> void:
@@ -227,6 +228,49 @@ func armies(land: String) -> void:
 		if sup and not sup.dead: sup.charge = 999.0; t(a + " fires it", Skills.launch(w, sup, home + Vector2(44, 0)))
 		run(12.0); t(a + " hits the enemy", foes.any(func(e): return not is_instance_valid(e) or e.dead or e.hp < e.maxhp))
 		print(a, ": ", pl.d.units.size(), " units, ", pl.d.buildings.size(), " buildings, ", pl.d.ups.size(), " upgrades, ", pl.d.powers.size(), " powers")
+
+## Side armour, reverse, final direction and the vision view.
+func tactics() -> void:
+	var N := Vector2(0, -1)
+	t("shot sides", Data.hit_side(N, Vector2(0, 1)) == 0 and Data.hit_side(N, Vector2(1, 0)) == 1 and Data.hit_side(N, Vector2(0, -1)) == 2)
+	t("bombs and soldiers ignore facing", Data.facing("heavy", "blast", N, Vector2(0, -1)) == 1.0 and Data.facing("infantry", "bullet", N, Vector2(0, -1)) == 1.0)
+	fresh(); clear_units(); var L := strip(Vector2(-10, 95), 60.0); var A: Vector2 = L[0]; var B: Vector2 = L[1]; var d := (B - A).normalized(); var yaw := atan2(-d.x, -d.y); var lost := []
+	for i in 4:
+		var x := w.add_unit("tank", 0, A, yaw); w.hurt(x, 100, "shell", 1, null, [-d, d.orthogonal(), d, d][i] * 30.0, i == 3); lost.append(x.maxhp - x.hp); w.gone(x)
+	t("front holds, back is weak, from above it does not matter", lost[0] < lost[3] and lost[3] < lost[1] and lost[1] < lost[2] and absf(lost[2] / lost[0] - 1.8 / 0.8) < 0.01, lost)
+	# reverse: the hull keeps pointing at B while the tank goes away from it
+	var u := w.add_unit("tank", 0, A.lerp(B, 0.7), yaw); w.refresh(); t("reverse taken", w.do_cmd(0, "reverse", [[u.id], A.lerp(B, 0.1)])); var worst := 0.0; var low := 0.0
+	for i in 30 * 14: w.step(1.0 / 30); worst = maxf(worst, absf(angle_difference(u.rotation.y, yaw))); low = minf(low, u.speed)
+	t("reverse arrives", u.p2.distance_to(A.lerp(B, 0.1)) < 3.0, u.p2.distance_to(A.lerp(B, 0.1))); t("front stays to the enemy", worst < 0.5, worst); t("drives backwards, slower", low < -1.0 and low > -u.data.speed * 0.6, low)
+	w.do_cmd(0, "move", [[u.id], A.lerp(B, 0.5), false]); run(3); t("then forwards again", u.speed > 1.0 and not u.back, u.speed)
+	var man := w.add_unit("rifle", 0, A); w.refresh(); w.do_cmd(0, "reverse", [[man.id], B]); t("soldiers just walk", man.order == "move" and not man.back)
+	# final direction, for one and for a mixed group
+	var want := wrapf(yaw + 2.0, -PI, PI); w.do_cmd(0, "face", [[u.id], A.lerp(B, 0.6), false, false, want]); run(14); t("turns to the chosen side", absf(angle_difference(u.rotation.y, want)) < 0.05 and u.face == INF, [u.rotation.y, want, u.order, u.arrived])
+	w.do_cmd(0, "face", [[u.id], A.lerp(B, 0.2), false, true, yaw]); run(1.5); t("both together", u.back and u.speed < 0.0 or absf(angle_difference(u.rotation.y, atan2(d.x, d.y))) > 0.1, u.speed)
+	clear_units(); var g := []; for i in 5: g.append(w.add_unit(["tank", "gun", "rifle", "arty", "rpg"][i], 0, A + d.orthogonal() * (i * 4 - 8)))
+	var he := w.add_unit("heli", 0, A); g.append(he); w.refresh(); w.do_cmd(0, "face", [g.map(func(q): return q.id), A.lerp(B, 0.4), true, false, want]); run(22); t("a group faces the same way", g.all(func(q): return absf(angle_difference(q.rotation.y, want)) < 0.1), g.map(func(q): return angle_difference(q.rotation.y, want)))
+	for q in [["reverse", [["x"], A]], ["reverse", [[u.id if is_instance_valid(u) else 0], Vector2(NAN, 0)]], ["face", [[g[0].id], A, false, false, INF]], ["face", [[g[0].id], A]]]: t("bad order refused " + str(q[0]), not w.do_cmd(0, q[0], q[1]))
+	t("nobody turns another army", not w.do_cmd(1, "face", [[g[0].id], B, false, false, 0.0]))
+	# the vision view agrees with the battle: open ground, smoke, a house
+	clear_units(); u = w.add_unit("tank", 0, A, yaw); var e := w.add_unit("gun", 1, A.lerp(B, 0.7), yaw); e.weap = {}; e.maxhp = 99999; e.hp = 99999; run(1.0); var v := w.view_of([u])
+	t("view is green on the enemy", _cell(v[1], e.p2) > 0 and _cell(v[0], e.p2) > 0 and u.target == e, [_cell(v[1], e.p2), u.target])
+	Skills.cloud(w, "smoke", A.lerp(B, 0.4), 9.0, 12.0); run(1.0); v = w.view_of([u]); t("smoke takes the green away", _cell(v[1], e.p2) == 0 and _cell(v[0], e.p2) > 0 and w.veiled(u.p2, e.p2), [_cell(v[1], e.p2), w.smoky]); run(14)
+	clear_units(); var hw: Building; for b in w.ents: if b is Building and b.civ and b.kind.begins_with("b") and w.ents.all(func(o): return o == b or not o.is_b or o.p2.distance_to(b.p2) > 24.0): hw = b; break
+	if hw:
+		var hx := Vector2(hw.data.size.length() * 0.5 + 7.0, 0); u = w.add_unit("tank", 0, hw.p2 - hx); e = w.add_unit("tank", 1, hw.p2 + hx); e.weap = {}; w.add_unit("rifle", 0, hw.p2 + hx + Vector2(0, 9)).weap = {}; w.refresh(); for i in 2: w._fog_side(0)
+		v = w.view_of([u]); t("no green behind a house", _cell(v[1], e.p2) == 0 and not u.clear_to(e), [_cell(v[1], e.p2), u.clear_to(e)])
+	# the computer backs a badly hit tank away
+	fresh(); clear_units(); w.give_ai(1, 1); var hm: Vector2 = w.players[1].home; var close := A if A.distance_to(hm) < B.distance_to(hm) else B; var hurt := w.add_unit("tank", 1, close, yaw); e = w.add_unit("tank", 0, close + (close - hm).normalized() * 30.0); hurt.hp = 200; hurt.last_hit = w.time; hurt.target = e; w.refresh(); w.players[1].ai.own = {"tank": [hurt]}; w.players[1].ai._arm_t = -1; w.players[1].ai._back_off(); t("computer backs away", hurt.back and hurt.order == "move", [hurt.back, hurt.order, hurt.p2, w.players[1].ai.home])
+	hurt.give("idle"); hurt.target = e; w.players[1].ai._back_off(); t("but not again at once", not hurt.back)
+	# cost of the vision view for a big army
+	clear_units(); var l := []; for i in 60: l.append(w.add_unit(["tank", "gun", "rifle"][i % 3], 0, w.land.cell_mid(w.land.free_cell(w.land.cell(A + Vector2(i % 10, i / 10) * 8.0)))))
+	run(1.5); var t0 := Time.get_ticks_usec(); w.view_of([l[0]]); var one := (Time.get_ticks_usec() - t0) / 1000.0; t0 = Time.get_ticks_usec(); w.view_of(l); var all := (Time.get_ticks_usec() - t0) / 1000.0
+	var whole := w.view_of(l); var pv := w.view_new(l); var parts := 0; var top := 0
+	while true:
+		t0 = Time.get_ticks_usec(); var ready := w.view_go(pv, 3000); top = maxi(top, Time.get_ticks_usec() - t0); parts += 1
+		if ready: break
+	print("vision view: one tank %.1f ms, 60 units %.1f ms, in %d parts of at most %.1f ms" % [one, all, parts, top / 1000.0]); t("vision view in parts is the same picture", pv.hits == whole[1] and pv.sees == whole[0]); t("each part is short", top < 8000, top)
+func _cell(f: PackedByteArray, p: Vector2) -> int: return f[int((p.y + Terrain.HALF) * 0.25) * w.land.fn + int((p.x + Terrain.HALF) * 0.25)]
 
 func care() -> void:
 	# a soldier falls, a medic brings him back

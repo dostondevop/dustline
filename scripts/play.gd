@@ -91,23 +91,23 @@ func me() -> P: return w.players[w.me]
 func units() -> Array: return sel.filter(func(e): return e is Unit and not e.dead)
 func mark(p: Vector2, c: Color) -> void: marks.append([p, 0.5, c])
 
-func order_at(p: Vector2, e: Ent, attack := false) -> void:
+func order_at(p: Vector2, e: Ent, attack := false) -> bool:
 	var u := units().filter(func(x): return x.team == w.me)
 	if u.is_empty():
 		for b in sel: if b is Building and own(b): b.rally = p; w.cmd("rally", [b.id, p]); mark(p, UI.GREEN)
-		return
+		return false
 	w.snd("order", Vector2.INF)
 	if not attack and not (e and w.foe(e.team, w.me)) and e is Building and Shelter.may_enter(w, e, w.me) and u.any(func(x): return x.inf): hud.radio.say("enter")
 	else: hud.radio.answer("attack" if attack or (e and w.foe(e.team, w.me)) else "move", u[0].kind)
 	if e is Building and Shelter.owner(e) >= 0 and w.foe(Shelter.owner(e), w.me): attack = true
-	if e and e is Unit and e.team == w.me and e.data.has("carry") and u.any(func(x): return x.inf and x != e): w.cmd("enter", [ids(u.filter(func(x): return x.inf)), e.id]); mark(e.p2, UI.GREEN); return
-	if e and (w.foe(e.team, w.me) or (e.team == World.NOBODY and attack)): w.cmd("attack", [ids(u), e.id]); mark(e.p2, UI.RED); return
+	if e and e is Unit and e.team == w.me and e.data.has("carry") and u.any(func(x): return x.inf and x != e): w.cmd("enter", [ids(u.filter(func(x): return x.inf)), e.id]); mark(e.p2, UI.GREEN); return false
+	if e and (w.foe(e.team, w.me) or (e.team == World.NOBODY and attack)): w.cmd("attack", [ids(u), e.id]); mark(e.p2, UI.RED); return false
 	if e is Building and w.mine(e) and (not e.done or e.hp < e.maxhp):
 		var dg := u.filter(func(x): return x.data.has("builder"))
-		if not dg.is_empty(): w.cmd("work", [ids(dg), e.id]); mark(e.p2, UI.GOLD); return
+		if not dg.is_empty(): w.cmd("work", [ids(dg), e.id]); mark(e.p2, UI.GOLD); return false
 	if e is Building and Shelter.may_enter(w, e, w.me):
 		var so := u.filter(func(x): return x.inf)
-		if not so.is_empty(): w.cmd("enter", [ids(so), e.id]); mark(e.p2, UI.GREEN); u = u.filter(func(x): return not x.inf); if u.is_empty(): return
+		if not so.is_empty(): w.cmd("enter", [ids(so), e.id]); mark(e.p2, UI.GREEN); u = u.filter(func(x): return not x.inf); if u.is_empty(): return false
 	var tr := u.filter(func(x): return x.data.has("haul"))
 	if e is Building and own(e) and e.kind == "depot" and not tr.is_empty(): w.cmd("home", [ids(tr)]); u = u.filter(func(x): return not x.data.has("haul")); tr = []
 	for d in w.dumps:
@@ -116,10 +116,40 @@ func order_at(p: Vector2, e: Ent, attack := false) -> void:
 		if k.p.distance_to(p) < 3.5 and k.t > 0 and k.value > 0:
 			var dg := u.filter(func(x): return x.data.has("builder"))
 			if not dg.is_empty(): w.cmd("salvage", [[dg[0].id], k.id]); u.erase(dg[0]); mark(k.p, UI.GOLD); break
-	if not u.is_empty(): w.cmd("move", [ids(u), p, attack]); mark(p, UI.RED if attack else UI.GREEN)
+	if u.is_empty(): return false
+	w.cmd("move", [ids(u), p, attack]); mark(p, UI.RED if attack else UI.GREEN); return true
+
+func own_units() -> Array: return units().filter(func(x): return x.team == w.me)
+func reverse() -> void: if own_units().any(func(x): return x.can_reverse()): cancel(); aim = "reverse"
+func reverse_to(p: Vector2) -> void:
+	var u := own_units(); if u.is_empty(): return
+	w.cmd("reverse", [ids(u), p]); mark(p, UI.GOLD); w.snd("order", Vector2.INF); hud.radio.answer("move", u[0].kind)
+
+## Direction chosen by dragging the right button, or INF if it was only a click.
+var turn_p := Vector2.INF         # the right button is down on this spot
+var turn_m := Vector2.ZERO
+var turn_attack := false
+func turn_yaw() -> float:
+	if turn_p == Vector2.INF or mouse().distance_to(turn_m) < 22.0: return INF
+	var d := mouse_ground() - turn_p; return atan2(-d.x, -d.y) if d.length() > 1.5 else INF
+
+## Vision view: colours the ground the selected units really see and can shoot at, as long as W is held.
+var viewing := false
+var view_t := 0.0
+func view(on: bool) -> void:
+	if on == viewing: return
+	viewing = on; view_t = 0.0; seeing = {}
+	if not on: w.land.show_view(PackedByteArray(), PackedByteArray())
+var seeing := {}                  # the picture being worked out, a little in every frame
+func _show_view() -> void:
+	var l := sel.filter(func(e): return e.team == w.me and not e.dead); if l.is_empty(): w.land.show_view(PackedByteArray(), PackedByteArray()); seeing = {}; view_t = 0.1; return
+	if seeing.is_empty(): seeing = w.view_new(l)
+	if w.view_go(seeing, 3000): w.land.show_view(seeing.sees, seeing.hits); seeing = {}; view_t = 0.3
+func _notification(n: int) -> void: if n == NOTIFICATION_APPLICATION_FOCUS_OUT and viewing: view(false)      # the key may be let go elsewhere
 
 func click_ground(p: Vector2) -> void:
 	if aim == "amove": order_at(p, null, true)
+	elif aim == "reverse": reverse_to(p)
 	elif aim.begins_with("s:"): _use(aim.substr(2), p, pick(mouse()))
 	elif aim.begins_with("super:"): w.cmd("super", [int(aim.substr(6)), p]); mark(p, UI.RED)
 	elif aim == "scout":
@@ -199,7 +229,7 @@ func fly() -> void:
 
 func _piloted(d: Drone) -> void:
 	if flying: land_view()
-	ship = d; ship.body.visible = false; flying = true; dead_t = -1.0
+	view(false); turn_p = Vector2.INF; ship = d; ship.body.visible = false; flying = true; dead_t = -1.0
 	cam.locked = true; cam.fov = 92.0; cam.near = 0.12; hud.root.visible = false; hud.feed.visible = true; hud.osd_show(true)
 	if not autotest: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	hud.radio.say("fly"); fly_snd = AudioStreamPlayer.new(); fly_snd.stream = Snd.loop("fly"); fly_snd.volume_db = -14; add_child(fly_snd); fly_snd.play()
@@ -251,6 +281,7 @@ func _unhandled_input(e: InputEvent) -> void:
 			if e.alt_pressed or e.shift_pressed: cam.yaw -= e.relative.x * 0.005
 			else: cam.pan(-e.relative / get_viewport().get_visible_rect().size.y * 0.75)
 	elif e is InputEventKey and e.pressed and not e.echo: _key(e)
+	elif e is InputEventKey and not e.pressed and e.keycode == KEY_W: view(false)
 
 func _button(e: InputEventMouseButton) -> void:
 	match e.button_index:
@@ -281,7 +312,12 @@ func _button(e: InputEventMouseButton) -> void:
 					if c is Building and c.civ: select(Shelter.people(c).filter(own), e.shift_pressed); return
 					select(squad(c) if own(c) else [], e.shift_pressed)
 		MOUSE_BUTTON_RIGHT:
-			if e.pressed and not cancel(): order_at(mouse_ground(), pick(e.position), e.ctrl_pressed)
+			if e.pressed:
+				if cancel(): return
+				var p := mouse_ground(); turn_p = p if order_at(p, pick(e.position), e.ctrl_pressed) else Vector2.INF; turn_m = mouse(); turn_attack = e.ctrl_pressed
+			elif turn_p != Vector2.INF:
+				var yaw := turn_yaw(); var u := own_units(); var at := turn_p; turn_p = Vector2.INF
+				if yaw != INF and not u.is_empty(): w.cmd("face", [ids(u), at, turn_attack, e.alt_pressed, yaw])
 
 var line_a := Vector2.INF
 func _place(keep: bool, from := Vector2.INF) -> void:
@@ -303,6 +339,7 @@ func _key(e: InputEventKey) -> void:
 	elif k == KEY_SPACE and not w.net_on: calm()
 	elif k == KEY_SPACE: cam.at = w.last_alert; cam.want = minf(cam.want, 90.0)
 	elif k == KEY_DELETE: sell()
+	elif k == KEY_W: view(true)
 	elif k >= KEY_1 and k <= KEY_9:
 		if e.ctrl_pressed: groups[k] = sel.duplicate()
 		elif groups.has(k):
@@ -325,6 +362,7 @@ func _key(e: InputEventKey) -> void:
 		elif c == "F": fly()
 		elif c == "D": toggle_auto()
 		elif c == "R" and units().any(func(x): return x.kind == "droneop"): cancel(); aim = "scout"
+		elif c == "R": reverse()
 		elif c == "C" and units().any(func(x): return x.data.has("capture")): cancel(); aim = "capture"
 		elif c == "U": empty()
 		elif c == "T" or c == "V":
@@ -339,7 +377,9 @@ func _process(dt: float) -> void:
 	if sel.size() != n: hud.sig = ""
 	if flying: _fly(dt); return
 	w.look.follow(cam.dist)
-	hud.hint.text = Lang.t("Attack where?") if aim == "amove" else (Lang.f("%s: click the target", Lang.t(aim_name())) if aim != "" else (Lang.t("Click to build    Tab turns it    Shift keeps building") if place_kind != "" else ""))
+	if viewing: view_t -= dt; if view_t <= 0.0: _show_view()
+	hud.hint.text = Lang.t("Attack where?") if aim == "amove" else (Lang.t("Reverse to where? The front keeps facing the enemy") if aim == "reverse" else (Lang.f("%s: click the target", Lang.t(aim_name())) if aim != "" else (Lang.t("Click to build    Tab turns it    Shift keeps building") if place_kind != "" else "")))
+	if viewing and hud.hint.text == "": hud.hint.text = Lang.t("Select a unit to see what it sees") if sel.is_empty() else Lang.t("Blue: seen     Green: can also be shot at")
 	if ended or paused: return
 	var vs := get_viewport().get_visible_rect().size; var m := mouse(); var v := Vector2(Input.get_axis("ui_left", "ui_right"), Input.get_axis("ui_up", "ui_down"))
 	if Cfg.on("mod_edge") and get_window().has_focus() and not pressing and Rect2(-2, -2, vs.x + 4, vs.y + 4).has_point(m) and not autotest:
@@ -357,7 +397,7 @@ func _process(dt: float) -> void:
 # --- pause and end ---------------------------------------------------------------------------------------
 
 func pause(on: bool) -> void:
-	paused = on
+	paused = on; view(false); turn_p = Vector2.INF
 	if not w.net_on: get_tree().paused = on
 	if pause_ui: pause_ui.queue_free(); pause_ui = null
 	if not on: insignia(); return
@@ -389,7 +429,7 @@ func _sheet(title: String, text: String, bs: Array, table: Control = null) -> Co
 func _ended(win: bool) -> void:
 	if ended: return
 	if flying: land_view()
-	cancel()
+	cancel(); view(false); turn_p = Vector2.INF
 	if pause_ui: pause(false)
 	ended = true; won = win; w.snd("rank" if win else "alarm", Vector2.INF); hud.radio.free_at = 0.0; hud.radio.say("win" if win else "lose", true); await get_tree().create_timer(2.5).timeout; _score()
 

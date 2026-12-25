@@ -69,3 +69,11 @@ fog_on={
 "type": "float",
 "value": 0.0
 }
+view_tex={
+"type": "sampler2D",
+"value": ""
+}
+view_on={
+"type": "float",
+"value": 0.0
+}

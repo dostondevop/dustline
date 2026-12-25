@@ -16,6 +16,10 @@ const ARMOR := {
 	"drone": {"infantry": 0.3, "light": 1.1, "heavy": 1.0, "building": 0.7, "drone": 0.2, "air": 0.8, "ship": 0.8},
 	"micro": {"infantry": 1.0, "light": 0.0, "heavy": 0.0, "building": 0.001, "drone": 1.0, "air": 0.0, "ship": 0.0},
 }
+## Direct hits count less on the front and more on the side and back: [front, side, back].
+const FACING := {"heavy": [0.8, 1.25, 1.8], "light": [0.95, 1.1, 1.3]}
+const AIMED := ["bullet", "auto", "rocket", "shell", "laser"]      # bombs, howitzers and diving missiles fall from above, so the side does not matter
+const REVERSE := 0.55           # speed when driving backwards
 const VET := [{"name": "", "need": 0, "dmg": 1.0, "rof": 1.0, "hp": 1.0},
 	{"name": "Veteran", "need": 1, "dmg": 1.1, "rof": 1.1, "hp": 1.15},
 	{"name": "Elite", "need": 3, "dmg": 1.2, "rof": 1.25, "hp": 1.3},
@@ -80,6 +84,14 @@ const TOWN_EVERY := 5.0
 
 static func damage(amount: float, type: String, armor: String) -> float:
 	return maxf(0.0, amount * ARMOR[type][armor])
+
+## 0 front, 1 side, 2 back. fwd is where the hull points, dir is where the shot flies.
+static func hit_side(fwd: Vector2, dir: Vector2) -> int:
+	var d := fwd.dot(-dir.normalized()); return 0 if d > 0.5 else (2 if d < -0.6 else 1)
+
+static func facing(armor: String, type: String, fwd: Vector2, dir: Vector2) -> float:
+	if dir == Vector2.ZERO or not FACING.has(armor) or not type in AIMED: return 1.0
+	return FACING[armor][hit_side(fwd, dir)]
 
 static func vet_for(kills: float) -> int:
 	var l := 0

@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx;
 #include "lights.gdshaderinc"
+#include "view.gdshaderinc"
 global uniform sampler2D height_tex : filter_nearest, repeat_disable;
 global uniform sampler2D fog_tex : filter_linear, repeat_disable;
 global uniform float map_half;
@@ -89,9 +90,10 @@ void fragment() {
 	n = normalize(mix(n, vec3(0.0, 1.0, 0.0), puddle * 0.85));
 	c.rgb *= mix(0.62, 1.0, mix(1.0, texture(fog_tex, p / (2.0 * map_half) + 0.5).r, fog_on));
 	c.rgb *= mix(0.55, 1.0, smoothstep(26.0, 0.0, max(abs(p.x), abs(p.y)) - map_half));
+	if (view_on > 0.5) c.rgb = view_tint(c.rgb, p / (2.0 * map_half) + 0.5);
 	ALBEDO = c.rgb;
 	ROUGHNESS = clamp(mix(c.a, 0.12, max(shore * 0.6, puddle)), 0.05, 1.0);
 	SPECULAR = 0.35;
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
-	if (light_rect.w > 0.01) EMISSION = c.rgb * lamp_light(wp, 0.0, n);
+	if (light_rect.w > 0.01) EMISSION = c.rgb * (lamp_light(wp, 0.0, n) + view_on * light_rect.w * 0.16);
 }

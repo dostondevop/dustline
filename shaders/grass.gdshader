@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode cull_disabled, diffuse_burley, specular_disabled;
 #include "lights.gdshaderinc"
+#include "view.gdshaderinc"
 global uniform sampler2D height_tex : filter_nearest, repeat_disable;
 global uniform sampler2D fog_tex : filter_linear, repeat_disable;
 global uniform float map_half;
@@ -72,6 +73,7 @@ void fragment() {
 	vec3 c = col;
 	if (stone < 0.5) { vec4 t = texture(tex, UV); vec2 px = fwidth(UV) * vec2(2048.0, 1024.0); ALPHA = t.a * (1.0 + 0.16 * max(0.0, log2(max(px.x, px.y)))); ALPHA_SCISSOR_THRESHOLD = 0.40; c *= (0.72 + 1.0 * t.r) * mix(0.74, 1.12, up); BACKLIGHT = c * 0.35; }
 	c *= mix(0.62, 1.0, mix(1.0, texture(fog_tex, wpos.xz / (2.0 * map_half) + 0.5).r, fog_on));
+	if (view_on > 0.5) c = view_tint(c, wpos.xz / (2.0 * map_half) + 0.5);
 	ALBEDO = c; ROUGHNESS = 0.95; NORMAL = normalize((VIEW_MATRIX * vec4(nn, 0.0)).xyz);
-	if (light_rect.w > 0.01) EMISSION = c * lamp_light(wpos, 0.0, vec3(0.0, 1.0, 0.0));
+	if (light_rect.w > 0.01) EMISSION = c * (lamp_light(wpos, 0.0, vec3(0.0, 1.0, 0.0)) + view_on * light_rect.w * 0.16);
 }

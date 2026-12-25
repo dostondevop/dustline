@@ -232,6 +232,7 @@ func _rebuild(b: Building) -> void:
 			var d: Dictionary = g.me().eff(k); _cmd(k if Army.FIELD.has(k) else k + "@" + Models.look_of(k, g.me().d.of), d.name, d.cost, d.key, d.desc + ("\nPower %+d" % d.power if d.power != 0 else "") + ("\nNeeds: " + g.me().eff(d.needs).name if d.has("needs") else ""), g.start_place.bind(k), func(p): return p.money >= d.cost and (not d.has("needs") or w.has(w.me, d.needs)))
 	else:
 		_cmd("", "Attack move", 0, "A", "Fight everything on the way", func(): g.aim = "amove", func(_p): return true); _cmd("", "Stop", 0, "S", "Stop and hold here", g.stop, func(_p): return true)
+		if g.sel.any(func(x): return x is Unit and x.can_reverse()): _cmd("", "Reverse", 0, "R" if not kinds.has("droneop") else "", "Drive backwards with the front armour to the enemy", g.reverse, func(_p): return true)
 		if g.sel.any(func(x): return x is Unit and x.inside != null): _cmd("", "Leave", 0, "", "Come out of the building or trench", g.empty, func(_p): return true)
 		if kinds.has("droneop"):
 			_cmd("drone", "Fly FPV", 0, "F", "Fly the drone yourself. Ready every %d seconds" % int(Data.DRONE.reload), g.fly, func(_p): return g.ready_op() != null); _cmd("", "Scout drone", 0, "R", "A second drone that watches a place and finds hidden enemies", func(): g.cancel(); g.aim = "scout", func(_p): return g.units().any(func(x): return x.kind == "droneop" and x.abil_cd.get("scout", 0.0) <= w.time))
@@ -265,6 +266,7 @@ func _fit(l: Label, wd: float) -> void:
 
 func _overlay() -> void:
 	if g.flying: return
+	var ty := g.turn_yaw(); if ty != INF: _arrow(g.turn_p, ty, maxf(8.0, g.turn_p.distance_to(g.mouse_ground())), UI.GREEN if not g.turn_attack else UI.RED)
 	var cam := g.cam; var vs := over.size
 	for e in w.ents:
 		if not e.visible or (e.civ_like() and e.hp >= e.maxhp) or e.armor == "drone": continue
@@ -326,6 +328,14 @@ func _signs() -> void:
 		if w.foe(e.team, w.me) and not e.known: continue
 		var left: float = e.data.super[1] - e.charge; var tx := "%s  %s" % [Lang.t(e.data.name), "%d:%02d" % [int(left) / 60, int(left) % 60] if left > 0.5 else Lang.t("ready")]
 		over.draw_string_outline(f, Vector2(over.size.x - 330, over.size.y - 40 - y * 24), tx, HORIZONTAL_ALIGNMENT_RIGHT, 314, 18, 5, Color(0, 0, 0, 0.7)); over.draw_string(f, Vector2(over.size.x - 330, over.size.y - 40 - y * 24), tx, HORIZONTAL_ALIGNMENT_RIGHT, 314, 18, w.colors[e.team].lightened(0.45)); y += 1
+
+## An arrow lying on the ground.
+func _arrow(at: Vector2, yaw: float, ln: float, col: Color) -> void:
+	var f := Vector2(-sin(yaw), -cos(yaw)); var s := f.orthogonal(); var tip := at + f * ln; var hd := minf(ln * 0.35, 4.0); var pts := []
+	for q in [at, tip, tip - f * hd + s * hd * 0.6, tip - f * hd - s * hd * 0.6]:
+		var p := w.land.pos3(q) + Vector3(0, 0.3, 0); if g.cam.is_position_behind(p): return
+		pts.append(g.cam.unproject_position(p))
+	over.draw_line(pts[0], pts[1], col, 3.0, true); over.draw_line(pts[1], pts[2], col, 3.0, true); over.draw_line(pts[1], pts[3], col, 3.0, true)
 
 func _circle(c: Vector2, r: float, col: Color) -> void:
 	var pts := PackedVector2Array(); var n := 56
