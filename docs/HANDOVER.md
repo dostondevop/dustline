@@ -1,7 +1,7 @@
 # Dustline: handover
 Everything a new session needs to continue. Written 25 December 2026 at version 5. Short start: section 1. Keep this file true.
 
-Other documents: `ZERO-HOUR.md` (the original game: units, generals, maps, what may be used), `ARMIES.md` (every unit, price,
+Other documents: `VIDEO-NOTES.md` (what 16 videos teach and what we lack), `ZERO-HOUR.md` (the original game: units, generals, maps, what may be used), `ARMIES.md` (every unit, price,
 power; generated), `HOW-TO-PLAY.txt` (for the player), `REQUEST.md` (what the player asked, in their words and summarised),
 `findings.md` (how Zero Hour's rules work, from its code), `STATE.md` (older notes and measurements), `VOICE-SHEET.html` (every
 radio line with directions), `GAME-SPEC.md` and `PLAN.md` (first design of versions 1 and 2, partly out of date), `../CREDITS.md`.
