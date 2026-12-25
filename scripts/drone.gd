@@ -73,5 +73,5 @@ func burst_now(e: Ent = null) -> void:
 	if e == null:                                           # a near miss right beside the hull still counts
 		for x: Ent in w.near(p2, 3.0): if x is Unit and w.foe(team, x.team) and position.distance_to(x.mid()) < x.r + 1.3: e = x; break
 	dead = true
-	if e: w.hurt(e, Data.DRONE.dmg, Data.DRONE.type, team, op, e.p2 - p2)
+	if e: w.hurt(e, Data.DRONE.dmg, Data.DRONE.type, team, op, e.p2 - p2, true)     # drones dive on the roof
 	w.blast(position, Data.DRONE.splash, 90.0, "blast", team, op, 1.5, e); w.gone(self)

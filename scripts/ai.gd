@@ -8,6 +8,7 @@ var t := 0.0
 var wave_at := 200.0
 var waves := 0
 var yard_fail := 0
+var saves := []                # when smoke was last used to save a vehicle
 var attackers: Array[Unit] = []
 var goal := Vector2.INF
 var home := Vector2.ZERO
@@ -26,7 +27,7 @@ func mine(k := "") -> Array:
 func tick(dt: float) -> void:
 	t -= dt
 	if t > 0.0: return
-	t = 1.0; _enemy(); _build(); _train(); _towns(); _army(); _powers()
+	t = 1.0; _enemy(); _build(); _train(); _towns(); _army(); _save(); _powers()
 
 func _enemy() -> void:
 	var bd := 1e9
@@ -90,6 +91,15 @@ func army() -> Array[Unit]:
 	var o: Array[Unit] = []
 	for e in w.ents: if e is Unit and e.team == p.id and e.kind != "jet" and (not e.weap.is_empty() or e.kind == "droneop"): o.append(e)
 	return o
+
+## Badly hit vehicles hide in smoke and back away with the front to the enemy.
+func _save() -> void:
+	saves = saves.filter(func(x): return w.time - x < Data.SMOKE.life)
+	if diff == 0: return
+	for u in army():
+		if saves.size() >= 3: return                          # not the whole front in smoke
+		if u.inf or not u.has_smoke() or u.smoke_cd > 0.0 or u.hp > u.maxhp * 0.45 or w.time - u.last_hit > 2.0 or u.p2.distance_to(home) < 45.0: continue
+		if w.throw_smoke([u], u.p2, true) > 0: saves.append(w.time); w.order_move([u], u.p2 + (home - u.p2).limit_length(32.0), false, true)
 
 func _towns() -> void:
 	if int(w.time) % 12 != 0: return

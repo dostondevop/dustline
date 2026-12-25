@@ -5,7 +5,10 @@ var dest := Vector2.ZERO
 var path := PackedVector2Array()
 var pi := 0
 var want_path := false
-var speed := 0.0
+var speed := 0.0               # below zero when driving backwards
+var back := false              # this order is driven in reverse
+var face := INF                # turn the hull this way after arriving
+var smoke_cd := 0.0
 var arrived := true
 var stuck := 0.0
 var squad := 0
@@ -41,12 +44,12 @@ func setup(world: World, k: String, t: int, p: Vector2, yaw := 0.0) -> void:
 func fwd() -> Vector2: return Vector2(-sin(rotation.y), -cos(rotation.y))
 
 func every() -> int:
-	if order == "idle" and arrived and speed == 0.0: return 4 if target == null and drone == null else (2 if inf else 1)
+	if order == "idle" and arrived and speed == 0.0 and face == INF: return 4 if target == null and drone == null else (2 if inf else 1)
 	return 1 if (visible and lod == 0) or w.pace == 1 else w.pace
 
 ## On a joined PC: glide to where the host says we are.
 func puppet_tick(dt: float) -> void:
-	var o := p2; p2 = p2.move_toward(net_p, net_v * dt); speed = p2.distance_to(o) / dt; track_d += p2.distance_to(o); rotation.y = lerp_angle(rotation.y, net_yaw, 1.0 - exp(-dt * 14.0))
+	var o := p2; p2 = p2.move_toward(net_p, net_v * dt); speed = p2.distance_to(o) / dt * (-1.0 if not inf and (p2 - o).dot(fwd()) < 0.0 else 1.0); track_d += p2.distance_to(o); rotation.y = lerp_angle(rotation.y, net_yaw, 1.0 - exp(-dt * 14.0))
 	if not visible: position = Vector3(p2.x, w.land.height(p2.x, p2.y), p2.y); return
 	recoil = move_toward(recoil, 0.0, dt * 1.3)
 	if barrel: barrel.position.z = model.bp.z + recoil * 0.55
@@ -54,16 +57,19 @@ func puppet_tick(dt: float) -> void:
 	if target and turret and not weap.is_empty(): aim_gun(dt)
 	elif turret and kind != "digger": turret.rotation.y = rotate_toward(turret.rotation.y, 0.0, dt * 0.8)
 	elif turret: barrel.rotation.x = sin(w.time * 1.7) * 0.25 - 0.05 if net_fight else barrel.rotation.x
-	_pose(dt, speed > 0.2, net_fight)
+	_pose(dt, absf(speed) > 0.2, net_fight)
 
 func go(p: Vector2) -> void:
 	dest = p; want_path = true; arrived = false; stuck = 0.0
+
+func can_reverse() -> bool: return not inf and layer != "air"
+func has_smoke() -> bool: return layer == "" and not kind in ["digger", "droneop"]
 
 func halt() -> void:
 	path.clear(); arrived = true; want_path = false; dest = p2
 
 func give(o: String, p := Vector2.INF, j: Variant = null) -> void:
-	order = o; job = j; forced = false; phase = ""; act_t = 0.0
+	order = o; job = j; forced = false; back = false; face = INF; phase = ""; act_t = 0.0
 	if o == "attack": target = j; forced = true
 	elif o != "idle": target = null if o == "move" else target
 	if o == "idle": halt()
@@ -71,7 +77,7 @@ func give(o: String, p := Vector2.INF, j: Variant = null) -> void:
 
 func tick(dt: float) -> void:
 	if not is_instance_valid(drone): drone = null
-	scan -= dt
+	scan -= dt; smoke_cd = maxf(0.0, smoke_cd - dt)
 	match order:
 		"attack":
 			if not can_hit(target): give("idle")
@@ -186,7 +192,7 @@ func _move(dt: float) -> bool:
 		if ticks_road <= 0: ticks_road = 6; on_road = w.land.on_road(p2) or w.land.on_bridge(p2.x, p2.y)
 		ticks_road -= 1; if not on_road: maxs *= w.land.mud
 	elif layer == "sea" and w.land.winter: maxs *= 0.75        # drifting ice
-	var tgt := 0.0; var moving := false
+	var tgt := 0.0; var moving := false; if back: maxs *= Data.REVERSE
 	if pi < path.size():
 		moving = true
 		var wp := path[pi]; var to := wp - p2; var d := to.length(); var last := pi == path.size() - 1
@@ -194,15 +200,17 @@ func _move(dt: float) -> bool:
 			pi += 1
 			if last: path.clear(); arrived = true; moving = false
 		else:
-			var yaw := atan2(-to.x, -to.y); var err := angle_difference(rotation.y, yaw)
+			var yaw := atan2(-to.x, -to.y) if not back else atan2(to.x, to.y); var err := angle_difference(rotation.y, yaw)
 			rotation.y += clampf(err, -data.turn * dt, data.turn * dt)
 			var al := cos(err)
 			tgt = maxs * (clampf(al, 0.25, 1.0) if inf else (clampf((al - 0.35) / 0.6, 0.0, 1.0)))
 			if last: tgt = minf(tgt, maxf(d * 1.8, 1.0))
 			if not inf and absf(err) > 0.5 and d < 4.0 and tgt < 0.5: tgt = 1.2
 			if layer == "" and w.wet(p2): tgt *= 0.55
-	elif arrived and not want_path: arrived = true
-	var old := speed; speed = move_toward(speed, tgt, maxs * (4.0 if inf else (0.9 if tgt > speed else 2.0)) * dt)
+	elif arrived and face != INF and order == "idle" and not want_path and (turret or target == null):
+		rotation.y = rotate_toward(rotation.y, face, data.turn * dt); if absf(angle_difference(rotation.y, face)) < 0.02: face = INF
+	if back: tgt = -tgt
+	var old := speed; speed = move_toward(speed, tgt, maxs * (4.0 if inf else (0.9 if absf(tgt) > absf(speed) else 2.0)) * dt)
 	pitch_v += (speed - old) * 0.108
 	var np := p2 + fwd() * speed * dt; var push := Vector2.ZERO
 	near_t += 1
@@ -231,7 +239,7 @@ func _move(dt: float) -> bool:
 			if not g.is_point_solid(w.land.cell(a)): np = a
 			elif not g.is_point_solid(w.land.cell(b)): np = b
 			else: np = p2
-		if moving and np.distance_to(p2) < tgt * dt * 0.3 + 0.004:
+		if moving and np.distance_to(p2) < absf(tgt) * dt * 0.3 + 0.004:
 			stuck += dt
 			if stuck > 0.9:
 				stuck = 0.0
@@ -245,7 +253,7 @@ func _pose(dt: float, moving: bool, fighting: bool) -> void:
 	if beat > 1:                                       # far away or unseen: only the place matters
 		var to := Vector3(p2.x, Terrain.WATER if layer == "sea" else w.land.height(p2.x, p2.y), p2.y); glide = (to - position) / beat; position += glide
 		if not visible:
-			if track_d > 1.5: track_d = 0.0; if speed > 2.0 and not inf and layer == "" and not w.puppet: for t in w.land.trees_near(p2 + fwd() * r * 0.6, r * 0.75): w.fell(t, Vector3(fwd().x, 0, fwd().y), true)
+			if track_d > 1.5: track_d = 0.0; if absf(speed) > 2.0 and not inf and layer == "" and not w.puppet: for t in w.land.trees_near(p2 + fwd() * signf(speed) * r * 0.6, r * 0.75): w.fell(t, Vector3(fwd().x, 0, fwd().y) * signf(speed), true)
 			return
 	glide = Vector3.ZERO if beat == 1 else glide
 	if layer == "sea":
@@ -260,7 +268,7 @@ func _pose(dt: float, moving: bool, fighting: bool) -> void:
 	var y := w.land.height(p2.x, p2.y)
 	if beat == 1: position = Vector3(p2.x, maxf(y, position.y - 12.0 * dt), p2.y)
 	if inf:
-		roll_n += speed * dt * 2.1; run_n = move_toward(run_n, clampf(speed / 3.0, 0, 1), dt * 5.0); crouch = move_toward(crouch, 1.0 if (fighting and not moving) or (kind == "droneop" and drone) else 0.0, dt * 3.5)
+		roll_n += speed * dt * 2.1; run_n = move_toward(run_n, clampf(absf(speed) / 3.0, 0, 1), dt * 5.0); crouch = move_toward(crouch, 1.0 if (fighting and not moving) or (kind == "droneop" and drone) else 0.0, dt * 3.5)
 		if track_d > 3.0: track_d = 0.0; if w.eye(p2) and randf() < 0.3: w.fx.puff(position, Vector3(0, 0.4, 0), 0.2, 0.9, 0.8, Color(w.fx.dust, 0.25))
 		return
 	# vehicles lean on the ground under them and rock on springs
@@ -274,12 +282,12 @@ func _pose(dt: float, moving: bool, fighting: bool) -> void:
 		if w.eye(p2):
 			var side := fwd().orthogonal() * (1.4 if armor == "heavy" or kind == "arty" else 0.95)
 			for s in [-1.0, 1.0]: w.land.paint(p2 + side * s, 0.75, 0, 0.30 if armor == "heavy" else 0.18)
-			if speed > 2.0 and not w.land.on_bridge(p2.x, p2.y):
+			if absf(speed) > 2.0 and not w.land.on_bridge(p2.x, p2.y):
 				if w.wet(p2):
 					for i in 3: w.fx.puff(position + w.fx.rnd(1.2), Vector3(0, 2.5, 0) + w.fx.rnd(1.5), 0.4, 1.6, 0.7, Color(0.8, 0.88, 0.9, 0.5), 0, -7.0)
 				elif not on_road or randf() < 0.3: for s in [-1.0, 1.0]: w.fx.puff(position - Vector3(fwd().x, 0, fwd().y) * r * 0.9 + Vector3(side.x * s, 0.2, side.y * s), Vector3(-fwd().x, 0.7, -fwd().y), 0.6, 2.8, randf_range(1.3, 2.4) * w.fx.dust_n, Color(w.fx.dust, 0.34 * minf(w.fx.dust_n, 1.3)))
-		if speed > 2.0:
-			for t in w.land.trees_near(p2 + fwd() * r * 0.6, r * 0.75): if not w.puppet: w.fell(t, Vector3(fwd().x, 0, fwd().y), true)
+		if absf(speed) > 2.0:
+			for t in w.land.trees_near(p2 + fwd() * signf(speed) * r * 0.6, r * 0.75): if not w.puppet: w.fell(t, Vector3(fwd().x, 0, fwd().y) * signf(speed), true)
 	if hp < maxhp * 0.4 and randf() < dt * 7.0 and w.eye(p2): w.fx.puff(position + Vector3(0, 1.6, 0) + w.fx.rnd(0.4), Vector3(0.4, 1.8, 0), 0.4, 2.4, 2.2, Color(0.13, 0.12, 0.12, 0.6), 0, 0.2)
 
 func _process(_dt: float) -> void:

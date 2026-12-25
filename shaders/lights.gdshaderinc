@@ -2,6 +2,14 @@
 // so hundreds of headlights run even without a gaming graphics card.
 global uniform sampler2D light_tex : filter_linear, repeat_disable;
 global uniform vec4 light_rect;   // centre x, centre z, half size, darkness 0..1
+// Vision view: blue ground is seen, green ground can also be shot at, the rest goes grey.
+global uniform sampler2D view_tex : filter_linear, repeat_disable;
+global uniform float view_on;
+vec3 view_tint(vec3 c, vec2 uv) {
+	vec2 v = smoothstep(vec2(0.35), vec2(0.65), texture(view_tex, uv).rg); float g = dot(c, vec3(0.3, 0.59, 0.11));
+	vec3 seen = mix(vec3(0.10, 0.34, 0.75), vec3(0.16, 0.62, 0.20), v.g) * (0.30 + g * 0.95);
+	return mix(vec3(g) * 0.42, mix(c, seen, 0.62), v.r);
+}
 vec3 lamp_light(vec3 wp, float above, vec3 wn) {
 	vec2 uv = (wp.xz - light_rect.xy) / (2.0 * light_rect.z) + 0.5;
 	vec2 e = smoothstep(vec2(0.0), vec2(0.03), uv) * smoothstep(vec2(1.0), vec2(0.97), uv);

@@ -32,6 +32,13 @@ func _ready() -> void:
 	for n in BEDS: var a := AudioStreamPlayer.new(); a.stream = loop("eng_" + n); a.volume_db = -60.0; add_child(a); beds[n] = [a, 0.0]
 	for n in ["wind", "night"]: var a := AudioStreamPlayer.new(); a.stream = loop(n); a.volume_db = -60.0; add_child(a); a.play(); beds[n] = [a, 0.0]
 
+## Buttons and orders can still be heard while the battle stands still.
+var still: AudioStreamPlayer
+func play_ui(n: String) -> void:
+	if still == null: still = AudioStreamPlayer.new(); still.process_mode = Node.PROCESS_MODE_ALWAYS; add_child(still)
+	if not lib.has(n): return
+	still.stream = lib[n]; still.volume_db = LOUD.get(n, -8.0) - 3.0; still.play()
+
 func play(n: String, p: Vector2, cam: CameraRig, vol := 0.0) -> AudioStreamPlayer:
 	if pool.is_empty(): return null
 	var now := Time.get_ticks_msec(); if now - last.get(n, -999) < GAP.get(n, 40): return null

@@ -8,7 +8,7 @@ signal closed(why: String)
 signal left(slot: int, who: String)
 const PORT := 47771
 const FIND := 47772
-const VER := "dustline-2"
+const VER := "dustline-3"
 const RATE := 0.1
 const SPAN := 640.0
 var on := false
@@ -214,6 +214,7 @@ func _snap(b: PackedByteArray) -> void:
 			var d: float = e.p2.distance_to(q); if d > 25.0 and not e.armor in ["drone", "air"]: e.p2 = q; e.reset_physics_interpolation()
 			e.net_p = q; e.net_v = d / (RATE * 1.15)
 			if e is Unit and e.kind == "droneop": e.drone_cd = b[o + 12] * 0.25
+			elif e is Unit: e.smoke_cd = b[o + 12]
 
 @rpc("authority", "call_remote", "unreliable", 2)
 func _shots(b: PackedByteArray) -> void:
@@ -234,6 +235,7 @@ func _rec(e: Ent) -> PackedByteArray:
 	else: x = e.load_n; fight = e.crouch > 0.5 or (e.kind == "digger" and e.order == "build" and e.arrived)
 	b[8] = (2 if e.lit else 0) | (4 if fight else 0); b[9] = x; b.encode_u16(10, e.target.id if is_instance_valid(e.target) and not e.target.dead else 0)
 	if e is Unit and e.kind == "droneop": b[12] = clampi(int(ceilf(e.drone_cd * 4.0)), 0, 255)
+	elif e is Unit: b[12] = clampi(ceili(e.smoke_cd), 0, 255)
 	return b
 
 var third := 0

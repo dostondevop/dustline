@@ -10,6 +10,7 @@ var act := 0.0
 var done := false
 var seen := {}
 var ticks := 0
+var clouds := 0
 func _ready() -> void:
 	for x in OS.get_cmdline_user_args(): if x.contains("="): a[x.get_slice("=", 0)] = x.get_slice("=", 1)
 	rng.seed = int(a.id) + 7; Cfg.v.name = "P" + a.id; Net.starting.connect(_start); Net.closed.connect(func(why): print(a.id, " closed: ", why); if not done: get_tree().quit(2)); Net.go.connect(func(): print(a.id, " go"))
@@ -33,6 +34,9 @@ func _physics_process(dt: float) -> void:
 		act = 1.5; var my := w.ents.filter(func(e): return e.team == w.me and e is Unit and not (e is Drone)); var ids := my.map(func(e): return e.id)
 		if t < float(a.secs) - 8.0: w.cmd("move", [ids, Vector2(rng.randf_range(-60, 60), rng.randf_range(-60, 60)), true])
 		else: w.cmd("stop", [ids])
+		if not my.is_empty() and t < float(a.secs) - 8.0:
+			w.cmd("smoke", [ids, my[0].p2 + Vector2(20, 0), rng.randf() < 0.5]); w.cmd("reverse", [ids.slice(0, 4), Vector2(rng.randf_range(-60, 60), rng.randf_range(-60, 60))]); w.cmd("face", [ids.slice(4, 8), Vector2(rng.randf_range(-60, 60), rng.randf_range(-60, 60)), true, false, rng.randf_range(-3, 3)])
+		clouds = maxi(clouds, w.smokes.size())
 		for b in w.ents: if b.team == w.me and b.kind == "hq": w.cmd("train", [b.id, "digger"])
 	if int(a.quit) > 0 and t > int(a.quit): print(a.id, " leaves"); done = true; Net.close(); get_tree().quit(); return
 	if Net.host and t > float(a.secs) - 1.0: for e in w.ents: seen[e.id] = seen.get(e.id, 0) + 1
@@ -42,7 +46,7 @@ func _finish() -> void:
 	done = true; var o := {}
 	for e in w.ents: if not e.is_b or not e.civ: o[e.id] = [e.kind, e.team, e.p2, e.hp, e.net_hidden]
 	var f := FileAccess.open("user://lan_%s.var" % a.id, FileAccess.WRITE); f.store_var([w.me, o, w.players[w.me].money, w.towns.map(func(x): return x.owner), w.land.fog[w.side[w.me]] if not Net.host else PackedByteArray()]); f.close()
-	print(a.id, " done, things ", o.size(), " KB in ", Net.bytes_in / 1024, " out ", Net.bytes_out / 1024, " fps ", Engine.get_frames_per_second())
+	print(a.id, " done, things ", o.size(), " KB in ", Net.bytes_in / 1024, " out ", Net.bytes_out / 1024, " most smoke ", clouds, " fps ", Engine.get_frames_per_second())
 	if Net.host: print("run by the computer: ", w.players.filter(func(p): return p.on and p.ai != null).map(func(p): return p.id))
 	if Net.host: await get_tree().create_timer(2.5).timeout; _compare()
 	else: await get_tree().create_timer(5.0).timeout

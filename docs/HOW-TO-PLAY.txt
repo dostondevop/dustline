@@ -25,7 +25,12 @@ Seasons and time
 Controls
  Left click / drag     select (double click: all of that type)
  Right click           move, attack, build, repair, collect, set rally point
+ Right button, drag    move there and turn to face the way you drag
  A then click          move and attack on the way        S  stop
+ R then click          reverse: back away, front armour to the enemy
+ E then click          throw smoke (E twice: cover the units themselves)
+ Hold W                vision view: blue ground is seen, green can also be shot at
+ P                     pause and still give orders (not in a network game)
  Mouse wheel           zoom to the pointer
  Arrows, screen edge, middle drag   move camera (Alt + middle drag turns it)
  Ctrl + 1..9, 1..9     save / recall a group             Space  last alert
@@ -33,6 +38,12 @@ Controls
                        mouse steers, W S speed, click explodes, Esc lets it fly itself
  Tab                   turn a building before placing    Del  sell
  Z X C                 support powers                    Esc  cancel, menu, exit
+
+Fighting tips
+ A tank's front takes 20 % less damage. Its side takes 25 % more, its back 80 % more.
+ Artillery, bombs and drones come from above, so the direction does not matter for them.
+ Smoke lasts 18 seconds and is ready again after 45. Guns and rockets lose a target behind it,
+ rockets in flight miss. Aircraft and drones see over it. Diggers and drone operators have none.
 
 Graphics
  Low, Medium           for PCs without a gaming graphics card

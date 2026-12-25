@@ -33,6 +33,8 @@ var osd_low := UI.label("", 34, Color.WHITE, true)
 var cross := Control.new()
 var btns := []
 var shown_money := 0.0
+var still := UI.label("PAUSED     You can still look and give orders     P goes on", 24, UI.GOLD, true)
+var pause_b: Button
 const TIPS := [["generator", "Select a digger (yellow) and build a Generator"], ["depot", "Build a Supply depot close to the crates"], ["barracks", "Build a Barracks and train a Rifle team"], ["town", "Send riflemen to a flag to take the town"], ["factory", "Build a Vehicle factory"], ["win", "Destroy every enemy building"]]
 
 func setup(play: Play) -> void:
@@ -47,6 +49,8 @@ func setup(play: Play) -> void:
 	cross.set_anchors_preset(Control.PRESET_CENTER); cross.mouse_filter = Control.MOUSE_FILTER_IGNORE; cross.draw.connect(_horizon); cross.visible = false; add_child(cross)
 	var top := PanelContainer.new(); top.position = Vector2(16, 14); var tv := VBoxContainer.new(); tv.add_theme_constant_override("separation", 0); top.add_child(tv); var th := HBoxContainer.new(); th.add_theme_constant_override("separation", 26)
 	for l in [money, power, rank]: l.size_flags_vertical = Control.SIZE_SHRINK_CENTER; th.add_child(l)
+	if not w.net_on: pause_b = UI.button("Pause", func(): g.hold(not g.holding), 16, 92); pause_b.tooltip_text = "P: stop the battle, look around and give orders"; th.add_child(pause_b)
+	still.set_anchors_preset(Control.PRESET_CENTER_TOP); still.offset_left = -500; still.offset_right = 500; still.offset_top = 190; still.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; still.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.9)); still.add_theme_constant_override("shadow_outline_size", 3); still.visible = false; root.add_child(still)
 	tv.add_child(th); tv.add_child(info); root.add_child(top)
 	tips.position = Vector2(24, 116); tips.add_theme_constant_override("separation", 2); root.add_child(tips)
 	who.position = Vector2(24, 176); who.add_theme_constant_override("separation", 0); root.add_child(who)
@@ -114,7 +118,7 @@ func _process(dt: float) -> void:
 	shown_money = lerpf(shown_money, p.money, 1.0 - exp(-dt * 10.0)); money.text = "$ %d" % int(round(shown_money))
 	power.text = "Power  %d / %d" % [p.used, p.made]; power.add_theme_color_override("font_color", UI.RED if p.used > p.made else UI.INK)
 	rank.text = "Rank %d%s" % [p.rank + 1, "   %d point%s to spend" % [p.points, "" if p.points == 1 else "s"] if p.points > 0 else ""]; rank.add_theme_color_override("font_color", UI.GOLD if p.points > 0 else UI.DIM)
-	info.visible = Cfg.on("mod_info")
+	info.visible = Cfg.on("mod_info"); still.visible = g.holding and not g.paused; if pause_b: pause_b.text = "Go on" if g.holding else "Pause"
 	if t > 0.0: return
 	t = 0.15
 	if info.visible:
@@ -189,6 +193,8 @@ func _rebuild(b: Building) -> void:
 			var d: Dictionary = Data.BUILDINGS[k]; _cmd(k, d.name, d.cost, d.key, d.desc + "\nPower %+d" % d.power + ("\nNeeds: " + Data.BUILDINGS[d.needs].name if d.has("needs") else ""), g.start_place.bind(k), func(p): return p.money >= d.cost and (not d.has("needs") or w.has(w.me, d.needs)))
 	else:
 		_cmd("", "Attack move", 0, "A", "Fight everything on the way", func(): g.aim = "amove", func(_p): return true); _cmd("", "Stop", 0, "S", "Stop and hold here", g.stop, func(_p): return true)
+		if g.sel.any(func(x): return x is Unit and x.can_reverse()): _cmd("", "Reverse", 0, "R", "Drive backwards with the front armour to the enemy", g.reverse, func(_p): return true)
+		if g.sel.any(func(x): return x is Unit and x.has_smoke()): _cmd("", "Smoke", 0, "E", "Smoke blocks sight: guns and rockets lose their target.\nPress E, then click. Press E twice to cover the units.\nReady again after %d seconds" % int(Data.SMOKE.reload), g.smoke, func(_p): return g.smoke_ready())
 		if kinds.has("droneop"):
 			_cmd("drone", "Fly FPV", 0, "F", "Fly the drone yourself. Ready every %d seconds" % int(Data.DRONE.reload), g.fly, func(_p): return g.ready_op() != null)
 			_cmd("", "Auto: on" if g.sel.any(func(x): return x.kind == "droneop" and x.auto_drone) else "Auto: off", 0, "D", "Operators launch drones by themselves", g.toggle_auto, func(_p): return true)
@@ -231,7 +237,25 @@ func _overlay() -> void:
 		if b.rally != Vector2.INF: var a := cam.unproject_position(b.position); var c := cam.unproject_position(w.land.pos3(b.rally)); over.draw_dashed_line(a, c, Color(1, 1, 1, 0.5), 1.5, 8); over.draw_circle(c, 5, UI.GREEN)
 	for m in g.marks: _circle(m[0], 0.6 + m[1] * 2.6, Color(m[2], m[1] * 2.0))
 	if g.drag: var r := Rect2(g.d0, g.d1 - g.d0).abs(); over.draw_rect(r, Color(0.7, 0.9, 1.0, 0.10)); over.draw_rect(r, Color(0.8, 0.95, 1.0, 0.8), false, 1.2)
+	if g.holding:                                           # where everyone is going, while there is time to look
+		for e in g.sel:
+			if not e is Unit or e.team != w.me or (e.arrived and e.order == "idle"): continue
+			var to: Vector2 = e.job if e.order == "amove" and e.job is Vector2 else e.dest; var a3 := e.position; var b3 := w.land.pos3(to)
+			if cam.is_position_behind(a3) or cam.is_position_behind(b3): continue
+			var c := Color(1.0, 0.45, 0.35, 0.75) if e.order in ["amove", "attack"] else (Color(1.0, 0.82, 0.4, 0.75) if e.back else Color(0.55, 1.0, 0.6, 0.75))
+			over.draw_dashed_line(cam.unproject_position(a3), cam.unproject_position(b3), c, 1.6, 9); over.draw_circle(cam.unproject_position(b3), 3.5, c)
+			if e.face != INF: _arrow(to, e.face, 5.0, c)
+	var ty := g.turn_yaw(); if ty != INF: _arrow(g.turn_p, ty, maxf(8.0, g.turn_p.distance_to(g.mouse_ground())), UI.GREEN if not g.turn_attack else UI.RED)
+	if g.aim == "smoke": _circle(g.mouse_ground(), Data.SMOKE.r, Color(1, 1, 1, 0.8))
 	if g.aim != "" and g.aim != "amove" and Data.POWERS.has(g.aim): _circle(g.mouse_ground(), 9.0 if g.aim == "drop" else (26.0 if g.aim == "strike" else 32.0), UI.GOLD)
+
+## An arrow lying on the ground.
+func _arrow(at: Vector2, yaw: float, ln: float, col: Color) -> void:
+	var f := Vector2(-sin(yaw), -cos(yaw)); var s := f.orthogonal(); var tip := at + f * ln; var hd := minf(ln * 0.35, 4.0); var pts := []
+	for q in [at, tip, tip - f * hd + s * hd * 0.6, tip - f * hd - s * hd * 0.6]:
+		var p := w.land.pos3(q) + Vector3(0, 0.3, 0); if g.cam.is_position_behind(p): return
+		pts.append(g.cam.unproject_position(p))
+	over.draw_line(pts[0], pts[1], col, 3.0, true); over.draw_line(pts[1], pts[2], col, 3.0, true); over.draw_line(pts[1], pts[3], col, 3.0, true)
 
 func _circle(c: Vector2, r: float, col: Color) -> void:
 	var pts := PackedVector2Array(); var n := 56

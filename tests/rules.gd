@@ -29,6 +29,7 @@ func _ready() -> void:
 	if part < 2: battle()
 	if part != 1 and part != 3: seasons()
 	if part != 1 and part != 2: eight()
+	if part == 0 or part == 4: tactics()
 	print("RULES part ", part, " ok=", ok, " bad=", bad, " ms=", Time.get_ticks_msec() - t0); get_tree().quit(bad)
 
 func battle() -> void:
@@ -148,3 +149,51 @@ func eight() -> void:
 	run(1); t("not over while one enemy is left", not w.over)
 	for e in w.ents.duplicate(): if e is Building and e.team == 7: w.hurt(e, 99999, "blast", 0, null)
 	run(1); t("team wins", w.over and w.winner == 0, [w.over, w.winner])
+
+## Side armour, reverse, final direction and smoke.
+func tactics() -> void:
+	var S := Data.SMOKE; var N := Vector2(0, -1)
+	t("shot sides", Data.hit_side(N, Vector2(0, 1)) == 0 and Data.hit_side(N, Vector2(1, 0)) == 1 and Data.hit_side(N, Vector2(0, -1)) == 2)
+	t("bombs ignore facing", Data.facing("heavy", "blast", N, Vector2(0, -1)) == 1.0 and Data.facing("infantry", "bullet", N, Vector2(0, -1)) == 1.0)
+	fresh(); clear_units(); var L := strip(Vector2(-10, 95), 60.0); var A: Vector2 = L[0]; var B: Vector2 = L[1]; var d := (B - A).normalized(); var yaw := atan2(-d.x, -d.y); var lost := []
+	for i in 3:
+		var x := w.add_unit("tank", 0, A, yaw); w.hurt(x, 100, "shell", 1, null, [-d, d.orthogonal(), d][i]); lost.append(x.maxhp - x.hp); w.gone(x)
+	t("front holds, back is weak", lost[0] < lost[1] and lost[1] < lost[2] and absf(lost[0] - 80) < 0.1, lost)
+	# reverse: the hull keeps pointing at B while the tank goes away from it
+	var u := w.add_unit("tank", 0, A.lerp(B, 0.7), yaw); w.refresh(); w.do_cmd(0, "reverse", [[u.id], A.lerp(B, 0.1)]); var worst := 0.0; var low := 0.0
+	for i in 30 * 14: w.step(1.0 / 30); worst = maxf(worst, absf(angle_difference(u.rotation.y, yaw))); low = minf(low, u.speed)
+	t("reverse arrives", u.p2.distance_to(A.lerp(B, 0.1)) < 3.0, u.p2.distance_to(A.lerp(B, 0.1))); t("front stays to the enemy", worst < 0.5, worst); t("drives backwards, slower", low < -1.0 and low > -u.data.speed * 0.6, low)
+	w.do_cmd(0, "move", [[u.id], A.lerp(B, 0.5), false]); run(3); t("then forwards again", u.speed > 1.0 and not u.back, u.speed)
+	# final direction, for one and for a mixed group
+	var want := wrapf(yaw + 2.0, -PI, PI); w.do_cmd(0, "face", [[u.id], A.lerp(B, 0.6), false, false, want]); run(14); t("turns to the chosen side", absf(angle_difference(u.rotation.y, want)) < 0.05 and u.face == INF, [u.rotation.y, want, u.order, u.arrived])
+	clear_units(); var g := []; for i in 5: g.append(w.add_unit(["tank", "gun", "rifle", "arty", "rpg"][i], 0, A + d.orthogonal() * (i * 4 - 8)))
+	w.refresh(); w.do_cmd(0, "face", [g.map(func(q): return q.id), A.lerp(B, 0.4), true, false, want]); run(22); t("a group faces the same way", g.all(func(q): return absf(angle_difference(q.rotation.y, want)) < 0.1), g.map(func(q): return angle_difference(q.rotation.y, want)))
+	# smoke hides, and guns lose their target
+	clear_units(); u = w.add_unit("rifle", 0, A, yaw); u.weap = {}; var tk := w.add_unit("tank", 0, A + d.orthogonal() * 4.0, yaw); var e := w.add_unit("gun", 1, A.lerp(B, 0.75), yaw); e.weap = {}; e.maxhp = 99999; e.hp = 99999; run(1.0); t("sees and aims in clear air", w.land.visible_to(0, e.p2) and tk.target == e, [w.land.visible_to(0, e.p2), tk.target])
+	t("vision view green on the enemy", _at(w.view_of([tk])[1], e.p2) > 0)
+	w.add_smoke(A.lerp(B, 0.4), S.r); run(2.0); t("smoke hides the enemy", not w.land.visible_to(0, e.p2)); t("gun loses its target", tk.target == null); var v := w.view_of([tk]); t("vision view shows the gap", _at(v[0], e.p2) == 0 and _at(v[1], e.p2) == 0 and _at(v[0], A + d * 6.0) > 0)
+	var h0 := e.hp; run(6.0); t("no hits through smoke", e.hp == h0, h0 - e.hp); var he := w.add_unit("heli", 0, A - d * 5.0); he.weap = {}; run(1.0); t("aircraft see over smoke", w.land.visible_to(0, e.p2)); w.gone(he); run(S.life - 8.0); t("smoke clears", w.smokes.is_empty() and w.land.visible_to(0, e.p2) and tk.target == e, [w.smokes.size(), tk.target])
+	# a rocket in flight misses when smoke comes up in between
+	var hits := [0, 0]
+	for k in 2:
+		for i in 6:
+			clear_units(); w.smokes.clear(); w.veils.clear(); w.shots.clear(); var rp := w.add_unit("rpg", 0, A, yaw); var x := w.add_unit("tank", 1, A.lerp(B, 0.75), yaw); x.weap = {}; run(0.4); w.shots.clear(); rp.cool = 99.0; var hp := x.hp; w.shoot(rp, x, Data.WEAPONS.rpg, rp.muzzle())
+			if k == 1: w.smokes.append({"p": A.lerp(B, 0.5), "r": S.r, "t": 1.2, "life": S.life, "s": 0.0})
+			run(1.6); hits[k] += int(hp - x.hp > 60.0)
+	t("rockets hit in clear air, miss in smoke", hits[0] >= 5 and hits[1] == 0, hits)
+	# throwing: range, one per rifle team, reload, no smoke for diggers and aircraft, nothing for others
+	clear_units(); w.smokes.clear(); w.squads += 1; var team := []; for i in 4: var q := w.add_unit("rifle", 0, A + d.orthogonal() * i); q.squad = w.squads; team.append(q)
+	w.refresh(); t("smoke order", w.do_cmd(0, "smoke", [team.map(func(q): return q.id), A + d * 100.0, false])); t("one cloud per team, in reach", w.smokes.size() == 1 and w.smokes[0].p.distance_to(A) <= S.range + 5.0, w.smokes.size()); t("whole team reloads", team.all(func(q): return q.smoke_cd > 40.0)); t("not again at once", not w.do_cmd(0, "smoke", [team.map(func(q): return q.id), A, true]))
+	run(1.0); t("reload runs down", team[0].smoke_cd < S.reload - 0.8, team[0].smoke_cd); w.smokes.clear(); var tanks := []; for i in 6: tanks.append(w.add_unit("tank", 0, A + d.orthogonal() * i * 9.0))
+	w.refresh(); w.do_cmd(0, "smoke", [tanks.map(func(q): return q.id), A + d * 25.0, false]); t("a wall of three", w.smokes.size() == S.most and tanks.filter(func(q): return q.smoke_cd > 0.0).size() == S.most, w.smokes.size()); w.smokes.clear(); w.do_cmd(0, "smoke", [tanks.map(func(q): return q.id), Vector2.ZERO, true]); t("the rest cover themselves", w.smokes.size() == 3, w.smokes.size())
+	var dg := w.add_unit("digger", 0, A); he = w.add_unit("heli", 0, A); t("no smoke for diggers and aircraft", not w.do_cmd(0, "smoke", [[dg.id, he.id], A, true])); var n := w.smokes.size()
+	for q in [["smoke", [[tanks[0].id], Vector2(NAN, 0), false]], ["smoke", [[tanks[0].id], 5, false]], ["reverse", [["x"], A]], ["face", [[tanks[0].id], A, false, false, INF]], ["face", [[tanks[0].id], A]]]: t("bad order refused " + str(q[0]), not w.do_cmd(0, q[0], q[1]))
+	t("nothing came of them", w.smokes.size() == n); t("cannot use another army's smoke", not w.do_cmd(1, "smoke", [[tanks[3].id], A, true]))
+	# the computer saves a badly hit tank
+	fresh(); clear_units(); w.give_ai(1, 1); var hurt := w.add_unit("tank", 1, A, yaw); hurt.hp = 200; hurt.last_hit = w.time; w.refresh(); w.players[1].ai._save(); t("computer hides and backs away", w.smokes.size() == 1 and hurt.back, [w.smokes.size(), hurt.back, hurt.order])
+	# cost of smoke for a big army
+	clear_units(); for i in 120: w.add_unit("rifle", 0, w.land.cell_mid(w.land.free_cell(w.land.cell(A + Vector2(i % 12, i / 12) * 5.0))))
+	for i in 10: w.add_smoke(A + Vector2(i % 5, i / 5) * 14.0, S.r)
+	run(1.5); var t0 := Time.get_ticks_usec(); for i in 10: w._fog_side(0)
+	var ms := (Time.get_ticks_usec() - t0) / 10000.0; print("sight with 120 units and 10 clouds %.1f ms" % ms); t("sight in smoke is quick enough", ms < 25.0, ms)
+func _at(f: PackedByteArray, p: Vector2) -> int: return f[int((p.y + Terrain.HALF) * 0.25) * w.land.fn + int((p.x + Terrain.HALF) * 0.25)]

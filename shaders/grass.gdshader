@@ -45,6 +45,7 @@ void vertex() {
 }
 void fragment() {
 	vec3 c = col * mix(0.62, 1.0, mix(1.0, texture(fog_tex, wpos.xz / (2.0 * map_half) + 0.5).r, fog_on));
+	if (view_on > 0.5) c = view_tint(c, wpos.xz / (2.0 * map_half) + 0.5);
 	ALBEDO = c; ROUGHNESS = 0.95; NORMAL = normalize((VIEW_MATRIX * vec4(nn, 0.0)).xyz);
-	if (light_rect.w > 0.01) EMISSION = c * lamp_light(wpos, 0.0, vec3(0.0, 1.0, 0.0));
+	if (light_rect.w > 0.01) EMISSION = c * (lamp_light(wpos, 0.0, vec3(0.0, 1.0, 0.0)) + view_on * light_rect.w * 0.16);
 }

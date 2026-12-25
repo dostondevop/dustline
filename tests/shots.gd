@@ -22,6 +22,8 @@ func _ready() -> void:
 	if "menu" in list:
 		await main.open_menu(); await wait(2.5); await snap("menu")
 		for n in ["solo", "net", "settings"]: main.menu.show_page(n); await wait(0.6); await snap("menu_" + n)
+		main.menu.show_page("settings"); await wait(0.2)
+		for x in main.menu.find_children("*", "", true, false): if x is SettingsUI and not x.is_queued_for_deletion(): x.show_page("Controls"); await wait(0.4); await snap("menu_controls"); break
 		main.menu.show_page("net"); Net.open("ring", "autumn", "night", 47802); main.menu.show_page("lobby"); await wait(0.6); await snap("menu_lobby"); Net.close(); main.menu.show_page(""); main.menu.ask_quit(); await wait(0.3); await snap("menu_quit"); get_tree().quit(); return
 	var t0 := Time.get_ticks_msec(); await main.start(World.duel(a.map, a.season, a.time, 1, 0)); print("start ms ", Time.get_ticks_msec() - t0, " renderer ", RenderingServer.get_current_rendering_method()); P0 = main.play; P0.autotest = true; var w := P0.w; var c := P0.cam; w.players[0].money = 30000; var b: Vector2 = w.players[0].home; var tn: Vector2 = w.land.towns_at[0]
 	if "base" in list or "close" in list or "air" in list:
@@ -48,6 +50,10 @@ func _ready() -> void:
 			if w.strikes.is_empty() or true: await wait(0.25)
 			if i == 3: await snap("fight2")
 		c.want = 45.0; c.at = f + Vector2(0, -14); await wait(1.4); await snap("fight3")
+	if "tactics" in list:
+		var f := spot(tn + Vector2(0, 34)); var A := army(0, f, 0.0, ["tank", "gun", "tank", "rpg", "rifle", "rifle"], 8.0); army(1, f + Vector2(0, -44), PI, ["tank", "gun"], 9.0).map(func(e): e.weap = {}); w.refresh(); P0.select([A[0]]); await wait(0.8); P0.view(true); await view("view1", f + Vector2(0, -20), 150.0, 1.0)
+		w.add_smoke(f + Vector2(-4, -20), Data.SMOKE.r); w.add_smoke(f + Vector2(8, -20), Data.SMOKE.r); await view("view2", f + Vector2(0, -20), 150.0, 3.0); P0.view(false); await view("smoke", f + Vector2(0, -14), 75.0, 0.8)
+		P0.select(A); w.cmd("reverse", [P0.ids([A[0], A[2]]), f + Vector2(0, 30)]); w.cmd("face", [P0.ids([A[1], A[3], A[4]]), f + Vector2(-28, 6), false, false, 1.2]); await wait(0.8); P0.hold(true); P0.turn_p = f + Vector2(20, 0); P0.test_mouse = P0.cam.unproject_position(w.land.pos3(f + Vector2(32, -8))); P0.turn_m = P0.test_mouse + Vector2(80, 0); await view("hold", f + Vector2(0, 2), 100.0, 0.8); P0.turn_p = Vector2.INF; P0.hold(false)
 	if "fpv" in list:
 		var op := w.add_unit("droneop", 0, spot(tn + Vector2(0, 58))); op.drone_cd = 0; var tk := w.add_unit("tank", 1, spot(tn + Vector2(4, 10)), 0.8); tk.weap = {}; w.refresh(); P0.select([op]); P0.fly(); var sh := P0.ship; sh.yaw = 0.0; sh.tilt = 0.35; await wait(1.1); sh.tilt = -0.16; await wait(0.7); await snap("fpv1")
 		for i in 80:

@@ -35,6 +35,9 @@ var ring: MeshInstance3D
 var weap := {}
 var target: Ent
 var forced := false
+var veil_id := 0                # last look through smoke: at whom, when, and was it blocked
+var veil_tick := -99
+var veil_was := false
 var cool := 0.0
 var burst := 0
 var bt := 0.0
@@ -101,7 +104,7 @@ func can_hit(e: Ent) -> bool:
 func gap_to(e: Ent) -> float: return maxf(0.0, p2.distance_to(e.p2) - e.r * (0.8 if e.is_b else 1.0))
 
 func in_range(e: Ent) -> bool:
-	var d := gap_to(e); return d <= weap.range and d >= weap.get("min", 0.0)
+	var d := gap_to(e); return d <= weap.range and d >= weap.get("min", 0.0) and not w.veiled(self, e)
 
 ## Pick the best enemy in range: things this weapon is good against, close ones first.
 func find_target(rng: float) -> Ent:
@@ -113,7 +116,7 @@ func find_target(rng: float) -> Ent:
 		if e is Air and e.parked: continue
 		var s: float = Data.ARMOR[weap.type][e.armor] * (1.6 if not e.weap.is_empty() or e.kind == "droneop" else 1.0) * (1.6 - d / rng) + 0.05
 		if e.armor == "drone": s = 3.0 - d / rng
-		if s > bs: bs = s; best = e
+		if s > bs and not w.veiled(self, e): bs = s; best = e
 	return best
 
 ## Turn the gun and fire. Returns true while the target can be shot at.
