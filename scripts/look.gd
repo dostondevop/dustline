@@ -17,7 +17,7 @@ const DAY := {"spring": [Color(1.0, 0.95, 0.86), 1.38, Color(0.50, 0.61, 0.76), 
 func setup(bio: String, sea_son: String) -> void:
 	var q: int = Cfg.v.quality; season = sea_son; biome = bio; var fwd := Cfg.forward()
 	sun.shadow_enabled = true; sun.directional_shadow_mode = [DirectionalLight3D.SHADOW_ORTHOGONAL, DirectionalLight3D.SHADOW_ORTHOGONAL, DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS, DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS][q]
-	sun.shadow_bias = 0.04; sun.shadow_normal_bias = 1.2; sun.shadow_blur = 0.7; sun.directional_shadow_fade_start = 0.95; sun.light_angular_distance = 0.6 if fwd else 0.0
+	sun.shadow_bias = 0.04; sun.shadow_normal_bias = 1.2; sun.shadow_blur = 0.7; sun.directional_shadow_fade_start = 0.95; sun.light_angular_distance = 0.0
 	sun.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; add_child(sun)
 	RenderingServer.directional_shadow_atlas_set_size([2048, 3072, 4096, 8192][q], true); RenderingServer.directional_soft_shadow_filter_set_quality([RenderingServer.SHADOW_QUALITY_HARD, RenderingServer.SHADOW_QUALITY_SOFT_LOW, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM, RenderingServer.SHADOW_QUALITY_SOFT_ULTRA][q])
 	sky.sun_angle_max = 20.0; var s := Sky.new(); s.sky_material = sky; s.radiance_size = Sky.RADIANCE_SIZE_64 if q < 2 else Sky.RADIANCE_SIZE_256; s.process_mode = Sky.PROCESS_MODE_QUALITY

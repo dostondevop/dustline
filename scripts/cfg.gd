@@ -4,7 +4,7 @@ signal changed
 const PATH := "user://settings.cfg"
 var v := {
 	"quality": 1, "fullscreen": true, "volume": 0.7, "difficulty": 1, "map": "river", "season": "summer", "time": "day",
-	"scale": 1.0, "fps_cap": 60, "name": "", "ip": "", "lang": "en", "army": "uz", "foe": "any", "voices": true, "steady": true, "thrift": -1,
+	"scale": 1.0, "fps_cap": 60, "name": "", "ip": "", "lang": "en", "army": "uz", "foe": "any", "voices": true, "steady": true, "saver": -1,
 	"mod_compact": false, "mod_hotkeys": true, "mod_ranges": true, "mod_insignia": false,
 	"mod_edge": true, "mod_info": true,
 }
@@ -39,7 +39,7 @@ func _ready() -> void:
 	if not Seasons.RULES.has(v.season): v.season = "summer"
 
 func put(k: String, x: Variant) -> void:
-	v[k] = x; if k == "quality": v.thrift = -1
+	v[k] = x; if k == "quality": v.saver = -1
 	if not quiet: save()
 	changed.emit()
 func save() -> void:
@@ -60,11 +60,12 @@ func restart() -> void:
 func apply_window() -> void:
 	if headless or quiet: return
 	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if v.fullscreen else DisplayServer.WINDOW_MODE_WINDOWED)
-	Engine.max_fps = v.fps_cap
+	var hz := DisplayServer.screen_get_refresh_rate(); Engine.max_fps = 0 if hz > 0 and absf(hz - v.fps_cap) < 3.0 else v.fps_cap      # the screen already paces it; two brakes at the same speed make it stutter
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ADAPTIVE)                                                                  # a late frame is shown at once, it does not wait for the next beat
 	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(v.volume, 0.001))); apply_view()
 
 func apply_view() -> void:
 	var vp := get_viewport(); vp.scaling_3d_scale = v.scale
-	if forward() and v.scale < 1.0: vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR2
+	if forward() and v.scale < 1.0: vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR
 	vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_2X, Viewport.MSAA_4X][v.quality]
 	if is_instance_valid(Steady.now): Steady.now.again()

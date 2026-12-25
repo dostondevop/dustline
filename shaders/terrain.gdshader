@@ -37,13 +37,14 @@ void fragment() {
 	vec4 big = texture(noise_tex, p * 0.006); vec4 mid = texture(noise_tex, p * 0.047);
 	vec2 dx = dFdx(p); vec2 dy = dFdy(p);
 	float s = 0.17;                                      // one photo covers about 6 m
-	vec4 a = textureGrad(tex_a, vec3(p * s, lay.x), dx * s, dy * s); vec4 b = textureGrad(tex_a, vec3(p.yx * s * 0.83 + 0.37, lay.y), dx.yx * s * 0.83, dy.yx * s * 0.83);
-	a.rgb *= col_a.rgb; b.rgb *= col_b.rgb;
 	float veg = clamp(m.b * 1.25 + (mid.r - 0.5) * 0.7, 0.0, 1.0);
 	float k = mix(smoothstep(0.30, 0.66, big.r * 0.55 + mid.r * 0.45), smoothstep(0.25, 0.60, veg), green);
-	k = smoothstep(0.15, 0.85, k + (dot(a.rgb, vec3(0.33)) - dot(b.rgb, vec3(0.33))) * 0.6);
+	vec4 a = vec4(0.0); vec4 b = vec4(0.0); bool ra = k > 0.06; bool rb = k < 0.94;      // where only one photo shows, only one is read
+	if (ra) { a = textureGrad(tex_a, vec3(p * s, lay.x), dx * s, dy * s); a.rgb *= col_a.rgb; }
+	if (rb) { b = textureGrad(tex_a, vec3(p.yx * s * 0.83 + 0.37, lay.y), dx.yx * s * 0.83, dy.yx * s * 0.83); b.rgb *= col_b.rgb; }
+	k = !ra ? 0.0 : (!rb ? 1.0 : smoothstep(0.15, 0.85, k + (dot(a.rgb, vec3(0.33)) - dot(b.rgb, vec3(0.33))) * 0.6));
 	vec4 c = mix(b, a, k); float layer = k > 0.5 ? lay.x : lay.y;
-	{ vec4 det = textureGrad(tex_a, vec3(p.yx * s * 3.3, 10.0), dx.yx * s * 3.3, dy.yx * s * 3.3); float l3 = dot(det.rgb, vec3(0.33)); c.rgb *= mix(1.0, clamp(0.62 + l3 * 1.5, 0.6, 1.35), 0.75 * near * (1.0 - snow * 0.6)); }   // gravel close up
+	if (near > 0.01) { vec4 det = textureGrad(tex_a, vec3(p.yx * s * 3.3, 10.0), dx.yx * s * 3.3, dy.yx * s * 3.3); float l3 = dot(det.rgb, vec3(0.33)); c.rgb *= mix(1.0, clamp(0.62 + l3 * 1.5, 0.6, 1.35), 0.75 * near * (1.0 - snow * 0.6)); }   // gravel close up
 	c.rgb *= 0.80 + 0.40 * big.g * mid.r * 1.6;            // large light and dark patches hide the repeat
 	float w = m.b * (1.0 - green) * smoothstep(0.32, 0.6, mid.r * 0.6 + big.a * 0.4) * (1.0 - snow * 0.6);
 	if (w > 0.02) { vec4 v = textureGrad(tex_a, vec3(p * s, lay.z), dx * s, dy * s); v.rgb *= col_v.rgb; c = mix(c, v, w); if (w > 0.5) layer = lay.z; }
@@ -52,12 +53,12 @@ void fragment() {
 	float rd = m2.b * 8.0 + (mid.g - 0.5) * 0.30; float dirt = (1.0 - smoothstep(3.0, 4.2, rd)) * (1.0 - m2.r) * inside;
 	if (dirt > 0.02) {                                    // earth track: two ruts, a strip of weeds between them, a crumbly edge
 		float rut = smoothstep(0.42, 0.10, abs(rd - 0.95 + (mid.r - 0.5) * 0.35)) + 0.5 * smoothstep(0.30, 0.05, abs(rd - 1.9 + (big.a - 0.5) * 0.8)); c.rgb *= 1.0 - 0.30 * dirt * rut * (1.0 - 0.4 * snow); c.rgb *= 1.0 + 0.10 * dirt * smoothstep(0.5, 0.0, abs(rd - 2.7));
-		c.rgb = mix(c.rgb, a.rgb * 0.85, 0.55 * dirt * smoothstep(0.45, 0.15, rd) * smoothstep(0.35, 0.6, mid.r)); c.a = mix(c.a, 0.62, dirt * rut * 0.5);
+		c.rgb = mix(c.rgb, (ra ? a.rgb : b.rgb) * 0.85, 0.55 * dirt * smoothstep(0.45, 0.15, rd) * smoothstep(0.35, 0.6, mid.r)); c.a = mix(c.a, 0.62, dirt * rut * 0.5);
 	}
 	if (m2.g > 0.02) { vec4 v = textureGrad(tex_a, vec3(p * s, snow > 0.5 ? 7.0 : 18.0), dx * s, dy * s); c = mix(c, v, smoothstep(0.1, 0.8, m2.g + (mid.g - 0.5) * 0.4)); }
 	w = smoothstep(0.35, 0.65, m2.r + (mid.a - 0.5) * 0.22);
 	if (w > 0.02) { vec4 v = textureGrad(tex_a, vec3(p * 0.12, 12.0), dx * 0.12, dy * 0.12); v.rgb *= 0.66; float rl = m2.b * 8.0; v.rgb *= 1.0 - 0.16 * smoothstep(0.55, 0.10, abs(rl - 1.25)) + 0.10 * (big.g - 0.5);       // darker where wheels run
-		vec4 pat = textureGrad(tex_a, vec3(p.yx * 0.19, 12.0), dx.yx * 0.19, dy.yx * 0.19); v.rgb = mix(v.rgb, pat.rgb * 0.42, 0.8 * smoothstep(0.66, 0.68, big.a * 0.35 + mid.b * 0.65));      // patched places
+		v.rgb *= 1.0 - 0.38 * smoothstep(0.66, 0.68, big.a * 0.35 + mid.b * 0.65);      // patched places
 		v = mix(v, c, smoothstep(0.66, 0.78, mid.r) * 0.45 + snow * 0.35 * mid.g + 0.35 * smoothstep(2.2, 3.2, rl) * mid.g);
 		float worn = smoothstep(0.38, 0.58, mid.g * 0.6 + mid.b * 0.5); float line = smoothstep(0.13, 0.07, rl) + smoothstep(0.09, 0.04, abs(rl - 2.75)) * (1.0 - step(0.5, m2.a)); v.rgb = mix(v.rgb, vec3(0.50, 0.49, 0.45) * (0.7 + 0.5 * mid.a), line * worn * 0.62 * near * (1.0 - 0.6 * snow));
 		c = mix(c, v, w); if (w > 0.5) layer = 12.0; }

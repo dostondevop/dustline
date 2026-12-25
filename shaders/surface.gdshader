@@ -96,7 +96,8 @@ void fragment() {
 	vec3 b = abs(normalize(on)); b = pow(b, vec3(4.0)); b /= (b.x + b.y + b.z);
 	float s = mat_id > 0.5 ? 0.16 : 0.42;
 	vec4 n = texture(noise_tex, op.zy * s) * b.x + texture(noise_tex, op.xz * s) * b.y + texture(noise_tex, op.xy * s) * b.z;
-	vec4 f = texture(noise_tex, op.zy * s * 5.0) * b.x + texture(noise_tex, op.xz * s * 5.0) * b.y + texture(noise_tex, op.xy * s * 5.0) * b.z;
+	vec2 face = b.y > max(b.x, b.z) ? op.xz : (b.x > b.z ? op.zy : op.xy);      // the finest grain is read once, from the side the surface faces
+	vec4 f = texture(noise_tex, face * s * 5.0);
 	vec3 c = COLOR.rgb;
 	float team = 1.0 - COLOR.a;
 	c = mix(c, tint.rgb, team);
@@ -110,7 +111,7 @@ void fragment() {
 	c *= 0.92 + 0.16 * n.r;                       // broad stains
 	c *= 0.90 + 0.20 * f.g;                       // fine grain
 	if (mat_id < 0.5 && gfx > 0.5) {              // grime from a photo of old concrete
-		vec4 t = texture(tex_a, vec3(op.zy * 0.33, 16.0)) * b.x + texture(tex_a, vec3(op.xz * 0.33, 16.0)) * b.y + texture(tex_a, vec3(op.xy * 0.33, 16.0)) * b.z;
+		vec4 t = texture(tex_a, vec3(face * 0.33, 16.0));
 		float g2 = dot(t.rgb, vec3(0.33)); c *= clamp(0.55 + g2 * 1.65, 0.6, 1.25); ro = clamp(ro + (t.a - 0.6) * 0.35, 0.05, 1.0);
 	}
 	vec3 bump = vec3(0.0); vec3 glow = vec3(0.0);

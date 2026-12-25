@@ -427,7 +427,7 @@ static func grass_clump(cards: int) -> ArrayMesh:
 	var arr := []; arr.resize(Mesh.ARRAY_MAX); arr[Mesh.ARRAY_VERTEX] = v; arr[Mesh.ARRAY_NORMAL] = n; arr[Mesh.ARRAY_TEX_UV] = u; var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr); return m
 
 static func pebble() -> ArrayMesh:
-	var m := MeshKit.new(1); m.ball(Vector3(0, 0.05, 0), Vector3(0.17, 0.11, 0.13), 10); var rng := RandomNumberGenerator.new(); rng.seed = 6; var sh := {}
+	var m := MeshKit.new(1); m.ball(Vector3(0, 0.05, 0), Vector3(0.17, 0.11, 0.13), 6); var rng := RandomNumberGenerator.new(); rng.seed = 6; var sh := {}
 	for i in m.V.size():
 		var k := m.V[i].snapped(Vector3(0.01, 0.01, 0.01))
 		if not sh.has(k): sh[k] = Vector3(rng.randf_range(0.75, 1.25), rng.randf_range(0.8, 1.2), rng.randf_range(0.75, 1.25))

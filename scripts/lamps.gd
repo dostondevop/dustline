@@ -43,7 +43,7 @@ func _process(dt: float) -> void:
 	if w.cam == null: return
 	half = clampf(w.cam.dist * 1.25, 34.0, 260.0); var px := 2.0 * half / vp.size.x; at = (w.cam.at / px).round() * px    # whole pixels, so lights do not crawl
 	RenderingServer.global_shader_parameter_set("light_rect", Vector4(at.x, at.y, half, w.dark)); RenderingServer.global_shader_parameter_set("cam_at", Vector4(w.cam.at.x, w.cam.at.y, w.cam.dist, 0))
-	c.visible = w.dark > 0.01; if c.visible: c.queue_redraw(); _real()
+	c.visible = w.dark > 0.01; vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS if c.visible else SubViewport.UPDATE_DISABLED; if c.visible: c.queue_redraw(); _real()
 	else: for s in real: s.visible = false
 
 func _put(t: Texture2D, p: Vector2, sz: Vector2, col: Color, yaw := 0.0) -> void:
