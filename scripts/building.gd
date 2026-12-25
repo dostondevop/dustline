@@ -14,6 +14,13 @@ var cap_by := 0
 var charge := 0.0              # superweapon: seconds loaded
 var pay_t := 0.0
 var mines_left := 0
+var cut := false               # trench: the ground is open
+var ja := Vector2.ZERO         # its two ends, where it meets others
+var jb := Vector2.ZERO
+var links := []
+var look_key := ""
+var lay_at := Vector2.INF
+var dig_mesh := []
 
 func setup(world: World, k: String, t: int, p: Vector2, yaw := 0.0, ready := false) -> void:
 	is_b = true; armor = "building"; civ = not Data.BUILDINGS.has(k)
@@ -23,6 +30,7 @@ func setup(world: World, k: String, t: int, p: Vector2, yaw := 0.0, ready := fal
 	maxhp = data.hp; hp = maxhp; sight = data.sight; r = data.size.length() * 0.36
 	mdl = Models.look_of(k, world.players[t].d.of) if t < 8 else k
 	init_ent(world, k, t, p); rotation.y = yaw; position.y = w.land.ground(p.x, p.y) - 0.1
+	if data.has("dig") and not w.headless: hull.material_override = Art.drape; hull.visible = false
 	if data.has("open"):
 		if ready: finish()
 		else: hp = maxhp * 0.1; body.scale.y = 0.06
@@ -39,7 +47,7 @@ func puppet_tick(dt: float) -> void:
 	if civ: return
 	if not is_instance_valid(target): target = null
 	if target and turret: aim_gun(dt)
-	if not done: body.scale.y = clampf(0.06 + prog * 0.94, 0.06, 1.0)
+	if not done: _grow()
 	elif not queue.is_empty(): qt = minf(qt + dt * w.players[team].rate(), w.players[team].item(queue[0]).time)
 	_smoke(dt)
 
@@ -49,17 +57,25 @@ func edge(from: Vector2) -> Vector2:
 	return p2 + (l / maxf(k, 0.01)).rotated(-rotation.y)
 
 func build(dt: float) -> void:
-	var a: float = dt / data.time; prog += a; hp = minf(maxhp, hp + maxhp * 0.9 * a); body.scale.y = clampf(0.06 + prog * 0.94, 0.06, 1.0)
+	var a: float = dt / data.time; prog += a; hp = minf(maxhp, hp + maxhp * 0.9 * a); _grow()
 	if prog >= 1.0 and not done: finish(); w.ev(["done", id]); w.ring_bell(team, "ready"); w.say(team, "%s finished" % data.name, p2)
+
+func _grow() -> void:
+	body.scale.y = clampf(0.06 + prog * 0.94, 0.06, 1.0)
+	if not cut and prog > 0.12 and holes(): cut = true; Dig.refresh(w)
+func holes() -> bool: return data.has("dig") or data.has("holes")
+func set_lod(l: int) -> void:
+	super(l); if not dig_mesh.is_empty(): hull.mesh = dig_mesh[lod]
 
 func finish() -> void:
 	done = true; prog = 1.0; body.scale.y = 1.0
 	if data.has("weapon"): weap = Data.WEAPONS[data.weapon]
-	if data.has("open") and (data.has("hold") or data.has("pit")): w.land.dig(p2, data.size - (Vector2(2.6, 3.0) if data.has("pit") else Vector2.ZERO), rotation.y, 0.7 if kind == "sap" or data.has("pit") else 1.05)
+	if data.has("pit"): w.land.dig(p2, data.size - Vector2(2.6, 3.0), rotation.y, 0.7)
+	if holes(): cut = true; if kind == "sap" and not w.headless: hull.material_override = Art.drape; hull.custom_aabb = AABB(Vector3(-6, -5, -4), Vector3(12, 10, 8))
 	mines_left = data.get("mines", 0); w.works_changed(); if data.has("super"): w.announce(self)
 	if not civ: w.players[team].recount(w)
 
-func height_top() -> float: return {"hq": 8.0, "airfield": 5.0, "sam": 4.0, "yard": 7.0, "factory": 7.0, "tower": 7.0, "dronepost": 5.0, "trench": 0.9, "bunker": 3.4, "traps": 1.1, "wire": 0.8, "mines": 0.1, "net": 2.6, "pit": 0.8, "sap": 0.6, "nest": 1.4, "medtent": 3.4, "us_hyper": 8.0, "cn_hive": 8.0, "nu_thunder": 6.0, "uz_sun": 11.0, "uz_burj": 11.0, "us_ops": 7.0, "cn_robotics": 9.0, "nu_station": 8.0, "nu_geo": 8.0, "nu_rock": 5.0, "cn_dome": 6.0, "us_shield": 4.0, "us_hub": 6.0, "cn_port": 8.0, "uz_bozor": 8.0, "uz_observatory": 9.0}.get(kind, 5.0) if not civ else {"b": 14.0, "w": 8.0}.get(kind[0], 6.0)
+func height_top() -> float: return {"hq": 8.0, "airfield": 5.0, "sam": 4.0, "yard": 7.0, "factory": 7.0, "tower": 7.0, "dronepost": 5.0, "trench": 0.7, "comm": 0.5, "bunker": 3.4, "traps": 1.1, "wire": 0.8, "mines": 0.1, "net": 2.6, "pit": 0.8, "sap": 0.6, "nest": 1.4, "medtent": 3.4, "us_hyper": 8.0, "cn_hive": 8.0, "nu_thunder": 6.0, "uz_sun": 11.0, "uz_burj": 11.0, "us_ops": 7.0, "cn_robotics": 9.0, "nu_station": 8.0, "nu_geo": 8.0, "nu_rock": 5.0, "cn_dome": 6.0, "us_shield": 4.0, "us_hub": 6.0, "cn_port": 8.0, "uz_bozor": 8.0, "uz_observatory": 9.0}.get(kind, 5.0) if not civ else {"b": 14.0, "w": 8.0}.get(kind[0], 6.0)
 
 func tick(dt: float) -> void:
 	if civ:

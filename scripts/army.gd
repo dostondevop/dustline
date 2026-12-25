@@ -148,7 +148,8 @@ const BUILDINGS := {
 	"uz_burj": {"name": "Burj tower", "cost": 950, "time": 13.0, "hp": 1300.0, "power": -2, "size": Vector2(6, 6), "sight": 74.0, "weapon": "towergun", "needs": "barracks", "hold": 3, "desc": "Autocannon on a brick tower. Three soldiers can stand inside"},
 	"uz_sun": {"name": "Sun furnace", "cost": 5000, "time": 45.0, "hp": 2000.0, "power": -6, "size": Vector2(18, 15), "sight": 40.0, "needs": "uz_observatory", "super": ["sun", 250.0], "desc": "Mirrors throw the heat of the sun on one place: it burns and blinds"},
 	# field works for everybody
-	"sap": {"name": "Foxholes", "cost": 60, "time": 4.0, "hp": 250.0, "power": 0, "size": Vector2(7, 3), "sight": 24.0, "hold": 3, "open": true, "field": true, "line": true, "desc": "Quick shallow trench for three soldiers"},
+	"sap": {"name": "Foxholes", "cost": 60, "time": 4.0, "hp": 250.0, "power": 0, "size": Vector2(7, 3), "sight": 24.0, "hold": 3, "open": true, "field": true, "line": true, "holes": true, "desc": "Three quick holes for three soldiers"},
+	"comm": {"name": "Communication trench", "cost": 35, "time": 1.8, "hp": 380.0, "power": 0, "size": Vector2(6, 2.4), "sight": 14.0, "hold": 1, "open": true, "field": true, "line": true, "dig": 0.58, "cover": 0.7, "desc": "Narrow way between trenches. Cheap and hard to hit. Soldiers walk through it under cover, one can stand in every piece"},
 	"pit": {"name": "Tank pit", "cost": 150, "time": 7.0, "hp": 600.0, "power": 0, "size": Vector2(8, 11), "sight": 20.0, "open": true, "field": true, "pit": true, "desc": "A vehicle inside takes almost half the damage"},
 	"net": {"name": "Camouflage net", "cost": 150, "time": 4.0, "hp": 200.0, "power": 0, "size": Vector2(15, 7), "sight": 10.0, "open": true, "field": true, "net": true, "needs": "barracks", "desc": "Hides who stands below while they do not shoot. Stops drones"},
 	"wire": {"name": "Barbed wire", "cost": 30, "time": 2.5, "hp": 200.0, "power": 0, "size": Vector2(10, 2), "sight": 6.0, "open": true, "field": true, "line": true, "wire": true, "desc": "Slows soldiers down. Tanks flatten it"},
@@ -250,7 +251,7 @@ const KIT := {
 	"uz": {"units": ["digger", "truck", "rifle", "rpg", "medic", "droneop", "uz_tomaris", "gun", "uz_qoplon", "tank", "aa", "arty", "uz_otov", "uz_alp", "heli", "uz_semurgh", "jet", "boat", "ship"],
 		"buildings": ["hq", "generator", "barracks", "depot", "factory", "airfield", "uz_observatory", "uz_burj", "sam", "bunker", "dronepost", "medtent", "uz_bozor", "yard", "uz_sun"]},
 }
-const FIELD := ["sap", "trench", "pit", "net", "wire", "mines", "traps", "nest"]
+const FIELD := ["sap", "trench", "comm", "pit", "net", "wire", "mines", "traps", "nest"]
 ## Names of shared buildings in each country.
 const NAMES := {
 	"usa": {"hq": "Headquarters", "generator": "Microreactor", "factory": "Motor pool", "depot": "Supply yard"},

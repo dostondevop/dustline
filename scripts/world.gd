@@ -135,7 +135,8 @@ func _reg(e: Ent, id: int) -> void:
 	e.id = id; by_id[id] = e
 
 func add_building(k: String, t: int, p: Vector2, yaw: float, ready := false, id := 0) -> Building:
-	var b := Building.new(); _reg(b, id); add_child(b); b.setup(self, k, t, p, yaw, ready); ents.append(b); _stand(b, true); ev(["b", k, t, b.id, p, yaw, ready]); return b
+	var b := Building.new(); _reg(b, id); add_child(b); b.setup(self, k, t, p, yaw, ready); ents.append(b); if ready and b.data.has("open"): works_changed()
+	_stand(b, true); ev(["b", k, t, b.id, p, yaw, ready]); return b
 
 func add_unit(k: String, t: int, p: Vector2, yaw := 0.0, id := 0) -> Unit:
 	var u: Unit = Air.new() if Data.UNITS[k].get("layer", "") == "air" else Unit.new(); _reg(u, id); add_child(u); u.setup(self, k, t, p, yaw); ents.append(u); u.reset_physics_interpolation(); u.visible = mine(u) or land.visible_to(me, p); ev(["u", k, t, u.id, p, yaw]); return u
@@ -759,8 +760,9 @@ func sunbeam(from: Vector2, p: Vector2) -> void:
 
 # --- wire, nets, tank pits: small lists that are asked very often --------------------------------------------------
 
+var digs := {}                  # trenches: id -> holes in the ground
 func works_changed() -> void:
-	wires.clear(); nets.clear(); pits.clear()
+	wires.clear(); nets.clear(); pits.clear(); Dig.refresh(self)
 	for e in ents:
 		if not (e is Building) or e.dead or not e.done or e.civ: continue
 		if e.data.has("wire"): wires.append(e)
@@ -777,10 +779,12 @@ func in_pit(p: Vector2) -> bool: return not pits.is_empty() and _within(pits, p)
 func netted(p: Vector2) -> bool: return not nets.is_empty() and _within(nets, p)
 
 ## Field works along a line drawn on the ground: one piece after another.
-func line(k: String, a: Vector2, b: Vector2, e: Ent, t: int) -> bool:
+func line(k: String, j: PackedVector2Array, e: Ent, t: int) -> bool:
 	if not (e is Unit) or e.team != t or not e.data.has("builder") or not Data.BUILDINGS.has(k) or not Data.BUILDINGS[k].has("line"): return false
-	var stp: float = Data.BUILDINGS[k].size.x - 0.4; var n := clampi(roundi(a.distance_to(b) / stp) + 1, 1, 12); var d := (b - a).normalized() if a.distance_to(b) > 1.0 else Vector2.RIGHT; var yaw := atan2(-d.y, d.x); var ok := false
-	for i in n: if place(k, land.clamp_in(a + d * stp * i), yaw, e): ok = true
+	var full: float = Data.BUILDINGS[k].size.x; var ok := false; if j.size() < 2 or j.size() > 18: return false
+	for i in j.size() - 1:
+		var d := j[i + 1] - j[i]; if not d.is_finite() or not j[i].is_finite() or d.length() < full * 0.55 or d.length() > full * 1.35: continue
+		if place(k, land.clamp_in((j[i] + j[i + 1]) * 0.5), atan2(-d.y, d.x), e): ok = true
 	if not ok: say(t, "Can't build there")
 	return ok
 
@@ -812,7 +816,7 @@ func _bail(e: Unit, team: int, by: Ent) -> void:
 # --- orders (used by the player and by the computer) ---------------------------------------------------
 
 func can_place(k: String, p: Vector2, yaw: float, team: int) -> bool:
-	var s: Vector2 = Data.BUILDINGS[k].size; if Data.BUILDINGS[k].has("line"): s.x -= 2.6 if k != "wire" else 2.4
+	var s: Vector2 = Data.BUILDINGS[k].size; var dig: bool = Data.BUILDINGS[k].has("dig"); var half := Vector2(s.x * 0.5, 0).rotated(-yaw); if Data.BUILDINGS[k].has("line"): s.x -= 2.6 if k != "wire" else 2.4
 	var lo := 1e9; var hi := -1e9
 	if maxf(absf(p.x), absf(p.y)) > Terrain.HALF - 10.0 or not land.visible_to(team, p): return false
 	for j in range(-3, 4):
@@ -822,8 +826,11 @@ func can_place(k: String, p: Vector2, yaw: float, team: int) -> bool:
 			var h := land.ground(q.x, q.y); lo = minf(lo, h); hi = maxf(hi, h)
 	if hi - lo > (2.0 if s.length() < 30.0 else 3.8) or lo < Terrain.WATER + 0.3: return false
 	if k == "yard" and quay(p) == Vector2.INF: return false
-	for e in near(p, s.length() * 0.5 + 2.0):            # trenches do not block the way, so look for them separately
-		if not (e is Building) or not e.data.has("open"): continue
+	for e in near(p, s.length() * 0.5 + (5.0 if dig else 2.0)):            # trenches do not block the way, so look for them separately
+		if not (e is Building) or not e.data.has("open") or (k == "net") != e.data.has("net"): continue      # nets hang above everything else
+		if dig and Dig.is_line(e):
+			if Dig.clash(p - half, p + half, e): return false
+			continue
 		for j in range(-3, 4):
 			for i in range(-3, 4): var l: Vector2 = (p + Vector2(i / 6.0 * s.x, j / 6.0 * s.y).rotated(-yaw) - e.p2).rotated(e.rotation.y).abs(); if l.x < e.data.size.x * 0.5 and l.y < e.data.size.y * 0.5: return false
 	for d in dumps: if d.left > 0 and d.p.distance_to(p) < 9.0 + s.length() * 0.5: return false
@@ -933,7 +940,7 @@ func cmd(n: String, a: Array) -> void:
 	if puppet: Net.send_cmd(n, a)
 	else: do_cmd(me, n, a)
 
-const CMD_ARGS := {"move": [TYPE_ARRAY, TYPE_VECTOR2, TYPE_BOOL], "face": [TYPE_ARRAY, TYPE_VECTOR2, TYPE_BOOL, TYPE_BOOL, TYPE_FLOAT], "reverse": [TYPE_ARRAY, TYPE_VECTOR2], "attack": [TYPE_ARRAY, TYPE_INT], "work": [TYPE_ARRAY, TYPE_INT], "gather": [TYPE_ARRAY, TYPE_INT], "home": [TYPE_ARRAY], "salvage": [TYPE_ARRAY, TYPE_INT], "enter": [TYPE_ARRAY, TYPE_INT], "empty": [TYPE_INT], "stop": [TYPE_ARRAY], "auto": [TYPE_ARRAY, TYPE_BOOL], "train": [TYPE_INT, TYPE_STRING], "untrain": [TYPE_INT, TYPE_INT], "sell": [TYPE_INT], "skill": [TYPE_ARRAY, TYPE_STRING, TYPE_VECTOR2, TYPE_INT], "capture": [TYPE_ARRAY, TYPE_INT], "kit": [TYPE_ARRAY, TYPE_STRING], "super": [TYPE_INT, TYPE_VECTOR2], "scout": [TYPE_INT, TYPE_VECTOR2], "line": [TYPE_STRING, TYPE_VECTOR2, TYPE_VECTOR2, TYPE_INT], "drop": [TYPE_ARRAY], "rally": [TYPE_INT, TYPE_VECTOR2], "place": [TYPE_STRING, TYPE_VECTOR2, TYPE_FLOAT, TYPE_INT], "power": [TYPE_STRING, TYPE_VECTOR2], "buy": [TYPE_STRING], "fly": [TYPE_INT, TYPE_FLOAT], "boom": [TYPE_INT], "unpilot": [TYPE_INT], "quit": []}
+const CMD_ARGS := {"move": [TYPE_ARRAY, TYPE_VECTOR2, TYPE_BOOL], "face": [TYPE_ARRAY, TYPE_VECTOR2, TYPE_BOOL, TYPE_BOOL, TYPE_FLOAT], "reverse": [TYPE_ARRAY, TYPE_VECTOR2], "attack": [TYPE_ARRAY, TYPE_INT], "work": [TYPE_ARRAY, TYPE_INT], "gather": [TYPE_ARRAY, TYPE_INT], "home": [TYPE_ARRAY], "salvage": [TYPE_ARRAY, TYPE_INT], "enter": [TYPE_ARRAY, TYPE_INT], "empty": [TYPE_INT], "stop": [TYPE_ARRAY], "auto": [TYPE_ARRAY, TYPE_BOOL], "train": [TYPE_INT, TYPE_STRING], "untrain": [TYPE_INT, TYPE_INT], "sell": [TYPE_INT], "skill": [TYPE_ARRAY, TYPE_STRING, TYPE_VECTOR2, TYPE_INT], "capture": [TYPE_ARRAY, TYPE_INT], "kit": [TYPE_ARRAY, TYPE_STRING], "super": [TYPE_INT, TYPE_VECTOR2], "scout": [TYPE_INT, TYPE_VECTOR2], "line": [TYPE_STRING, TYPE_PACKED_VECTOR2_ARRAY, TYPE_INT], "drop": [TYPE_ARRAY], "rally": [TYPE_INT, TYPE_VECTOR2], "place": [TYPE_STRING, TYPE_VECTOR2, TYPE_FLOAT, TYPE_INT], "power": [TYPE_STRING, TYPE_VECTOR2], "buy": [TYPE_STRING], "fly": [TYPE_INT, TYPE_FLOAT], "boom": [TYPE_INT], "unpilot": [TYPE_INT], "quit": []}
 
 func do_cmd(t: int, n: String, a: Array) -> bool:
 	if over or t < 0 or t > 7 or players[t].out or not CMD_ARGS.has(n) or a.size() != CMD_ARGS[n].size(): return false
@@ -993,7 +1000,7 @@ func do_cmd(t: int, n: String, a: Array) -> bool:
 		"kit": for x in u: _kit(x, a[1])
 		"super": return b != null and Skills.launch(self, b, land.clamp_in(a[1]))
 		"scout": var e := get_ent(a[0]); if e is Unit and e.team == t and e.kind == "droneop" and e.down <= 0.0 and e.inside == null and e.abil_cd.get("scout", 0.0) <= time: e.scout(a[1])
-		"line": return line(a[0], a[1], a[2], get_ent(a[3]), t)
+		"line": return line(a[0], a[1], get_ent(a[2]), t)
 		"drop": for x in u: Shelter.empty(self, x, t)
 		"quit": knock_out(t)
 	return true

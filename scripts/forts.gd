@@ -259,19 +259,27 @@ static func grille2(m: MeshKit, p: Vector3, w: float, h: float) -> void: m.paint
 # --- field works ------------------------------------------------------------------------------------------------------
 
 static func earth() -> Color: return Color(0.30, 0.25, 0.20) if Art.winter else (Color(0.34, 0.285, 0.21) if Art.biome == "desert" else Color(0.23, 0.18, 0.12))
+## Round hole: rough wall and floor seen from above.
+static func hole(m: MeshKit, r: float, y: float) -> void:
+	m.still(11); var n := 14 if m.lod == 0 else 7; var c := m.col; var ring := func(i: int, k: int) -> Vector3: var a := TAU * (i % n) / n; var q := r * (1.12 - 0.09 * k + 0.05 * sin(i % n * 5.3 + k * 2.1)); return Vector3(cos(a) * q, lerpf(0.10, y, k / 3.0), sin(a) * q)
+	for i in n:
+		for k in 3: var a: Vector3 = ring.call(i, k); var b: Vector3 = ring.call(i + 1, k); m.quad(a, b, ring.call(i + 1, k + 1), ring.call(i, k + 1), Vector3(-a.x - b.x, 0.3, -a.z - b.z).normalized(), c.darkened(0.12 * k + 0.05 * (i * 7 % 3)))
+		m.tri(ring.call(i, 3), ring.call(i + 1, 3), Vector3(0, y, 0), Vector3.UP, c.darkened(0.45))
+	m.still()
 ## Ring of thrown-up earth, open at the back when `gap` is wide.
 static func berm(m: MeshKit, r: Vector2, h: float, w: float, gap := 0.0, sd := 1) -> void:
 	var g := RandomNumberGenerator.new(); g.seed = sd; var n := 34 if m.lod == 0 else 14; var rs := []
 	for i in n + 1:
 		var a := PI * 0.5 + gap + (TAU - gap * 2.0) * i / n; var u := Vector3(cos(a), 0, sin(a)); var c := Vector3(u.x * r.x, 0, u.z * r.y); var hh := h * g.randf_range(0.8, 1.15) * (smoothstep(0.0, 0.12, minf(i, n - i) / float(n)) if gap > 0.0 else 1.0); if gap == 0.0 and i == n: rs.append(rs[0]); continue
 		rs.append([c - u * w * 0.55 + Vector3(0, -0.15, 0), c - u * w * 0.35 + Vector3(0, hh * 0.75, 0), c + Vector3(0, hh, 0), c + u * w * 0.45 + Vector3(0, hh * 0.55, 0), c + u * w * 1.1 + Vector3(0, -0.2, 0)])
-	m.paint(earth(), 0.98).loft(rs, false, false); if m.lod == 0: for i in 30: var a := PI * 0.5 + gap + (TAU - gap * 2.0) * g.randf(); m.paint(earth().darkened(g.randf() * 0.25), 0.98).ball(Vector3(cos(a) * r.x, h * 0.55, sin(a) * r.y) + Vector3(g.randf_range(-0.6, 0.6), 0, g.randf_range(-0.6, 0.6)), Vector3(0.16, 0.12, 0.16) * g.randf_range(0.6, 1.8), 6)
+	m.still(11); m.paint(earth(), 0.98).loft(rs, false, false); if m.lod == 0: for i in 30: var a := PI * 0.5 + gap + (TAU - gap * 2.0) * g.randf(); m.paint(earth().darkened(g.randf() * 0.25), 0.98).ball(Vector3(cos(a) * r.x, h * 0.55, sin(a) * r.y) + Vector3(g.randf_range(-0.6, 0.6), 0, g.randf_range(-0.6, 0.6)), Vector3(0.12, 0.07, 0.10) * pow(g.randf_range(0.6, 1.4), 2.0), 6)
+	m.still()
 
 static func field(n: String, l: int) -> Dictionary:
 	var m := MeshKit.new(l); var s: Vector2 = Data.BUILDINGS[n].size; var hi := l == 0; var out := {}; var hx := s.x * 0.5; var hz := s.y * 0.5
 	match n:
 		"sap":                                             # three holes for one man each, a low bank and a spade
-			for i in 3: T(m, Basis(), Vector3((i - 1) * 2.25, 0, 0)); m.paint(earth().darkened(0.45), 1.0).cyl(Vector3(0, 0.03, 0), Vector3(0, 0.05, 0), 0.72, 0.72, 16); berm(m, Vector2(0.95, 0.85), 0.42, 0.75, 0.55, i + 2); bags(m, Vector3(-0.75, 0.22, -0.95), Vector3(0.75, 0.22, -0.95), 1)
+			for i in 3: T(m, Basis(), Vector3((i - 1) * 2.25, 0, 0)); m.paint(earth().darkened(0.30), 1.0); hole(m, 1.02, -Dig.DEEP); berm(m, Vector2(1.35, 1.25), 0.36, 0.75, 0.55, i + 2); bags(m, Vector3(-0.75, 0.30, -1.25), Vector3(0.75, 0.30, -1.25), 1)
 			O(m); m.paint(wood(), 0.9).cyl(Vector3(1.1, 0.1, 0.95), Vector3(1.35, 1.0, 1.05), 0.02, 0.02, 6); m.paint(Models.STEEL, 0.6, 0.5).box(Vector3(1.08, 0.08, 0.94), Vector3(0.22, 0.28, 0.03), 0.01); m.team().box(Vector3(-hx + 0.2, 0.75, 0.9), Vector3(0.04, 0.28, 0.45)); m.paint(wood(), 0.9).cyl(Vector3(-hx + 0.2, 0, 1.12), Vector3(-hx + 0.2, 1.0, 1.12), 0.025, 0.025, 6)
 		"pit":
 			m.paint(earth().darkened(0.35), 1.0).box(Vector3(0, 0.02, 0.4), Vector3(s.x * 0.62, 0.05, s.y * 0.72), 0.02); berm(m, Vector2(hx * 0.86, hz * 0.84), 1.25, 1.35, 0.62, 9); bags(m, Vector3(-2.0, 1.0, -hz * 0.80), Vector3(2.0, 1.0, -hz * 0.80), 2)

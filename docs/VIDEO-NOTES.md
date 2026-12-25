@@ -1,6 +1,6 @@
 # What the 16 videos teach, and what Dustline has of it
 The player sent 16 pages (25 December) with a description of each video and 3,828 screenshots. The descriptions were read completely.
-**The screenshots were not seen yet**: they come later, so nothing here about looks is final. 01 to 07 are about Defilade, 08 about AI voices,
+The screenshots come in parts. **Seen so far:** the close-ups, video 01 part 1, video 05 parts 1 and 2 (section F). 01 to 07 are about Defilade, 08 about AI voices,
 09 to 16 about Zero Hour. These are ideas in our own words. No picture, model, text or sound from those games goes into this project.
 
 ## A. Already in Dustline
@@ -11,8 +11,8 @@ direction, vision view, armour by side; pause with orders (alone); groups; rally
 ## B. Missing, most useful first
 | | Idea | Seen in | How it would work here |
 |---|---|---|---|
-| 1 | **Trenches as lines** | 05, 01 | Now one ready piece of 15 x 4 m. Wanted: drag a line of any length; it bends in zigzag so one blast cannot hit everybody; pieces join, men walk inside. Three widths: fire (wide, men shoot), communication (narrow, only walking, hard to hit), sap (narrowest) |
-| 2 | **Things joined to a trench** | 05 | Foxhole for up to four, dug anywhere and fast; dugout room at the edge; machine gun nest with sandbags; bunker on the line; net over it that stops one drone and is then torn |
+| 1 | **Trenches as lines** | 05, 01 | **Done in 6.2** (`dig.gd`): drag a line, zigzag, straight, free or ring; pieces join at any angle, men walk inside; fire trench and narrow communication trench |
+| 2 | **Things joined to a trench** | 05 | Real round foxholes and nets over trenches: done in 6.2. Open: dugout room at the edge; machine gun nest with sandbags; bunker on the line; net over it that stops one drone and is then torn |
 | 3 | **Tank position** | 05, 03 | A ramp for one vehicle: hull hidden, good against rockets, but it is a fixed target for artillery |
 | 4 | **Wounds you can see** | 07 | Limping below half health, crawling to cover, bandaging oneself (about 10 s), a comrade helps (11 s, a medic 5 s). The bleeding clock stops while someone helps |
 | 5 | **Rescue under fire** | 07 | Smoke towards the enemy first, then drag the man into cover. Stretcher pairs. Ground ambulance with a waiting place, four wounded |
@@ -45,3 +45,14 @@ craters. Interface: size and place of panels, thickness of lines. For each: comp
 1. Compare pictures with our own at the same camera angle; list the ten largest differences; fix ground, light and trenches first.
 2. Trench lines with everything of B1 to B3. 3. Wounds and rescue (B4, B5). 4. Keys (B7 to B9), small. 5. The rest.
 Ultra must stay quick on a GTX 1650: measure each step with `test=perf`.
+
+## F. What the pictures show (studied, nothing copied)
+- **Trench** (05): a narrow dark cut, about 1.6 m wide and as deep as a man's chest, never a wide box. Bends every few metres, round dead ends,
+  junctions. Dark boards and posts, slats on the floor, some boards missing. Rim of brown crumbly earth about a metre wide, clods scattered beyond it,
+  sandbags only here and there. Built so in 6.2. The plan is a flat outline on the ground, like ours.
+- **Ground** (05, 01): grass is thick and tall almost everywhere and changes from yellow to green in patches; tracks stay as dark lines for the whole
+  battle; furrows show through snow. Ours: grass in separate tufts with bare pale ground between. **Next.**
+- **Buildings** (01, 05): stains, cracks, moss on roofs, balconies, rooms with floors and furniture where a wall is gone.
+- **Explosions** (close-ups): flash, sparks, dark smoke, grey dust and debris one after the other, not one cloud.
+- **Light:** low warm sun, long soft shadows, blue shade. **Interface:** small dark see-through panels, thin lines.
+- Joined to trenches in 05 and still missing here: dugout under a board roof, concrete bunker with trench arms, tank ramp under a net, digger that scoops along the line.

@@ -155,7 +155,9 @@ static func power(w: World, t: int, n: String, p: Vector2) -> void:
 		"scatter": w.flyby(t, p, d); for i in 2: var q := w.land.clamp_in(p + d * (i * 9.0 - 4.5)); w.later(2.2, func(): w.add_building("mines", t, q, atan2(-d.x, -d.y), true))
 		"dig":
 			var yaw := atan2(-d.x, -d.y)
-			for x in [["trench", 0.0, 0.0], ["nest", -8.0, 2.0], ["nest", 8.0, 2.0], ["wire", -6.0, -9.0], ["wire", 6.0, -9.0]]:
+			var side := Vector2(6.0, 0).rotated(-yaw); var j := Dig.face_out(Dig.lay("trench", p - side * 1.3, p + side * 1.3, 0), p - d * 60.0)
+			for i in j.size() - 1: var c := (j[i] + j[i + 1]) * 0.5; var e := j[i + 1] - j[i]; var y := atan2(-e.y, e.x); if w.can_place("trench", c, y, t): w.add_building("trench", t, c, y, true)
+			for x in [["nest", -8.0, 2.0], ["nest", 8.0, 2.0], ["wire", -6.0, -9.0], ["wire", 6.0, -9.0]]:
 				var q: Vector2 = p + Vector2(x[1], x[2]).rotated(-yaw); if w.can_place(x[0], q, yaw, t): w.add_building(x[0], t, q, yaw, true)
 		"fixall": for e in w.near(p, rad): if e.team < 8 and w.side[e.team] == w.side[t] and e is Unit: e.hp = minf(e.maxhp, e.hp + e.maxhp * (0.35 + 0.25 * lv)); if e.down > 0.0: e.rise()
 

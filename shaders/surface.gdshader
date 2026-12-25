@@ -20,6 +20,7 @@ uniform sampler2D moves : filter_linear, repeat_disable;
 uniform float moves_n = 1.0;
 global uniform sampler2D height_tex : filter_nearest, repeat_disable;
 uniform float grid_half = 0.0;
+uniform float drape = 0.0;            // 1: heights are measured from the ground under every point
 float land_y(vec2 p) {
 	vec2 g = (p + grid_half) / 1.6; ivec2 i = ivec2(floor(g)); vec2 f = fract(g);
 	float a = texelFetch(height_tex, i, 0).r; float b = texelFetch(height_tex, i + ivec2(1, 0), 0).r; float c = texelFetch(height_tex, i + ivec2(0, 1), 0).r; float d = texelFetch(height_tex, i + ivec2(1, 1), 0).r;
@@ -89,6 +90,7 @@ void vertex() {
 		float s = max(0.0, VERTEX.y - 1.5) * 0.02;
 		VERTEX.xz += vec2(sin(TIME * 1.3 + VERTEX.z), cos(TIME * 1.1 + VERTEX.x)) * s;
 	}
+	if (drape > 0.5) { vec3 q = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; q.y = land_y(q.xz) + VERTEX.y * length(MODEL_MATRIX[1].xyz); VERTEX = (inverse(MODEL_MATRIX) * vec4(q, 1.0)).xyz; }
 	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; base_y = MODEL_MATRIX[3].y; seed = fract(MODEL_MATRIX[3].x * 0.137 + MODEL_MATRIX[3].z * 0.291);
 }
 
@@ -136,6 +138,9 @@ void fragment() {
 		float r = op.y / 0.165; float fw = fwidth(r); float gap = smoothstep(0.42 - fw, 0.5, abs(fract(r) - 0.5)) * (1.0 - smoothstep(0.35, 1.0, fw)); float id = fract(sin(floor(r) * 12.98) * 437.5); c *= 0.90 + 0.18 * id;
 		vec2 gr = vec2((op.x + op.z) * 0.12, op.y * 1.9); float peel = smoothstep(0.56, 0.66, texture(noise_tex, gr).r * 0.6 + n.a * 0.4 + 0.10 * smoothstep(1.6, 0.2, op.y)); c = mix(c, vec3(0.185, 0.165, 0.145) * (0.7 + 0.7 * f.r), peel * 0.80 * (1.0 - b.y)); c *= 1.0 - 0.55 * gap; c *= 1.0 - 0.30 * smoothstep(0.55, 0.85, texture(noise_tex, vec2((op.x + op.z) * 0.5, op.y * 0.05)).r); ro = 0.85;
 		if (gfx > 0.5) bump = vec3(0.0, (fract(r) - 0.5) * 0.35, 0.0);
+	} else if (mat_id > 10.5) {                  // fresh earth: the photo that also lies on the ground around it
+		vec2 e = wp.xz * 0.34; if (b.y < 0.5) e = (b.x > b.z ? op.zy : op.xy) * 0.34; vec4 t = texture(tex_a, vec3(e, 3.0)); c *= (0.40 + dot(t.rgb, vec3(0.33)) * 2.3) * (0.72 + 0.56 * n.a); ro = 0.97;
+		if (gfx > 0.5) { vec2 t2 = texture(tex_n, vec3(e, 3.0)).xy * 2.0 - 1.0; bump = (b.y > 0.5 ? vec3(t2.x, 0.0, -t2.y) : (b.x > b.z ? vec3(0.0, t2.y, t2.x) : vec3(t2.x, t2.y, 0.0))) * 1.1; }
 	} else if (mat_id > 9.5) {                   // inside of a jet engine
 		glow = c * 9.0 * roll;
 	} else if (mat_id > 7.5) {                   // concrete panels of a block of flats: seams filled with tar, stains, no two panels alike
@@ -154,12 +159,13 @@ void fragment() {
 		c *= 1.0 - 0.22 * smoothstep(0.50, 0.85, texture(noise_tex, vec2((op.x + op.z) * 0.9, op.y * 0.10)).r) * (1.0 - b.y); c = mix(c, c * 1.35 + 0.02, smoothstep(0.62, 0.78, f.a) * 0.35 * b.y);
 		c = mix(c, dust * 0.55, smoothstep(0.52, 0.66, f.r * 0.55 + n.a * 0.45) * smoothstep(1.5, 0.35, op.y) * dust_amount * 0.9);
 	}
-	float low = smoothstep(1.7, 0.0, op.y) * 0.7 + 0.3 * max(0.0, on.y);
+	float oy = op.y + drape * 1.6;
+	float low = smoothstep(1.7, 0.0, oy) * 0.7 + 0.3 * max(0.0, on.y);
 	c = mix(c, dust * (0.75 + 0.5 * f.r), clamp(low * dust_amount * smoothstep(0.25, 0.75, n.r + 0.2 * low), 0.0, 0.8) * (1.0 - team * 0.6));
 	vec3 wn = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
-	c = mix(c, vec3(0.62, 0.66, 0.73), snow * smoothstep(0.55, 0.85, wn.y + 0.42 * (n.r - 0.5)) * mix(0.30, 0.92, smoothstep(0.35, 1.0, op.y)) * (1.0 - tint.a) * (1.0 - team * 0.85));
+	c = mix(c, vec3(0.62, 0.66, 0.73), snow * (mat_id > 10.5 ? 0.75 * smoothstep(0.40, 0.62, n.a * 0.6 + f.r * 0.4) : 1.0) * smoothstep(0.55, 0.85, wn.y + 0.42 * (n.r - 0.5)) * mix(0.30, 0.92, smoothstep(0.35, 1.0, oy)) * (1.0 - tint.a) * (1.0 - team * 0.85));
 	c = mix(c, vec3(0.028, 0.024, 0.021) * (0.6 + 1.2 * n.r), tint.a * 0.93);
-	c *= mix(0.62, 1.0, max(smoothstep(-0.1, 1.1, op.y), step(0.5, on.y)));   // darker where walls and hulls meet the ground
+	c *= mix(0.62, 1.0, max(smoothstep(-0.1, 1.1, oy), step(0.5, on.y)));   // darker where walls and hulls meet the ground
 	c *= mix(1.0, mix(0.32, 1.0, bk.x), 0.85); AO = bk.x; AO_LIGHT_AFFECT = 0.35;
 	float vis = mix(1.0, texture(fog_tex, wp.xz / (2.0 * map_half) + 0.5).r, fog_on);
 	c = mix(mix(vec3(dot(c, vec3(0.33))), c, 0.6) * 0.62, c, vis);

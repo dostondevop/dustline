@@ -206,7 +206,7 @@ func start_place(k: String) -> void:
 	var d: Dictionary = me().eff(k)
 	if me().money < d.cost: w.say(w.me, "Not enough money"); return
 	if d.has("needs") and not w.has(w.me, d.needs): w.say(w.me, "Build this first: %s" % me().eff(d.needs).name); return
-	cancel(); place_kind = k; ghost = Node3D.new(); w.add_child(ghost); ghost_mat = StandardMaterial3D.new(); ghost_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; ghost_mat.emission_enabled = true; var m := Art.get_model(Models.look_of(k, me().d.of), 1)
+	cancel(); place_kind = k; shape = 0 if Data.BUILDINGS[k].has("dig") else 1; ghost = Node3D.new(); w.add_child(ghost); ghost_mat = StandardMaterial3D.new(); ghost_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; ghost_mat.emission_enabled = true; var m := Art.get_model(Models.look_of(k, me().d.of), 1)
 	var h := MeshInstance3D.new(); h.mesh = m.hull; h.material_override = ghost_mat; ghost.add_child(h); ghost.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; ghost.position.y = -90
 
 ## Space holds the battle still. You can look round and give orders; they start when it goes on.
@@ -290,7 +290,7 @@ func _button(e: InputEventMouseButton) -> void:
 		MOUSE_BUTTON_LEFT:
 			if e.pressed:
 				if place_kind != "":
-					if Data.BUILDINGS[place_kind].has("line"): line_a = mouse_ground().snapped(Vector2.ONE)
+					if Data.BUILDINGS[place_kind].has("line"): line_a = Dig.snap(w, w.me, place_kind, mouse_ground()); drawn = PackedVector2Array([line_a]); line_key = ""
 					else: _place(e.shift_pressed)
 					return
 				if aim != "": click_ground(mouse_ground()); return
@@ -320,12 +320,36 @@ func _button(e: InputEventMouseButton) -> void:
 				if yaw != INF and not u.is_empty(): w.cmd("face", [ids(u), at, turn_attack, e.alt_pressed, yaw])
 
 var line_a := Vector2.INF
+var drawn := PackedVector2Array()                          # the way the mouse went
+var shape := 0                                             # Dig.SHAPES
+var line_key := ""
+var line_mesh: MeshInstance3D
+func _line(to: Vector2) -> PackedVector2Array: return Dig.face_out(Dig.lay(place_kind, line_a if line_a != Vector2.INF else drawn[0], Dig.snap(w, w.me, place_kind, to), shape, drawn), me().home)
+## The planned line on the ground: green where it can be dug, red where not.
+func _show_line() -> void:
+	if line_mesh == null:
+		line_mesh = MeshInstance3D.new(); line_mesh.mesh = ImmediateMesh.new(); line_mesh.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; var lm := StandardMaterial3D.new(); lm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; lm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; lm.vertex_color_use_as_albedo = true; lm.cull_mode = BaseMaterial3D.CULL_DISABLED; line_mesh.material_override = lm; w.add_child(line_mesh)
+	var on := line_a != Vector2.INF and place_kind != "" and drawn.size() > 0; var p := mouse_ground(); line_mesh.visible = on and line_a.distance_to(p) > 2.0; if ghost: ghost.visible = not line_mesh.visible
+	if not on: return
+	if p.distance_to(drawn[-1]) > 1.0 and drawn.size() < 400: drawn.append(p)
+	var key := "%s %d %s" % [p.snapped(Vector2(0.4, 0.4)), shape, place_kind]; if key == line_key: return
+	line_key = key; var im: ImmediateMesh = line_mesh.mesh; im.clear_surfaces(); if not line_mesh.visible: return
+	var j := _line(p); if j.size() < 2: return
+	var hz: float = Data.BUILDINGS[place_kind].get("dig", Data.BUILDINGS[place_kind].size.y * 0.4); im.surface_begin(Mesh.PRIMITIVE_TRIANGLES); line_n = 0
+	for i in j.size() - 1:
+		var d := j[i + 1] - j[i]; var n := Vector2(d.y, -d.x).normalized(); var ok := w.can_place(place_kind, (j[i] + j[i + 1]) * 0.5, atan2(-d.y, d.x), w.me); var c := Color(0.35, 0.85, 0.5) if ok else Color(0.95, 0.25, 0.2); line_n += int(ok)
+		for q in 6:
+			var a := j[i] + d * (q / 6.0 + 0.004 * float(q == 0)); var b := j[i] + d * ((q + 1) / 6.0 - 0.010 * float(q == 5))
+			for s in [[-hz, hz, 0.34], [hz, hz + 0.14, 0.95], [-hz - 0.05, -hz, 0.7]]:      # the thick edge is the side to shoot from
+				im.surface_set_color(Color(c, s[2])); for v in [[a, s[0]], [b, s[0]], [b, s[1]], [a, s[0]], [b, s[1]], [a, s[1]]]: im.surface_add_vertex(w.land.pos3(v[0] + n * v[1]) + Vector3(0, 0.22, 0))
+	im.surface_end()
+var line_n := 0
 func _place(keep: bool, from := Vector2.INF) -> void:
 	var p := mouse_ground().snapped(Vector2.ONE); var dg: Unit = null; var bd := 1e9
 	for u in w.ents: if u.team == w.me and u.data.has("builder") and (u.sel or not units().any(func(x): return x.data.has("builder"))): var d: float = u.p2.distance_to(p) + (60.0 if u.order == "build" else 0.0); if d < bd: bd = d; dg = u
 	if dg == null: cancel(); return
-	if from != Vector2.INF and from.distance_to(p) > 4.0:
-		w.cmd("line", [place_kind, from, p, dg.id]); w.snd("order", Vector2.INF); hud.radio.say("build"); if not keep: cancel()
+	if from != Vector2.INF and from.distance_to(p) > 2.0 + 1.5 * float(shape != 3):
+		w.cmd("line", [place_kind, _line(mouse_ground()), dg.id]); w.snd("order", Vector2.INF); hud.radio.say("build"); if not keep: cancel()
 		return
 	if not w.can_place(place_kind, p, place_yaw, w.me): w.say(w.me, "Can't build there" if place_kind != "yard" else "A shipyard needs deep water next to it"); return
 	w.cmd("place", [place_kind, p, place_yaw, dg.id]); w.snd("order", Vector2.INF); hud.radio.say("build")
@@ -335,6 +359,7 @@ func _key(e: InputEventKey) -> void:
 	var k := e.keycode
 	if k == KEY_ESCAPE:
 		if not cancel(): pause(true)
+	elif k == KEY_TAB and place_kind != "" and Data.BUILDINGS[place_kind].has("line") and (line_a != Vector2.INF or Data.BUILDINGS[place_kind].has("dig")): shape = (shape + 1) % Dig.SHAPES.size(); line_key = ""
 	elif k == KEY_TAB: place_yaw = wrapf(place_yaw + PI * 0.25, 0, TAU)
 	elif k == KEY_SPACE and not w.net_on: calm()
 	elif k == KEY_SPACE: cam.at = w.last_alert; cam.want = minf(cam.want, 90.0)
@@ -378,7 +403,7 @@ func _process(dt: float) -> void:
 	if flying: _fly(dt); return
 	w.look.follow(cam.dist)
 	if viewing: view_t -= dt; if view_t <= 0.0: _show_view()
-	hud.hint.text = Lang.t("Attack where?") if aim == "amove" else (Lang.t("Reverse to where? The front keeps facing the enemy") if aim == "reverse" else (Lang.f("%s: click the target", Lang.t(aim_name())) if aim != "" else (Lang.t("Click to build    Tab turns it    Shift keeps building") if place_kind != "" else "")))
+	hud.hint.text = Lang.t("Attack where?") if aim == "amove" else (Lang.t("Reverse to where? The front keeps facing the enemy") if aim == "reverse" else (Lang.f("%s: click the target", Lang.t(aim_name())) if aim != "" else ((Lang.t("Click to build    Tab turns it    Shift keeps building") if not Data.BUILDINGS[place_kind].has("line") else Lang.f("Drag a line    Tab: %s    Shift keeps building", Lang.t(Dig.SHAPES[shape]))) if place_kind != "" else "")))
 	if viewing and hud.hint.text == "": hud.hint.text = Lang.t("Select a unit to see what it sees") if sel.is_empty() else Lang.t("Blue: seen     Green: can also be shot at")
 	if ended or paused: return
 	var vs := get_viewport().get_visible_rect().size; var m := mouse(); var v := Vector2(Input.get_axis("ui_left", "ui_right"), Input.get_axis("ui_up", "ui_down"))
@@ -390,8 +415,9 @@ func _process(dt: float) -> void:
 	if sel.is_empty(): cam.yaw += (float(Input.is_physical_key_pressed(KEY_Q)) - float(Input.is_physical_key_pressed(KEY_E))) * dt * 1.4
 	if v != Vector2.ZERO: cam.pan(v.limit_length() * dt * 1.1)
 	hover = pick(m) if get_viewport().gui_get_hovered_control() == null else null
+	if ghost or line_mesh: _show_line()
 	if ghost:
-		var p := mouse_ground().snapped(Vector2.ONE); if line_a != Vector2.INF and line_a.distance_to(p) > 4.0: var ld := p - line_a; place_yaw = atan2(-ld.y, ld.x)
+		var p := mouse_ground().snapped(Vector2.ONE)
 		ghost.position = w.land.pos3(p); ghost.rotation.y = place_yaw; var ok := w.can_place(place_kind, p, place_yaw, w.me); ghost_mat.albedo_color = Color(0.4, 0.9, 0.5, 0.45) if ok else Color(0.95, 0.25, 0.2, 0.45); ghost_mat.emission = ghost_mat.albedo_color * 0.4
 
 # --- pause and end ---------------------------------------------------------------------------------------

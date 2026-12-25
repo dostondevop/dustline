@@ -136,16 +136,19 @@ static func plane(l: int) -> ArrayMesh:
 		m.box(Vector3(s * 0.7, 1.3, 5.2), Vector3(0.1, 2.0, 1.8), 0.0, Vector2(1, 0.5), Vector2(s * 0.4, 0.5)); m.cyl(Vector3(s * 2.6, -0.4, 0), Vector3(s * 2.6, -0.4, 2.6), 0.16, 0.16, 10)
 	return m.done()
 
+## Boulder: a ball cut by many planes, so it has broken faces and soft edges, half sunk into the ground.
 static func rock(l: int, sd := 0.0) -> ArrayMesh:
-	var m := MeshKit.new(l); var f := FastNoiseLite.new(); f.frequency = 0.9
-	m.paint(Color(0.38, 0.37, 0.36) if Art.winter or Art.biome == "green" else Color(0.52, 0.41, 0.29), 0.95); m.ball(Vector3.ZERO, Vector3.ONE, 14 if l == 0 else 10)
-	for i in range(0, m.V.size()):
-		var v := m.V[i]; var q := v.snapped(Vector3(0.01, 0.01, 0.01)) + Vector3(sd, 0, 0)
-		m.V[i] = Vector3(v.x * 1.2, v.y * 0.75, v.z) * (0.85 + 0.5 * f.get_noise_3dv(q)) * (1.0 + 0.14 * signf(sin(q.x * 5.0 + q.z * 7.0)))
+	var m := MeshKit.new(l); var g := RandomNumberGenerator.new(); g.seed = 41 + int(sd * 7.0); var cuts := []; var f := FastNoiseLite.new(); f.frequency = 2.6; f.seed = int(sd)
+	for i in 15: cuts.append([Vector3(g.randfn(), g.randfn() * 0.8 + 0.15, g.randfn()).normalized(), g.randf_range(0.66, 0.95)])
+	m.still(4); m.paint(Color(0.40, 0.385, 0.36) if Art.winter or Art.biome == "green" else Color(0.50, 0.40, 0.29), 0.95); m.ball(Vector3.ZERO, Vector3.ONE, 24 if l == 0 else 10)
+	for i in m.V.size():
+		var d := m.V[i].normalized(); var r := 1.0
+		for c in cuts: var k: float = d.dot(c[0]); if k > 0.05: r = minf(r, c[1] / k)
+		var n := f.get_noise_3dv(d.snapped(Vector3.ONE * 0.002)); r *= 1.0 + 0.10 * n; m.V[i] = Vector3(d.x * 1.25, d.y * 0.85, d.z) * r; m.C[i] = m.C[i].darkened(clampf(0.18 - n * 0.5, 0.0, 0.4))
 	for i in range(0, m.V.size(), 3):
-		var n := (m.V[i + 2] - m.V[i]).cross(m.V[i + 1] - m.V[i]).normalized()
+		var n := (m.V[i + 2] - m.V[i]).cross(m.V[i + 1] - m.V[i]); n = n.normalized() if n.length_squared() > 1e-12 else Vector3.UP
 		m.N[i] = n; m.N[i + 1] = n; m.N[i + 2] = n
-	return m.done()
+	m.smooth(0, 0.86); return m.done()
 
 static func pole(l: int) -> ArrayMesh:
 	var m := MeshKit.new(l); m.paint(WOOD.darkened(0.2), 0.95).cyl(Vector3.ZERO, Vector3(0, 8, 0), 0.13, 0.09, 8); m.box(Vector3(0, 7.3, 0), Vector3(2.0, 0.12, 0.12)); m.box(Vector3(0, 6.6, 0), Vector3(1.4, 0.12, 0.12))

@@ -69,6 +69,56 @@ func ground(x: float, z: float) -> float:
 	var i := int(fx); var j := int(fz); fx -= i; fz -= j; var k := j * gn + i
 	return lerpf(lerpf(hgt[k], hgt[k + 1], fx), lerpf(hgt[k + gn], hgt[k + gn + 1], fx), fz)
 
+## Holes of the trenches: distance to the nearest trench wall, one byte for each half metre (-1 to 3 m).
+var pit := PackedByteArray()
+var pn := 0
+var pimg: Image
+var ptex: ImageTexture
+var chunks := []                                           # [node, middle] of every square of ground
+var dug_mat: ShaderMaterial
+func wall_gap(x: float, z: float) -> float:
+	if pit.is_empty(): return 3.0
+	var a := (x + HALF) * 2.0 - 0.5; var b := (z + HALF) * 2.0 - 0.5; var i := int(a); var j := int(b); if a < 0.0 or b < 0.0 or i >= pn - 1 or j >= pn - 1: return 3.0
+	var k := j * pn + i; return lerpf(lerpf(pit[k], pit[k + 1], a - i), lerpf(pit[k + pn], pit[k + pn + 1], a - i), b - j) / 63.75 - 1.0
+## Height of a soldier's boots: like height(), but down in a trench.
+func foot(x: float, z: float) -> float:
+	if pit.is_empty(): return height(x, z)
+	return height(x, z) - 1.24 * clampf(-wall_gap(x, z) / 0.22, 0.0, 1.0)
+func foot3(p: Vector2) -> Vector3: return Vector3(p.x, foot(p.x, p.y), p.y)
+func in_dig(p: Vector2) -> bool: return not pit.is_empty() and wall_gap(p.x, p.y) < -0.1
+
+## Draws the holes again inside these rectangles. all: [{s: [[from, to, half width]], r: rectangle}]
+func stamp(where: Array[Rect2], all: Array) -> void:
+	if pit.is_empty():
+		pn = int(HALF * 4.0); pit.resize(pn * pn); pit.fill(255)
+	for w in where:
+		var i0 := maxi(0, int((w.position.x + HALF) * 2.0)); var i1 := mini(pn - 1, int((w.end.x + HALF) * 2.0)); var j0 := maxi(0, int((w.position.y + HALF) * 2.0)); var j1 := mini(pn - 1, int((w.end.y + HALF) * 2.0)); var l := []
+		for x in all: if w.intersects(x.r): l.append_array(x.s)
+		for j in range(j0, j1 + 1):
+			for i in range(i0, i1 + 1):
+				var p := Vector2((i + 0.5) * 0.5 - HALF, (j + 0.5) * 0.5 - HALF); var d := 3.0
+				for s in l: d = minf(d, p.distance_to(Geometry2D.get_closest_point_to_segment(p, s[0], s[1])) - s[2])
+				pit[j * pn + i] = clampi(int((d + 1.0) * 63.75), 0, 255)
+		if not Cfg.headless and mat: for c in chunks: if Rect2(c[1] - Vector2(CELL, CELL) * 25.0, Vector2(CELL, CELL) * 50.0).intersects(w): c[0].material_override = dug_mat
+	if Cfg.headless: return
+	pit_new = true; if Dig.waiting == 0: show_pit()
+
+## The holes are shown once the walls that belong to them are ready.
+var pit_new := false
+func show_pit() -> void:
+	if not pit_new: return
+	pit_new = false; pimg = Image.create_from_data(pn, pn, false, Image.FORMAT_R8, pit)
+	if ptex: ptex.update(pimg)
+	else: ptex = ImageTexture.create_from_image(pimg); RenderingServer.global_shader_parameter_set("dig_tex", ptex)
+
+## Trees, bushes and grass go before a trench is dug.
+func clear_strip(a: Vector2, b: Vector2, half: float) -> void:
+	for g in [tree_grid, bush_grid]:
+		for j in range(int(floor((minf(a.y, b.y) - 3.0) / 8)), int(floor((maxf(a.y, b.y) + 3.0) / 8)) + 1):
+			for i in range(int(floor((minf(a.x, b.x) - 3.0) / 8)), int(floor((maxf(a.x, b.x) + 3.0) / 8)) + 1):
+				for t in g.get(Vector2i(i, j), []): if t.alive and t.p.distance_to(Geometry2D.get_closest_point_to_segment(t.p, a, b)) < half + 0.9: drop_tree(t)
+	var n := maxi(1, int(a.distance_to(b))); for i in n + 1: paint(a.lerp(b, i / float(n)), half + 1.5, 0, 0.55)
+
 ## Where wheels and tracks run: a trench is narrow enough for them to roll across the top.
 var cuts := {}                                             # ground heights before a trench was dug
 func drive(x: float, z: float) -> float:
@@ -135,9 +185,11 @@ func _ground() -> void:
 	mat.set_shader_parameter("lay", Vector4(k.a, k.b, k.veg, k.road)); mat.set_shader_parameter("col_a", k.ca); mat.set_shader_parameter("col_b", k.cb); mat.set_shader_parameter("col_v", k.cv)
 	mat.set_shader_parameter("green", 1.0 if biome == "green" and not winter else 0.0); mat.set_shader_parameter("snow", 1.0 if winter else 0.0); mat.set_shader_parameter("wet", 0.35 if season == "spring" else 0.0)
 	RenderingServer.global_shader_parameter_set("height_tex", htex)
-	var step_n := 50; var chunks := (gn - 1) / step_n
-	for cj in chunks:
-		for ci in chunks:
+	if Art.surface: Art.drape = Art.surface.duplicate(); Art.drape.set_shader_parameter("drape", 1.0)
+	if not Cfg.headless: var none := Image.create(1, 1, false, Image.FORMAT_R8); none.fill(Color.WHITE); RenderingServer.global_shader_parameter_set("dig_tex", ImageTexture.create_from_image(none)); dug_mat = mat.duplicate(); dug_mat.shader = load("res://shaders/terrain_dug.gdshader"); dug_mat.set_shader_parameter("earth", Forts.earth()); _warm_dug()
+	var step_n := 50; var count := (gn - 1) / step_n
+	for cj in count:
+		for ci in count:
 			var v := PackedVector3Array(); var nn := PackedVector3Array(); var ix := PackedInt32Array(); var w := step_n + 1; var lo := 1e9; var hi := -1e9
 			for j in w:
 				for i in w: v.append(Vector3((ci * step_n + i) * CELL - gh, 0, (cj * step_n + j) * CELL - gh)); nn.append(Vector3.UP); var y := hgt[(cj * step_n + j) * gn + ci * step_n + i]; lo = minf(lo, y); hi = maxf(hi, y)
@@ -146,12 +198,17 @@ func _ground() -> void:
 					var a := j * w + i; ix.append_array([a, a + 1, a + w, a + 1, a + w + 1, a + w])
 			var arr := []; arr.resize(Mesh.ARRAY_MAX); arr[Mesh.ARRAY_VERTEX] = v; arr[Mesh.ARRAY_NORMAL] = nn; arr[Mesh.ARRAY_INDEX] = ix
 			var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr); m.surface_set_material(0, mat)
-			var mi := MeshInstance3D.new(); mi.mesh = m; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if hi > 6.0 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			var mi := MeshInstance3D.new(); mi.mesh = m; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if hi > 6.0 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; chunks.append([mi, Vector2(v[0].x, v[0].z) + Vector2(step_n, step_n) * CELL * 0.5])
 			mi.custom_aabb = AABB(v[0] + Vector3(0, lo - 4.0, 0), Vector3(step_n * CELL, hi - lo + 8.0, step_n * CELL)); add_child(mi)
 	if Cfg.headless: return
 	var body := StaticBody3D.new(); body.collision_layer = 1; body.collision_mask = 0
 	var cs := CollisionShape3D.new(); col_shape = HeightMapShape3D.new(); col_shape.map_width = gn; col_shape.map_depth = gn
 	_push_col(); cs.shape = col_shape; cs.scale = Vector3.ONE * CELL; body.add_child(cs); add_child(body)
+
+## The ground with holes has its own shader. It is drawn once, out of sight, so the first trench costs no pause.
+func _warm_dug() -> void:
+	var q := PlaneMesh.new(); q.size = Vector2(0.1, 0.1); var n := MeshInstance3D.new(); n.mesh = q; n.material_override = dug_mat; n.custom_aabb = AABB(Vector3(-900, -90, -900), Vector3(1800, 180, 1800)); n.position.y = -40.0; add_child(n)
+	get_tree().create_timer(4.0).timeout.connect(n.queue_free)
 
 func _push_col() -> void:
 	if col_shape == null: return
@@ -323,7 +380,7 @@ func _plants(props: Dictionary) -> void:
 						trees.append(td); var g := Vector2i(int(floor(p.x / 8)), int(floor(p.y / 8)))
 						if not tree_grid.has(g): tree_grid[g] = []
 						tree_grid[g].append(td)
-					elif k == "bush":
+					elif k == "bush" or (k == "rock" and e[3] <= 1.0):
 						var g2 := Vector2i(int(floor(p.x / 8)), int(floor(p.y / 8))); if not bush_grid.has(g2): bush_grid[g2] = []
 						bush_grid[g2].append({"p": p, "mm": mms, "i": i, "alive": true})
 

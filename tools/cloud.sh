@@ -18,7 +18,7 @@ case $1 in
 check) check ;;
 test) shift; check || exit 1; rm -f "$O"/t_*; i=0
 	for a in "test=rules part=1" "test=rules part=2" "test=rules part=3" "test=rules part=30" "test=rules part=31" "test=rules part=32" "test=rules part=33" "test=rules part=40" "test=rules part=41" "test=rules part=42" "test=rules part=43" "test=rules part=5" "test=rules part=6" "$@"; do i=$((i+1)); (timeout "${T:-110}" godot --headless --path . -- $a 2>&1 | quiet > "$O/t_$i") & done; wait; cat "$O"/t_* ;;
-lan) P=${2:-8}; S=${3:-25}; N=${4:-100}; M=${5:-front}; rm -f ~/.local/share/Dustline/lan_[0-9].var
+lan) P=${2:-8}; S=${3:-25}; N=${4:-100}; M=${5:-front}; rm -f ~/.local/share/Dustline/lan_[0-9].var "$O"/l_[0-9]
 	for i in $(seq 0 $((P-1))); do r=join; [ $i = 0 ] && r=host; (timeout $((S+50)) godot --headless --path . -- test=lan role=$r id=$i people=$P secs=$S n=$N map=$M ${EXTRA:-} $([ "$i" = "${LEAVER:-x}" ] && echo quit=10) 2>&1 | quiet > "$O/l_$i") & done; wait; cat "$O"/l_[0-7] ;;
 pic) D=$2; shift 2; mkdir -p "$D"; timeout "${T:-110}" xvfb-run -a -s "-screen 0 1920x1080x24" godot --path . --windowed --resolution 1920x1080 --audio-driver Dummy --disable-vsync -- "$@" "out=$D/" 2>&1 | quiet ;;
 models) for k in 0 1 2 3; do timeout "${T:-110}" godot --headless --path . -- test=model_tool look=$2 part=$k/4 ${3:+only=$3} 2>&1 | quiet & done; wait ;;

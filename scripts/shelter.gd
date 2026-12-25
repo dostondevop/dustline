@@ -37,16 +37,34 @@ static func places(w: World, b: Ent, skip: Array = []) -> int:
 
 ## Place of soldier number i in an open trench: two rows of firing steps along its length.
 static func spot(b: Ent, i: int) -> Vector2:
+	if b.data.has("dig"): var d: Vector2 = (b.jb - b.ja).normalized(); return b.ja.lerp(b.jb, (i + 0.5) / room(b)) + Vector2(d.y, -d.x) * (0.24 if b.data.dig > 0.7 else 0.0)
+	if b.data.has("holes"): return b.p2 + Vector2((i - 1) * 2.25, 0).rotated(-b.rotation.y)
 	var n := room(b); var x: float = ((i + 0.5) / n - 0.5) * (b.data.size.x - 2.4); return b.p2 + Vector2(x, 0.0).rotated(-b.rotation.y)
 
 static func send(w: World, all: Array, b: Ent) -> bool:
 	var l := all.filter(func(u): return u.inf and u.inside != b and u != b and u.down <= 0.0); if l.is_empty() or not may_enter(w, b, l[0].team): return false
+	if Dig.is_line(b) and l.size() > places(w, b, l):            # a group spreads along the whole trench
+		var todo := [b]; var done := {b: true}; var some := false
+		while not todo.is_empty() and not l.is_empty():
+			var c: Building = todo.pop_front(); var k := places(w, c, l); l.sort_custom(func(x, y): return x.p2.distance_squared_to(c.p2) < y.p2.distance_squared_to(c.p2))
+			if k > 0: _walk_in(l.slice(0, k), c); l = l.slice(k); some = true
+			for q in c.links: if is_instance_valid(q) and not done.has(q) and may_enter(w, q, b.team): done[q] = true; todo.append(q)
+		if not l.is_empty(): w.order_move(l, _door(b, l[0].p2), false)
+		return some
 	l.sort_custom(func(x, y): return x.p2.distance_squared_to(b.p2) < y.p2.distance_squared_to(b.p2)); var n := places(w, b, l)
-	for u in l.slice(0, n): u.give("enter", _door(b, u.p2), b)
+	_walk_in(l.slice(0, n), b)
 	var rest := l.slice(n); if not rest.is_empty(): w.order_move(rest, _door(b, rest[0].p2), false)
 	return n > 0
 
-static func _door(b: Ent, from: Vector2) -> Vector2: return b.edge(from) if b is Building else b.p2 + (from - b.p2).normalized() * (b.r + 0.6)
+static func _walk_in(l: Array, b: Ent) -> void:
+	for u in l:
+		var a: Ent = u.inside; u.give("enter", _door(b, u.p2), b)
+		if Dig.is_line(a) and Dig.is_line(b):                    # from one part of a trench to another: along the bottom
+			var r := Dig.route(a, b); if not r.is_empty(): u.path = r; u.deep = true; u.pi = 0; u.want_path = false; u.arrived = false; u.dest = r[-1]
+
+static func _door(b: Ent, from: Vector2) -> Vector2:
+	if Dig.is_line(b): return Geometry2D.get_closest_point_to_segment(from, b.ja.lerp(b.jb, 0.12), b.ja.lerp(b.jb, 0.88))
+	return b.edge(from) if b is Building else b.p2 + (from - b.p2).normalized() * (b.r + 0.6)
 
 static func enter(w: World, u: Unit, b: Ent, at := -1) -> bool:
 	if not w.puppet and (not may_enter(w, b, u.team) or people(b).size() >= room(b)): return false
@@ -54,7 +72,7 @@ static func enter(w: World, u: Unit, b: Ent, at := -1) -> bool:
 		var used := people(b).map(func(x): return x.spot_n); at = 0
 		while used.has(at): at += 1
 	u.halt(); u.order = "idle"; u.job = null; u.inside = b; u.spot_n = at; b.holds.append(u); u.speed = 0.0; u.forced = false; u.target = null; u.guards.clear()
-	if open(b): u.p2 = spot(b, at); u.rotation.y = b.rotation.y; u.position = w.land.pos3(u.p2)
+	if open(b): u.position = w.land.foot3(u.p2)              # walks to the place in Unit._inside()
 	else: u.hid = true; u.visible = false; u.lit = false; u.p2 = b.p2; u.position = b.position + Vector3(0, b.height_top() if b is Building else 1.5, 0)
 	u.net_p = u.p2; u.reset_physics_interpolation(); w.ev(["in", u.id, b.id, at])
 	return true
@@ -66,7 +84,7 @@ static func leave(w: World, u: Unit, to := Vector2.INF) -> void:
 		b.holds.erase(u)
 		if not open(b):
 			var a := u.id * 2.4; var out := _door(b, to if to != Vector2.INF else b.p2 + Vector2(0, -20 if b is Building else 20).rotated(-b.rotation.y)); u.p2 = w.land.cell_mid(w.land.free_cell(w.land.cell(out + Vector2(cos(a), sin(a)) * 1.2))) + Vector2(sin(a), cos(a)) * 0.5
-	u.position = w.land.pos3(u.p2); u.net_p = u.p2; u.visible = w.mine(u) or w.land.visible_to(w.me, u.p2); u.reset_physics_interpolation(); w.ev(["out", u.id, u.p2])
+	u.position = w.land.foot3(u.p2); u.net_p = u.p2; u.visible = w.mine(u) or w.land.visible_to(w.me, u.p2); u.reset_physics_interpolation(); w.ev(["out", u.id, u.p2])
 
 static func empty(w: World, b: Ent, team := -1) -> void:
 	for u in people(b): if team < 0 or u.team == team: leave(w, u); u.give("idle")
@@ -85,8 +103,9 @@ static func pass_on(w: World, b: Ent, amount: float, type: String, team: int, by
 
 ## Part of the damage a soldier in the open or in a trench really takes.
 static func share(u: Unit, type: String, dir: Vector2) -> float:
-	if u.inside: return 1.0 if u.hid else (0.95 if dir.length() < 1.6 and not w_net(u) else TRENCH.get(type, 1.0))     # a drone or bomb right on top ignores the trench
+	if u.inside: return 1.0 if u.hid else (0.95 if dir.length() < 1.6 and not w_net(u) else TRENCH.get(type, 1.0) * float(u.inside.data.get("cover", 1.0)))     # a drone or bomb right on top ignores the trench
 	if dir.length() < 0.8: return 1.0
+	if u.w.land.in_dig(u.p2): return TRENCH.get(type, 1.0)      # also on the way through
 	var from := -dir.normalized()
 	for g in u.guards: if g.dot(from) > 0.45: return BEHIND.get(type, 1.0)
 	return 1.0

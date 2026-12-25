@@ -7,6 +7,7 @@ var t := 0.0
 var steps := []
 var rng := RandomNumberGenerator.new()
 var act := 0.0
+var dug := false
 var done := false
 var seen := {}
 var ticks := 0
@@ -32,6 +33,12 @@ func _physics_process(dt: float) -> void:
 	t += dt; act -= dt
 	if act <= 0.0:                             # everyone gives orders like a busy player
 		act = 1.5; var my := w.ents.filter(func(e): return e.team == w.me and e is Unit and not (e is Drone)); var ids := my.map(func(e): return e.id)
+		var dg: Array = my.filter(func(e): return e.kind == "digger"); my = my.filter(func(e): return e.kind != "digger"); ids = my.map(func(e): return e.id)
+		if not dug and not dg.is_empty():                    # one trench for each player, drawn from their own PC
+			dug = true; var hm: Vector2 = dg[0].p2; for i in 24:
+				var q := hm + Vector2.from_angle(i * 2.4) * (12.0 + i); var j := Dig.lay("trench", q, q + Vector2(16, 0), 0)
+				if range(j.size() - 1).all(func(n): var d := j[n + 1] - j[n]; return w.can_place("trench", (j[n] + j[n + 1]) * 0.5, atan2(-d.y, d.x), w.me)): w.cmd("line", ["trench", j, dg[0].id]); break
+		var men := my.filter(func(e): return e.kind == "rifle").slice(0, 3); for e in w.ents: if e.team == w.me and Dig.is_line(e) and e.done and not men.is_empty(): w.cmd("enter", [men.map(func(x): return x.id), e.id]); for x in men: ids.erase(x.id); break
 		if t < float(a.secs) - 8.0: w.cmd("move", [ids, Vector2(rng.randf_range(-60, 60), rng.randf_range(-60, 60)), true])
 		else: w.cmd("stop", [ids])
 		if not my.is_empty() and t < float(a.secs) - 8.0: w.cmd("reverse", [ids.slice(0, 4), Vector2(rng.randf_range(-60, 60), rng.randf_range(-60, 60))]); w.cmd("face", [ids.slice(4, 8), Vector2(rng.randf_range(-60, 60), rng.randf_range(-60, 60)), true, false, rng.randf_range(-3, 3)])
@@ -45,6 +52,7 @@ func _finish() -> void:
 	done = true; var o := {}
 	for e in w.ents: if not e.is_b or not e.civ: o[e.id] = [e.kind, e.team, e.p2, e.hp, e.net_hidden]
 	var f := FileAccess.open("user://lan_%s.var" % a.id, FileAccess.WRITE); f.store_var([w.me, o, w.players[w.me].money, w.towns.map(func(x): return x.owner), w.land.fog[w.side[w.me]] if not Net.host else PackedByteArray()]); f.close()
+	var tl := w.ents.filter(func(e): return Dig.is_line(e)); print(a.id, " trench pieces ", tl.size(), " finished ", tl.filter(func(e): return e.done).size(), " joints ", tl.reduce(func(s, e): return s + e.links.size(), 0), " men in them ", tl.reduce(func(s, e): return s + Shelter.people(e).size(), 0))
 	print(a.id, " done, things ", o.size(), " KB in ", Net.bytes_in / 1024, " out ", Net.bytes_out / 1024, " fps ", Engine.get_frames_per_second())
 	if Net.host: print("run by the computer: ", w.players.filter(func(p): return p.on and p.ai != null).map(func(p): return p.id))
 	if Net.host: await get_tree().create_timer(2.5).timeout; _compare()

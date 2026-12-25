@@ -1,5 +1,5 @@
 # Dustline: handover
-Everything a new session needs to continue. Written 25 December 2026 at version 5. Short start: section 1. Keep this file true.
+Everything a new session needs to continue. Written 25 December 2026 at version 5, kept up to date since (now 6.2). Short start: section 1. Keep this file true.
 
 Other documents: `VIDEO-NOTES.md` (what 16 videos teach and what we lack), `ZERO-HOUR.md` (the original game: units, generals, maps, what may be used), `ARMIES.md` (every unit, price,
 power; generated), `HOW-TO-PLAY.txt` (for the player), `REQUEST.md` (what the player asked, in their words and summarised),
@@ -16,7 +16,7 @@ radio line with directions), `GAME-SPEC.md` and `PLAN.md` (first design of versi
 
 ### Two sessions at once: who is working on what
 Pull before you start and before you push, commit small, never force-push. Write here what you are changing; remove it when pushed.
-- (nobody at the moment)
+- Cloud session, 25 December: trenches (done), then ground and grass, following `VIDEO-NOTES.md` section F.
 
 ## 2. What the game is
 Dustline (working title) is a real-time strategy game about a modern war: collect supplies, build a base, train an army, take
@@ -68,6 +68,8 @@ saltsea, works, delta, border, silk, pines; 6 sixwinds, longvalley; 8 front, rin
 | 4 | Four countries with twelve sub-armies, medics and bleeding, field works, drones and jammers, capture, big weapons, soldiers with recorded movements, 39 new vehicles, national buildings, frame-rate keeper |
 | 4.1 | Fixed: version 4 closed itself at start on Windows (files missing in the package) |
 | 5 | 20 more maps, large graphics speed-up, all models read behind the loading screen, speed log |
+| 6, 6.1 | The 61 original maps, reverse, facing, vision view; all English voices natural |
+| 6.2 | Trenches as lines (`dig.gd`): dragged with the mouse, four shapes, joined at any angle, walked inside; communication trench; round foxholes; new boulders |
 
 **State on 25 December:** version 5 was sent to the player. They had confirmed that 4.1 opens, and complained about lag and too few
 maps; version 5 answers both. **No report on version 5 yet: ask how it runs.** The game writes a line starting with `SPEED` to
@@ -77,6 +79,13 @@ maps; version 5 answers both. **No report on version 5 yet: ask how it runs.** T
 front, side and back armour (`Data.FACING`) were moved over from the branch `local-tactics`, which was made on the player's PC on top
 of version 2. The computer backs badly hit vehicles away. Left out on purpose: that branch's smoke and pause, because version 5 has
 its own. `VER` is now `dustline-7`: everyone in a network game needs the same new app. Tests: `test=rules part=6`, `test=input`, `test=shots list=tactics`.
+
+**Trenches (6.2), how they work:** every piece is a `Building` with `dig` (half width) in its numbers, 6 m long. `Dig.refresh` (called by
+`World.works_changed`) finds which ends lie within 1.7 m, moves them to a common joint, makes the model of each piece on other processor cores and
+stores it by shape. The hole is not in the height map: `Terrain.stamp` draws the distance to the nearest wall into a picture (`dig_tex`, 0.5 m a pixel),
+squares of ground with a trench get `terrain_dug.gdshader`, which leaves the hole out. The model is laid over hills by `drape` in
+`surface.gdshader`. `Terrain.foot` is the height of a soldier's boots, `height` and `drive` ignore the hole, so vehicles cross. `cuts`/`dig()` in
+terrain is now only for the tank pit. The holes appear when all walls are ready (`show_pit`). `VER` is `dustline-9`.
 
 **Engine question** (Unity or something else?): answered "stay with Godot". The lag came from how the scene was drawn, not from the
 engine. If battles of many hundred units become slow, move the hot parts of the rules (`World.step`, target search, paths) to C++.
@@ -91,6 +100,7 @@ About 10,000 lines in `scripts/`. One host runs the rules at 30 steps a second; 
 | `ent` > `unit`, `building`, `drone`; `unit` > `air` | Everything with health |
 | `data`, `army` | All numbers: units, buildings, weapons, powers, countries, sub-armies. **Change balance here** |
 | `player`, `ai` | Money, power, rank, research; the computer player |
+| `dig` | Trenches: laying out a line, joints, model, way along the bottom |
 | `skills`, `shelter` | Special abilities, powers and big weapons; houses, trenches and cover |
 | `maps`, `map_plans`, `mapgen`, `terrain` | Map plans, the 20 newer plans, invented maps, the ground with water, paths and fog |
 | `models`, `models2`, `machines`, `armory`, `forts`, `bases`, `men`, `plants`, `meshkit` | Every model, built by code |
@@ -165,7 +175,8 @@ in the game: the other 56. Balance between start places is as in the original, n
 - Machine: 4 cores, 15 GB. Run tests side by side, but no more than about eight.
 
 ## 10. What is next
-1. **The player's report on version 5**, above all speed. Tune the tables in `steady.gd` with the `SPEED` line.
+1. **Pictures from the videos** are still arriving in parts: note what they teach in `VIDEO-NOTES.md`, then ground, light, wounds, drones.
+1. **The player's report on version 6**, above all speed. Tune the tables in `steady.gd` with the `SPEED` line.
 2. **Original maps.** Done in version 6. Ask how they feel. Possible later: the tech buildings (oil, hospital) instead of towns.
 3. **English voices.** Done on 25 December: all 114 lines are natural voices. New lines: add them to `radio.gd` and `VOICE-SHEET.html`, then
    `python3 tools/snd/gemini_voices.py WHO en --put`, one character at a time; the free daily allowance is small. The key is a network

@@ -8,6 +8,7 @@ global uniform float map_half;
 global uniform float fog_on;
 global uniform vec4 cam_at;                            // x, z on the ground, distance
 uniform sampler2D splat : filter_linear, repeat_disable;
+global uniform sampler2D dig_tex : filter_linear, repeat_disable;
 uniform sampler2D splat2 : filter_linear, repeat_disable;
 uniform sampler2D noise_tex : repeat_enable, filter_linear;
 uniform sampler2D tex : source_color, filter_linear_mipmap, repeat_disable;
@@ -40,6 +41,7 @@ void vertex() {
 	dens = max(dens, m.a * (1.0 - m.r) * 0.9);
 	dens *= 1.0 - smoothstep(0.3, 0.6, m2.a) * smoothstep(3.2, 3.4, m2.b * 8.0) * smoothstep(5.3, 5.0, m2.b * 8.0); dens = max(dens, 0.0);
 	if (stone > 0.5) dens = amount * (0.25 + 1.3 * smoothstep(0.42, 0.7, n)) * (1.0 - 0.55 * m.r) * (1.0 - m2.r * 0.8);
+	float wall = textureLod(dig_tex, uv, 0.0).r * 4.0 - 1.0; dens *= mix(smoothstep(1.1, 2.3, wall), smoothstep(0.6, 1.3, wall), stone);        // bare earth beside a trench
 	float edge = 1.0 - smoothstep(size * 0.72, size * 0.98, length(p - at));
 	float s = step(r.x, dens) * edge * mix(0.65 + 0.7 * r.y, 0.25 + 1.5 * r.y * r.y * r.y, stone) * mix(0.72, 0.82, green) * mix(1.0, smoothstep(190.0, 95.0, cam_at.z), 1.0 - stone * 0.5);
 	if (y < -0.5 || max(abs(p.x), abs(p.y)) > map_half + 20.0) s = 0.0;

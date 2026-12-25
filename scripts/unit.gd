@@ -58,6 +58,8 @@ var aer := Vector2.ZERO          # how far the aerials lean, a loose spring of i
 var aer_v := Vector2.ZERO
 var was_v := 0.0
 var was_yaw := 0.0
+var deep := false                # walks through a trench from one end to the other
+var step_y := 0.0                # on the firing step of a trench
 var gas := 0.0                   # how hard the engine works, 0 to 1: smoke and pitch of the sound
 var fume_t := 0.0
 
@@ -79,11 +81,11 @@ func every() -> int:
 ## On a joined PC: glide to where the host says we are.
 func puppet_tick(dt: float) -> void:
 	if air_y > 0.0: p2 = net_p; _fall(dt); return
-	if down > 0.0: down = maxf(0.01, down - dt); _act(dt, false, false); position = w.land.pos3(p2); return
+	if down > 0.0: down = maxf(0.01, down - dt); _act(dt, false, false); position = w.land.foot3(p2); return
 	if inside:
 		if not is_instance_valid(inside): inside = null; hid = false
 		elif hid: return
-		else: net_p = p2; net_v = 0.0
+		else: net_p = Shelter.spot(inside, spot_n); net_v = 2.2
 	var o := p2; p2 = p2.move_toward(net_p, net_v * dt); speed = p2.distance_to(o) / dt * (-1.0 if not inf and (p2 - o).dot(fwd()) < 0.0 else 1.0); track_d += p2.distance_to(o); rotation.y = lerp_angle(rotation.y, net_yaw, 1.0 - exp(-dt * 14.0))
 	if not visible: position = Vector3(p2.x, w.land.height(p2.x, p2.y), p2.y); return
 	recoil = move_toward(recoil, 0.0, dt * 1.3)
@@ -105,7 +107,7 @@ func halt() -> void:
 func give(o: String, p := Vector2.INF, j: Variant = null) -> void:
 	if down > 0.0: return
 	if inside and o != "idle" and o != "attack": Shelter.leave(w, self, p)
-	order = o; job = j if j != null or o != "amove" else p; forced = false; back = false; face = INF; phase = ""; act_t = 0.0
+	deep = false; order = o; job = j if j != null or o != "amove" else p; forced = false; back = false; face = INF; phase = ""; act_t = 0.0
 	if o == "attack": target = j; forced = true
 	elif o != "idle": target = null if o == "move" else target
 	if o == "idle": halt()
@@ -132,7 +134,7 @@ func tick(dt: float) -> void:
 			elif gap_box(job) < (3.8 if not Shelter.open(job) else 1.2):
 				if not Shelter.enter(w, self, job): give("idle")
 				return
-			elif arrived: act_t += dt; if act_t > 0.6: act_t = 0.0; phase += "x"; go(job.edge(p2) if not Shelter.open(job) else Shelter.spot(job, id % 8)); if phase.length() > 12: give("idle")
+			elif arrived: act_t += dt; if act_t > 0.6: act_t = 0.0; phase += "x"; go(job.edge(p2) if not Shelter.open(job) else Shelter.spot(job, id % maxi(1, Shelter.room(job)))); if phase.length() > 12: give("idle")
 		"attack":
 			if not can_hit(target): give("idle")
 			elif in_range(target) and sees and (turret == null or arrived or gap_to(target) < weap.range * 0.85):
@@ -180,7 +182,13 @@ func _inside(dt: float) -> void:
 		if not weap.is_empty() and not forced and (target == null or not in_range(target) or randf() < 0.3): var t := find_target(reach()); if t: target = t
 	if kind == "droneop": _operator(dt)
 	var f := fight(dt)
-	if not hid: speed = 0.0; run_n = 0.0; crouch = move_toward(crouch, 0.0 if f else 0.35, dt * 2.0); position = w.land.pos3(p2); if not w.headless: _act(dt, false, f)
+	if hid: return
+	var to := Shelter.spot(inside, spot_n) - p2; var walk := to.length() > 0.12
+	if walk:
+		speed = minf(2.2, to.length() / dt); p2 += to.limit_length(speed * dt)
+		if target == null: rotation.y = lerp_angle(rotation.y, atan2(-to.x, -to.y), 1.0 - exp(-dt * 9.0))
+	else: speed = 0.0; run_n = 0.0
+	crouch = move_toward(crouch, 0.0 if f else 0.35, dt * 2.0); step_y = move_toward(step_y, 0.0 if walk or not inside.data.has("dig") else 0.2, dt); position = w.land.foot3(p2) + Vector3(0, step_y, 0); if not w.headless: _act(dt, walk, f)
 
 func _operator(dt: float) -> void:
 	drone_cd -= dt * (1.0 if near_stores() else 0.45) * (1.4 if w.players[team].flag("fast_drones") else 1.0)
@@ -397,7 +405,7 @@ func _move(dt: float) -> bool:
 				var l: Variant = fg.get(j * 4096 + i)
 				if l != null: around.append_array(l)
 	for e in around:
-		if e == self or e.is_b or e.layer != layer or e.armor == "drone" or e.dead: continue
+		if e == self or e.is_b or e.layer != layer or e.armor == "drone" or e.dead or (inf and e.inf and (deep or e.inside != null)): continue      # in a trench they squeeze past each other
 		var dv: Vector2 = p2 - e.p2; var dd := dv.length(); var mn: float = r + e.r; var pals: bool = order == "gather" and e.team == team and e.data.has("haul") and e.order == "gather"      # supply trucks let each other through
 		if pals: mn *= 0.62
 		if dd < mn:
@@ -426,7 +434,7 @@ func _move(dt: float) -> bool:
 
 func _pose(dt: float, moving: bool, fighting: bool) -> void:
 	if beat > 1:                                       # far away or unseen: only the place matters
-		var to := Vector3(p2.x, Terrain.WATER if layer == "sea" else w.land.height(p2.x, p2.y), p2.y); glide = (to - position) / beat; position += glide
+		var to := Vector3(p2.x, Terrain.WATER if layer == "sea" else (w.land.foot(p2.x, p2.y) if inf else w.land.height(p2.x, p2.y)), p2.y); glide = (to - position) / beat; position += glide
 		if not visible:
 			if track_d > 1.5: track_d = 0.0; if absf(speed) > 2.0 and not inf and layer == "" and not w.puppet: for t in w.land.trees_near(p2 + fwd() * signf(speed) * r * 0.6, r * 0.75): w.fell(t, Vector3(fwd().x, 0, fwd().y) * signf(speed), true)
 			return
@@ -440,7 +448,7 @@ func _pose(dt: float, moving: bool, fighting: bool) -> void:
 			for s in [-1.0, 1.0]: w.fx.puff(position + Vector3(fwd().x * r * 0.7 + sd.x * s, 0.15, fwd().y * r * 0.7 + sd.y * s), Vector3(sd.x * s, 0.5, sd.y * s) * 1.4, 0.5, 2.6, 1.8, Color(0.86, 0.91, 0.92, 0.5), 0, -0.6)
 			for i in 2: w.fx.puff(position - Vector3(fwd().x, -0.02, fwd().y) * r * 0.95 + w.fx.rnd(0.5), Vector3(0, 0.1, 0), 1.0, 4.0, 3.6, Color(0.82, 0.88, 0.9, 0.38), 0, 0, 1.5)
 		return
-	var y := w.land.height(p2.x, p2.y) if inf else w.land.drive(p2.x, p2.y)
+	var y := w.land.foot(p2.x, p2.y) if inf else w.land.drive(p2.x, p2.y)
 	if beat == 1: position = Vector3(p2.x, maxf(y, position.y - 12.0 * dt), p2.y)
 	if inf:
 		if moving:

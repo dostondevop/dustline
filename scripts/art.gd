@@ -2,6 +2,7 @@ class_name Art
 ## Shared textures, materials and every model in the game. All of it is generated here; no outside files.
 static var noise: ImageTexture
 static var surface: ShaderMaterial
+static var drape: ShaderMaterial                           # the same, laid over the ground: trenches
 static var foliage: ShaderMaterial
 static var plants: ImageTexture
 static var puff: ImageTexture

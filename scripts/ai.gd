@@ -114,6 +114,10 @@ func _build() -> void:
 	for i in (26 if k != "yard" and not wide else 60):
 		var a := randf() * TAU; var q := ctr + Vector2(cos(a), sin(a)) * (rmin + i * (1.1 if k != "yard" else 0.4)); if wide: yaw = build_yaw + (i % 4) * PI * 0.5
 		if w.near(q, Data.BUILDINGS[k].size.length() * 0.5 + 4.5).any(func(e): return e.is_b): continue   # leave room to drive
+		if k == "trench":                                      # a line of bays across the way of the enemy
+			var f := Vector2(-sin(yaw), -cos(yaw)); var j := Dig.face_out(Dig.lay(k, q - f.orthogonal() * 9.0, q + f.orthogonal() * 9.0, 0), home); if p.money < p.eff(k).cost * (j.size() - 1): return
+			if range(j.size() - 1).all(func(n): var d := j[n + 1] - j[n]; return w.can_place(k, (j[n] + j[n + 1]) * 0.5, atan2(-d.y, d.x), p.id)) and w.line(k, j, idle[0], p.id): return
+			continue
 		if w.can_place(k, q, yaw, p.id):
 			if w.place(k, q, yaw, idle[0]): return
 

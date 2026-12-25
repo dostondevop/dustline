@@ -40,14 +40,19 @@ func _ready() -> void:
 	if "close" in list: await view("close", b + Vector2(0, 26), 30.0)
 	if "town" in list: await view("town", tn, 95.0); await view("street", tn + Vector2(4, 4), 38.0)
 	if "shelter" in list:                                  # soldiers in a trench, a bunker, a house and behind walls
-		var q := spot(b + Vector2(0, 38)); var tr := w.add_building("trench", 0, q, 0.35, true); var bk := w.add_building("bunker", 0, spot(q + Vector2(17, -6)), 0.2, true); w.refresh()
-		for i in 8: Shelter.enter(w, w.add_unit("rifle" if i % 3 else "rpg", 0, q), tr)
+		var q := spot(b + Vector2(0, 38)); var j := Dig.face_out(Dig.lay("trench", q - Vector2(17, -5), q + Vector2(16, 4), 0), b); var tr: Building
+		for i in j.size() - 1: var d := j[i + 1] - j[i]; var x := w.add_building("trench", 0, (j[i] + j[i + 1]) * 0.5, atan2(-d.y, d.x), true); if i == 2: tr = x
+		var j2 := Dig.lay("comm", j[3], j[3] + (b - q).normalized() * 17.0, 0); for i in j2.size() - 1: var d := j2[i + 1] - j2[i]; w.add_building("comm", 0, (j2[i] + j2[i + 1]) * 0.5, atan2(-d.y, d.x), true)
+		w.add_building("sap", 0, q + Vector2(-9, -11), 0.2, true); var bk := w.add_building("bunker", 0, spot(q + Vector2(17, -6)), 0.2, true); w.refresh()
+		var tl := w.ents.filter(func(e): return Dig.is_line(e)); for i in 14: var e: Building = tl[i % tl.size()]; var u := w.add_unit("rifle" if i % 3 else "rpg", 0, e.p2); Shelter.enter(w, u, e); if u.inside: u.p2 = Shelter.spot(e, u.spot_n)
 		for i in 5: Shelter.enter(w, w.add_unit("rifle", 0, q), bk)
-		await view("trench", q + Vector2(6, 0), 26.0, 1.5)
+		await view("trench", q, 26.0, 3.0); await view("trench2", q + Vector2(3, 0), 13.0, 1.0)
 		var ho: Building; var hd := 1e9
 		for e in w.ents: if e is Building and e.civ and e.p2.distance_to(tn) < hd: hd = e.p2.distance_to(tn); ho = e
 		for i in 6: Shelter.enter(w, w.add_unit("rifle", 0, q), ho)
 		await view("garrison", ho.p2, 42.0, 1.5)
+	if "plan" in list:                                     # drawing a trench with the mouse
+		var q := spot(b + Vector2(0, 38)); P0.select(w.ents.filter(func(e): return e.team == 0 and e.kind == "digger")); P0.start_place("trench"); P0.shape = int(a.get("shape", "0")); P0.cam.at = q; P0.cam.dist = 48.0; P0.cam.want = 48.0; await wait(0.5); P0.line_a = q + Vector2(-17, 2); P0.drawn = PackedVector2Array([P0.line_a]); P0.test_mouse = P0.cam.unproject_position(w.land.pos3(q + Vector2(17, -4))); await wait(1.0); await snap("plan"); P0.cancel()
 	if "units" in list:                                    # every unit in rows, from close by
 		var ks := ["rifle", "rpg", "droneop", "rifle", "gun", "tank", "aa", "arty", "truck", "digger"]; var q0 := b + Vector2(0, 30); w.look.set_dark(w.dark)
 		for i in 4: w.add_unit(ks[i], 0, q0 + Vector2(-3.3 + i * 2.2, 4), 0.5 + PI)

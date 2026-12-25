@@ -1,4 +1,4 @@
-DUSTLINE  (working title, version 6.1)
+DUSTLINE  (working title, version 6.2)
 
 Start: double-click Dustline.exe.  Exit: press Esc, choose Exit game, then Yes.
 
@@ -28,6 +28,14 @@ Soldiers in cover
  Click your occupied house to select the people. "Everyone out" or any order brings them out.
  Builders dig trenches and bunkers under "Field works". Beside walls and wrecks soldiers take cover by themselves.
  Walls and hills stop bullets and shells. Drive round, or shell the house. Howitzers fire over them.
+
+Trenches
+ Builder > Field works > Fire trench. Press the left button, drag, let go: the line is dug piece by piece.
+ Tab while dragging changes the shape: zigzag, straight, the way your mouse went, ring. Green can be dug, red cannot.
+ The thick edge is the side your soldiers shoot from. It turns away from your base by itself.
+ Start or end near a trench you already have and the two join up. Communication trench: narrow, cheap, a safe way between them.
+ Send a group into one piece and it spreads along the whole trench. Inside, soldiers walk from piece to piece under cover.
+ Foxholes: three quick holes for three soldiers. Hang a net over a trench against drones.
 
 Maps
  Three buttons above the map list: Dustline maps (27), Original maps (the 61 battlefields of Zero Hour) and Map generator.

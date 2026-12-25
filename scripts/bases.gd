@@ -1,11 +1,11 @@
 class_name Bases
 ## Player buildings.
 static func build(n: String, l: int) -> Dictionary:
+	if n in ["trench", "comm"]: return Dig.model(n, l)
 	if n in Forts.FIELD: return Forts.field(n, l)
 	var ct := ""; if n.contains("_") and n.get_slice("_", 0) in Forts.SHARED: ct = n.get_slice("_", 1); n = n.get_slice("_", 0)
 	var m := MeshKit.new(l); var c := Models.body(); var conc := Models.CONC; var steel := Models.STEEL
 	var s: Vector2 = Data.BUILDINGS[n].size
-	if n == "trench": return trench(m, s)
 	conc = Color(0.36, 0.345, 0.32) if Art.biome == "desert" else Color(0.30, 0.295, 0.28); m.still(4); m.paint(conc, 0.95).box(Vector3(0, 0.08, 0), Vector3(s.x, 0.36, s.y), 0.06); m.still()
 	if l == 0:
 		m.paint(conc.darkened(0.45), 0.95)
@@ -75,38 +75,6 @@ static func build(n: String, l: int) -> Dictionary:
 	if l == 0: dress(m, s, n)
 	out["hull"] = m.done()
 	return out
-
-## Revetment of planks and sandbags around a cut in the ground. The cut itself is made in the terrain.
-static func trench(m: MeshKit, s: Vector2) -> Dictionary:
-	var h := s.x * 0.5; var wood := Color(0.30, 0.22, 0.14); var n := int(s.x / 0.75) if m.lod == 0 else 4; var step := s.x / n
-	for z in [-1.0, 1.0]:
-		for i in n:
-			var x := -h + (i + 0.5) * step
-			for k in (3 if m.lod == 0 else 1): m.paint(wood.lightened(0.05 * ((i * 3 + k) % 4)), 0.95).box(Vector3(x, -0.1 - k * 0.36 if m.lod == 0 else -0.45, z * 1.02), Vector3(step * 0.98, 0.33 if m.lod == 0 else 1.05, 0.07), 0.01)
-			if i % 2 == 0: m.paint(wood.darkened(0.15), 0.95).box(Vector3(x - step * 0.5, -0.35, z * 0.94), Vector3(0.12, 1.5, 0.12), 0.02)
-		bags(m, Vector3(-h, 0.24, z * 1.36), Vector3(h, 0.24, z * 1.36), 2 if z < 0.0 else 1)
-		bank(m, -h - 0.5, h + 0.5, z)
-	m.paint(wood, 0.95)
-	for i in n: m.box(Vector3(-h + (i + 0.5) * step, -0.98, 0), Vector3(step * 0.82, 0.06, 1.7), 0.01)                # duckboards
-	if m.lod == 0:
-		for k in 3: Models.crate(m, Vector3(h - 0.8 - k * 0.65, -0.68, 0.62), 0.5)
-		m.paint(Models.OLIVE, 0.8, 0.1); for k in 2: m.box(Vector3(-h + 1.0, -0.8 + k * 0.28, 0.6), Vector3(0.9, 0.26, 0.45), 0.03)
-		m.team().box(Vector3(-h + 0.3, 0.95, 1.42), Vector3(0.05, 0.34, 0.6)); m.paint(wood, 0.9).cyl(Vector3(-h + 0.3, 0.2, 1.75), Vector3(-h + 0.3, 1.3, 1.75), 0.03, 0.03, 6)
-	return {"hull": m.done()}
-
-## Thrown-up earth along one side: rough, highest beside the trench and running out flat.
-static func bank(m: MeshKit, x0: float, x1: float, side: float) -> void:
-	var earth := Color(0.30, 0.25, 0.20) if Art.winter else (Color(0.34, 0.285, 0.21) if Art.biome == "desert" else Color(0.23, 0.18, 0.12)); var rng := RandomNumberGenerator.new(); rng.seed = 5 + int(side)
-	var pro := [Vector2(1.05, 0.12), Vector2(1.35, 0.30), Vector2(2.1, 0.34), Vector2(3.1, 0.16), Vector2(4.3, -0.30)]; var n := int((x1 - x0) / 0.7) if m.lod == 0 else 5; var rows := []
-	for i in n + 1:
-		var row := []; var end := smoothstep(0.0, 0.14, minf(i, n - i) / float(n))
-		for q: Vector2 in pro: var j := 0.13 if m.lod == 0 and q.x > 1.2 else 0.0; row.append(Vector3(lerpf(x0, x1, i / float(n)) + rng.randf_range(-j, j), lerpf(-0.35, q.y, end) + rng.randf_range(-j, j) * 0.7, (q.x + rng.randf_range(-j, j)) * side))
-		rows.append(row)
-	for i in n:
-		for k in pro.size() - 1:
-			var a: Vector3 = rows[i][k]; var b: Vector3 = rows[i + 1][k]; var c: Vector3 = rows[i + 1][k + 1]; var d: Vector3 = rows[i][k + 1]
-			m.paint(earth.darkened(rng.randf() * 0.12), 0.98); m.quad(a, b, c, d, ((b - a).cross(d - a) * -side).normalized())
-	for i in (26 if m.lod == 0 else 0): m.paint(earth.darkened(rng.randf() * 0.25), 0.98).ball(Vector3(rng.randf_range(x0 + 1.0, x1 - 1.0), 0.2, rng.randf_range(1.9, 3.3) * side), Vector3(0.1, 0.08, 0.1) * rng.randf_range(0.7, 2.0), 6)
 
 static func bunker(m: MeshKit) -> void:
 	var c := Models.CONC; m.still(4)

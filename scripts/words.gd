@@ -198,6 +198,13 @@ Drone post|Пост дронов|Dron posti
 Gun tower|Вышка|Minora
 Missile site|Ракеты ПВО|HHM raketalari
 Trench|Окоп|Okop
+Fire trench|Стрелковый окоп|O‘qchi okopi
+Communication trench|Ход сообщения|Aloqa yo‘li
+Drag a line    Tab: %s    Shift keeps building|Проведите линию    Tab: %s    Shift: строить ещё|Chiziq torting    Tab: %s    Shift: yana qurish
+Zigzag|Зигзаг|Ilon izi
+Straight|Прямая|To‘g‘ri
+Free line|Свободная линия|Erkin chiziq
+Ring|Кольцо|Halqa
 Bunker|Бункер|Bunker
 Airfield|Аэродром|Aerodrom
 Shipyard|Верфь|Kemasozlik
