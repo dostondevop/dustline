@@ -67,7 +67,12 @@ func _maps(v: Control, id: String, season: String, tod: String, f: Callable, peo
 	var gen := MapGen.is_gen(id); if gen: _gen(r, id, f, people)
 	else:
 		var nb := UI.button("Map generator", func(): f.call("map", MapGen.change(MapGen.FIRST, 6, randi() % 100000) if people < 3 else MapGen.name_of([2, 1, 1, 1, 1, 1, randi() % 100000])), 17, 168); nb.add_theme_color_override("font_color", UI.GOLD); g.add_child(nb)
-	for k in (Maps.DEFS if not gen else {}): var b := UI.button("%s  (%d)" % [Maps.def(k).name, Maps.def(k).players], f.bind("map", k), 17, 168); b.toggle_mode = true; b.set_pressed_no_signal(k == id); b.disabled = Maps.def(k).players < people; g.add_child(b)
+	if not gen:                                             # first how many armies, then the maps of that size
+		var sizes := [2, 3, 4, 6, 8]; var now: int = Maps.def(id).players; g.columns = 6
+		for n in sizes:
+			var l2 := Maps.DEFS.keys().filter(func(q): return Maps.DEFS[q].players == n); var b := UI.button(Lang.f("%d armies", n), f.bind("map", l2[0]), 17, 110); b.toggle_mode = true; b.set_pressed_no_signal(n == now); b.disabled = n < people; g.add_child(b)
+		var g2 := GridContainer.new(); g2.columns = 5; r.add_child(g2)
+		for k in Maps.DEFS: if Maps.DEFS[k].players == now: var b := UI.button(Maps.DEFS[k].name, f.bind("map", k), 17, 136); b.toggle_mode = true; b.set_pressed_no_signal(k == id); g2.add_child(b)
 	if not gen: r.add_child(UI.label(Maps.def(id).about, 18, UI.DIM))
 	_pick(_row(r, "Season"), ["Spring", "Summer", "Autumn", "Winter"], SE.find(season), func(i): f.call("season", SE[i])); _pick(_row(r, "Time"), TN, TI.find(tod), func(i): f.call("time", TI[i]), 104)
 	var l := UI.label(Lang.t(Seasons.RULES[season].text) + ("  " + Lang.t("Night: units see less far. Lamps are on near your own buildings and off everywhere else.") if tod == "night" else ""), 17, UI.GOLD); l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; l.custom_minimum_size = Vector2(690, 48); r.add_child(l)

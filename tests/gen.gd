@@ -6,10 +6,12 @@ func _ready() -> void:
 		if a.begins_with("part="): part = int(a.get_slice("=", 1).get_slice("/", 0)); parts = int(a.get_slice("/", 1))
 		if a.begins_with("count="): count = int(a.get_slice("=", 1))
 		if a.begins_with("sheet="): sheet = a.trim_prefix("sheet=")
+	var given := []; for a in OS.get_cmdline_user_args(): if a.begins_with("maps="): given = Array(a.trim_prefix("maps=").split(",")); if given == ["all"]: given = Maps.DEFS.keys()
+	if not given.is_empty(): count = given.size()
 	var bad := 0; var ok := 0; var im := Image.create_empty(330 * 4, 330 * 3, false, Image.FORMAT_RGB8); var worst := 0; var shown := 0
 	for i in count:
 		if i % parts != part: continue
-		var rng := RandomNumberGenerator.new(); rng.seed = i + 1; var o := [[0, 0, 1, 0, 1, 2][i % 6], i % 2, (i / 2) % 4, (i / 3 + i) % 4, (i / 5) % 3, (i / 7) % 3, rng.randi() % 100000]; var id := MapGen.name_of(o)
+		var rng := RandomNumberGenerator.new(); rng.seed = i + 1; var o := [[0, 0, 1, 0, 1, 2][i % 6], i % 2, (i / 2) % 4, (i / 3 + i) % 4, (i / 5) % 3, (i / 7) % 3, rng.randi() % 100000]; var id: String = given[i] if not given.is_empty() else MapGen.name_of(o)
 		var t0 := Time.get_ticks_msec(); var d := Maps.bake(id); worst = maxi(worst, Time.get_ticks_msec() - t0); var why := []; var def := Maps.def(id); var n: int = def.players
 		if d.starts.size() != n: why.append("starts %d" % d.starts.size())
 		var land := Terrain.new(); add_child(land); land.setup(id, "summer"); var home: Vector2 = d.starts[0] + Vector2(12, 12)

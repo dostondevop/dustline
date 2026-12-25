@@ -4,7 +4,8 @@ class_name Maps
 const CELL := 1.6
 const WATER := -0.8
 const GEN_VER := 1
-const DEFS := {
+static var DEFS: Dictionary = BASE.merged(MapPlans.all())
+const BASE := {
 	"river": {"name": "Broken River", "players": 2, "half": 160.0, "sym": 2, "biome": "desert", "seed": 21,
 		"about": "Two bridges, one ford and a town on each bank.",
 		"starts": [Vector2(-104, 104)], "dumps": [Vector2(-136, 78), Vector2(-78, 134), Vector2(-36, 82)],
