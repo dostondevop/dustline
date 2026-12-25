@@ -30,6 +30,7 @@ Soldiers in cover
  Walls and hills stop bullets and shells. Drive round, or shell the house. Howitzers fire over them.
 
 Maps
+ 27 ready maps, sorted by how many armies fight: 2, 3, 4, 6 or 8.
  Battle > Map generator: choose players, ground, towns, city or industry, water, heights and trees.
  The number names the map: type the same number to get the same map again.
 

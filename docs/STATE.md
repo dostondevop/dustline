@@ -27,6 +27,10 @@ Updated 2026-12-24.
 - Cloud (Linux): `tools/cloud.sh` has check, test, lan, pic and models. Click test: `T=130 LINES_MAX=120 tools/cloud.sh pic OUT test=input`. Texts: `test=lang lang=ru`. Invented maps: `test=gen part=0/4 count=48`.
 
 ## Lessons
+- Speed (25 Dec 2026): SSAO, SSR and SSIL need the normal buffer, so the whole scene is shaded twice; FSR2 adds a motion pass for everything. Measured with `--gpu-profile` (tests/perf.gd). High and lean Ultra use none of them: FSR1, SMAA, two shadow splits, no light_angular_distance. The frame cost in software fell from 3565 to 1755 ms while the picture went from 77 % to full size.
+- tests/perf.gd (frame cost, `try=1` hides things one by one), tests/where.gd (parts of a game step), tests/hitch.gd (models fetched after loading, must be 0), tests/page.gd (picture of a menu page).
+- Release build: `xvfb-run -a godot --path . --rendering-method forward_plus --audio-driver Dummy --export-release Windows OUT`: only so are the ready-made shaders (shader_baker) put in.
+- More maps: scripts/map_plans.gd, check with `test=gen maps=all`, write with `test=bake maps=a,b`.
 - Version 4.0 crashed on Windows at start: `*.bin` and `*.json` were missing in include_filter. The self-check ran inside the project folder and read them from there. Always check the real .exe from an empty folder: Wine (`apt-get install wine64 wine`, `mkdir -p /run/user/0`, WINEDLLOVERRIDES="dinput8,dinput="), `Dustline.exe -- selfcheck`.
 - New text for the player: add a line to words.gd in all three languages; test=lang finds what is missing.
 - Two events with the same name in `World.apply`: only the first one runs.
