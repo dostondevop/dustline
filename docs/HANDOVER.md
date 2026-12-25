@@ -167,7 +167,11 @@ Data files: `maps/*.map` and `*.pre` (made from the plans), `models/` (made by t
 **On a Windows computer** (since 25 December the player wants the work done on their laptop, not in the cloud). The pack has the folders `app` (the game), `project`
 (this repository, with the models that are not in git) and `godot` (engine, export templates in `godot/editor_data`; nothing is installed). In Git Bash, from `project`:
 `export PATH="$PWD/tools/win:$PATH"`. Then `godot` is the Windows Godot, and `xvfb-run` opens windows far off the screen without focus, so `tools/cloud.sh`, `pic.sh`,
-`setup.sh`, `release.sh` and `wine_check.sh` (there it starts the app directly) are used as described. Written in the cloud, **not yet run on a real Windows PC**: if a tool
+`setup.sh`, `release.sh` and `wine_check.sh` (there it starts the app directly) are used as described. To set up a computer from nothing but Git: make a folder of its own (for example `D:/Dustline`), in it
+`git clone -c core.autocrlf=false -b master https://github.com/dostondevop/dustline project`, then `project/tools/win/install.sh`: it fetches Godot, builds the models, puts
+the double-click files in place and checks the project; `Dustline-laptop-2.zip` and `Dustline-v*.zip` in Downloads are used if they are there. Only that zip holds the export
+templates; without it unpack the two `windows_*_x86_64.exe` and `version.txt` of Godot's official export templates into `godot/editor_data/export_templates/4.8.stable`
+before `release.sh`. Written in the cloud, **not yet run on a real Windows PC**: if a tool
 fails, repair it there. The double-click files come from `tools/win/pack`. Line ends: `core.autocrlf` must stay `false`. A real graphics card is there: measure Ultra with
 `test=perf` at last. The Google key for new voice lines exists only as a secret of the cloud environment; `tools/snd/voice.py` works without one.
 
