@@ -1,6 +1,6 @@
 # What the 16 videos teach, and what Dustline has of it
 The player sent 16 pages (25 December) with a description of each video and 3,828 screenshots. The descriptions were read completely.
-The screenshots come in parts. **Seen so far:** the close-ups, video 01 part 1, video 05 complete, video 03 (section F). 01 to 07 are about Defilade, 08 about AI voices,
+The screenshots come in parts. **Seen so far:** the close-ups, video 01 part 1, 02, 03, 05 and 07 complete (section F). **Missing:** video 06 (three parts, drones) and 04. Parts 2 to 4 of video 01 can be skipped. 01 to 07 are about Defilade, 08 about AI voices,
 09 to 16 about Zero Hour. These are ideas in our own words. No picture, model, text or sound from those games goes into this project.
 
 ## A. Already in Dustline

@@ -52,3 +52,13 @@ here is the game and mods app i want the mods be available in the game as option
 - Study the original game from its Steam page and the internet: maps, units and so on. Done: ZERO-HOUR.md.
 - Full documentation, so that another session can catch up and continue. Done: HANDOVER.md, CLAUDE.md, setup and release scripts.
 - "Yes, add the original Zero Hour maps to our game." All 61, from the files EA published. Done in version 6.
+
+# Seventh request (25 Dec 2026)
+- 16 pages about videos and thousands of screenshots: "learn how the graphics should work and how detailed everything should be". Done so far in versions 6.2 to 6.6: trenches as lines, sand and
+  snow with tracks, buildings, explosions, wounds and rescue, medical tent, ambulance, fields, winter and autumn ground. Open: video 06 (drones) and 04.
+- "I liked the voices, apply them to our game." Done: all 114 English lines.
+- One branch, `master`, for every session; pull with rebase, never force-push, write in HANDOVER.md what is being changed.
+
+# Eighth request (25 Dec 2026)
+- "Store all the project files on this laptop in an organised way, so that the project runs on this laptop, not in the cloud." Prepared: laptop pack and `tools/win/install.sh`. Not yet confirmed.
+- One document with everything, to start a new local session: `tools/onedoc.sh`.

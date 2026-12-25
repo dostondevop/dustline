@@ -1,14 +1,14 @@
 # Dustline: handover
-Everything a new session needs to continue. Written 25 December 2026 at version 5, kept up to date since (now 6.6). Short start: section 1. Keep this file true.
+Everything a new session needs to continue. Written 25 December 2026, kept up to date since (now version 6.6). Short start: section 1. Keep this file true.
 
-Other documents: `VIDEO-NOTES.md` (what 16 videos teach and what we lack), `ZERO-HOUR.md` (the original game: units, generals, maps, what may be used), `ARMIES.md` (every unit, price,
+Other documents: `NEW-SESSION.md` (first page for a new session), `VIDEO-NOTES.md` (what 16 videos teach and what we lack), `ZERO-HOUR.md` (the original game: units, generals, maps, what may be used), `ARMIES.md` (every unit, price,
 power; generated), `HOW-TO-PLAY.txt` (for the player), `REQUEST.md` (what the player asked, in their words and summarised),
 `findings.md` (how Zero Hour's rules work, from its code), `STATE.md` (older notes and measurements), `VOICE-SHEET.html` (every
 radio line with directions), `GAME-SPEC.md` and `PLAN.md` (first design of versions 1 and 2, partly out of date), `../CREDITS.md`.
 
 ## 1. Start here
 1. Repository `dostondevop/dustline`, branch **`master`**: the only one to pull from and push to, for every session (the player's decision, 25 December). `master-2j11ju` is merged into it and no longer used; `local-tactics` was moved over by hand (see "After version 5"); `release` holds an old app.
-2. Needs Godot **4.8 stable** as `godot`, its Windows export templates, `xvfb`. The cloud environment "dustline" installs Godot by itself.
+2. **On the player's laptop (where the work goes on now):** see "On a Windows computer" in section 6; one script sets everything up. In the cloud: Godot **4.8 stable** as `godot`, its Windows export templates, `xvfb`; the environment "dustline" installs Godot by itself.
 3. `tools/setup.sh` once: builds the models (about 180 MB, not in git) and the button pictures. About 6 minutes.
 4. `tools/cloud.sh check` (compiles everything, must say bad=0), `tools/cloud.sh test` (rule tests, all bad=0).
 5. Look at it: `tools/cloud.sh pic OUT test=shots list=base,fight map=river q=1`.
@@ -75,27 +75,27 @@ saltsea, works, delta, border, silk, pines; 6 sixwinds, longvalley; 8 front, rin
 | 6.5 | Wounded and rescue (`care.gd`): crawling into cover with a trail, smoke, dragging, treating, limping, stretcher teams, new medical tent with six beds, right click on a wounded man sends help, short words over the men. Eight new soldier movements (`tools/men/more.py`). Wooden houses with carved white window frames, shutters, attic windows, wood piles, icicles. Same speed as 6.4 in a side by side run |
 | 6.6 | Ambulance of the medical tent (`Care.van`). Farm land: ploughed strips and crops in rows with trees along them on all green maps, the original ones too (`Maps.farm`). Snow blown thin in patches, brown reeds and brush, furrows through snow. Dirt lanes with a grass strip in the middle, crumbly rims round shell holes, deeper autumn colours. Same speed as 6.5 in a side by side run |
 
-**State on 25 December:** version 5 was sent to the player. They had confirmed that 4.1 opens, and complained about lag and too few
-maps; version 5 answers both. **No report on version 5 yet: ask how it runs.** The game writes a line starting with `SPEED` to
-`%APPDATA%\Dustline\logs` after 20 seconds and then every minute; ask for that line.
+**What the player reported:** 4.1 opens. On it they complained about lag and too few maps; version 5 answers both. Newer versions up to 6.6 were sent on
+25 December. They like the voices. **No report yet on how fast 5 to 6.6 run on a real PC: ask.** The game writes a line starting with `SPEED` to
+`%APPDATA%\Dustline\logs` after 20 seconds and then every minute; on the laptop read it there, otherwise ask for that line.
 
-**After version 5 (not in a sent app yet):** reverse (R), final direction by dragging the right button, vision view (hold W) and
-front, side and back armour (`Data.FACING`) were moved over from the branch `local-tactics`, which was made on the player's PC on top
+**Moved over from `local-tactics` (in the app since version 6):** reverse (R), final direction by dragging the right button, vision view (hold W) and
+front, side and back armour (`Data.FACING`) come from that branch, which was made on the player's PC on top
 of version 2. The computer backs badly hit vehicles away. Left out on purpose: that branch's smoke and pause, because version 5 has
-its own. `VER` in `net.gd` is now `dustline-10`: everyone in a network game needs the same new app. Tests: `test=rules part=6`, `test=input`, `test=shots list=tactics`.
+its own. `VER` in `net.gd` is now `dustline-12`: everyone in a network game needs the same new app. Tests: `test=rules part=6`, `test=input`, `test=shots list=tactics`.
 
 **Trenches (6.2), how they work:** every piece is a `Building` with `dig` (half width) in its numbers, 6 m long. `Dig.refresh` (called by
 `World.works_changed`) finds which ends lie within 1.7 m, moves them to a common joint, makes the model of each piece on other processor cores and
 stores it by shape. The hole is not in the height map: `Terrain.stamp` draws the distance to the nearest wall into a picture (`dig_tex`, 0.5 m a pixel),
 squares of ground with a trench get `terrain_dug.gdshader`, which leaves the hole out. The model is laid over hills by `drape` in
 `surface.gdshader`. `Terrain.foot` is the height of a soldier's boots, `height` and `drive` ignore the hole, so vehicles cross. `cuts`/`dig()` in
-terrain is now only for the tank pit. The holes appear when all walls are ready (`show_pit`). `VER` is `dustline-9`.
+terrain is now only for the tank pit. The holes appear when all walls are ready (`show_pit`).
 
 **Wounded (6.5), how it works:** everything is in `care.gd`, only the host decides. A man who would die by bullets often falls instead (`Unit.fall`, `down` counts the
 seconds left, `Data.DOWN_TIME` 60) and stands in `World.lying`. `Care.lie` lets him crawl (`haven` finds the place: trench, building, natural cover away from `foe_at`),
 `Care.help` runs the helper (order `help`, `phase`: empty while he comes, then drag, treat), `Care.bear` the stretcher teams (unit `bearer`, `cross` in its numbers: nobody aims at it, selects it or
 counts it), `Care.tent` sends them out again. Joined PCs see it through `load_n` (1 treats, 2 drags, 3 bandages himself, 10 to 110 = how far he is saved) and the events `up`
-and `tk` (words). Blood is the blue channel of the tracks picture. Pictures: `test=shots list=care` and `list=drag`. `VER` is now `dustline-12`.
+and `tk` (words). Blood is the blue channel of the tracks picture. Pictures: `test=shots list=care` and `list=drag`.
 
 **Ambulance (6.6):** unit `ambulance` (`ward` = 4 men, `cross`: nobody aims at it or selects it). `Care._garage` keeps one per medical tent (a new one 50 s after a loss),
 `Care.van` drives it: `phase` empty, out, load, home, unload. It waits at the tent's `rally` (right click with the tent selected; `VAN_REACH` 95 m round that point),
@@ -214,22 +214,35 @@ drawings; in the game itself only on Cross. Not tested: a real graphics card, tw
 - Two events with the same name in `World.apply`: only the first runs.
 - Do not change `Engine.time_scale` without raising `physics_ticks_per_second` equally.
 - The renderer switch restarts the game; the variable `DUSTLINE_AGAIN` prevents an endless loop.
+- Pictures and measurements in the cloud are drawn in software. Two runs differ by 5 % or more: repeat with swapped cores before believing a difference.
+- `test=rules` parts 3 and 6 hold time checks ("each part is short", "digging does not stop the picture"). They can fail when everything runs at once; run them alone before looking for a bug.
+- Check colours in both renderers: Forward+ (Ultra) washes out bright, light-coloured leaves and grass that look right in Compatibility.
 - YouTube videos cannot be played from the cloud (sign-in). Say so; do not pretend to have watched them.
 - Machine: 4 cores, 15 GB. Run tests side by side, but no more than about eight.
 
 ## 10. What is next
-1. **Pictures from the videos** are still arriving in parts (still missing: `video-06-part1` to `part3` about drones, and `video-04`; the player has them as zip files): note what they teach in `VIDEO-NOTES.md`, then drones, outposts.
-1. **The player's report on version 6**, above all speed. Tune the tables in `steady.gd` with the `SPEED` line.
-2. **Original maps.** Done in version 6. Ask how they feel. Possible later: the tech buildings (oil, hospital) instead of towns.
-3. **English voices.** Done on 25 December: all 114 lines are natural voices. New lines: add them to `radio.gd` and `VOICE-SHEET.html`, then
-   `python3 tools/snd/gemini_voices.py WHO en --put`, one character at a time; the free daily allowance is small. The key is a network
-   secret of the cloud environment.
-4. From the comparison with the original: neutral buildings to capture (oil, hospital, repair), saving a battle, a challenge
-   mode against sub-army commanders, missions, replays.
-5. Balance of the twelve sub-armies one by one.
-6. Russian and Uzbek: missing texts (`test=lang lang=ru`) and voices.
-7. Open question to the player: may the old app in the `release` branch be deleted?
+1. **First time on the laptop:** set it up (section 6), repair what does not work on Windows, run all checks, start the game, write here what was learned.
+2. **Speed on a real graphics card.** Never measured, and the player's most important wish: Ultra smooth on a GTX 1650. If the laptop has a gaming card, measure
+   `test=perf` and read the `SPEED` lines of a real battle, then tune the tables in `steady.gd`.
+3. **Drones (video 06).** The player still has to send `video-06-part1`, `-part2`, `-part3` and `video-04` (zip files with screenshots). How the earlier ones were
+   handled: unpack each into its own empty folder, look at everything on contact sheets, write what they teach into `VIDEO-NOTES.md` F, compare with our game at the same
+   camera angle, build what is missing with our own designs, measure the cost against the last version, test, new version. Ideas already known for drones:
+   a few per operator and more from a truck, signal weaker near jammers and far away, target outlined while flying, hold fire.
+4. **Trench extras:** dugout under a board roof, machine gun nest, concrete bunker with trench arms, net over a trench that stops one drone and is then torn, ramp for a
+   tank with a net, digger that scoops along the line.
+5. **Looks still missing from the videos:** fences and telephone poles along fields, fences with missing boards and sheds with rusty roofs in winter villages, firs with snow on
+   the branches, furniture in open rooms, big dust behind a rocket launcher, square outposts of earth-filled barriers with mast and flag, desert walls of pale stone blocks.
+6. **Keys:** select the whole army, waypoints, hold fire (`VIDEO-NOTES.md` B7 to B9).
+7. **Original maps:** ask how they feel. Later: tech buildings (oil, hospital, repair) to capture instead of towns.
+8. From the comparison with the original: saving a battle, a challenge mode against sub-army commanders, missions, replays.
+9. Balance of the twelve sub-armies one by one (`test=match`).
+10. **Voices:** English is complete (114 lines) and accepted. New lines: add them to `radio.gd` and `VOICE-SHEET.html`, then `python3 tools/snd/gemini_voices.py WHO en --put`,
+    one character at a time (small free daily allowance, needs the key of the cloud environment), or `tools/snd/voice.py` without a key.
+11. Later: Russian and Uzbek, about 360 missing texts (`test=lang lang=ru`) and voices.
+12. Open question to the player: may the old app in the `release` branch be deleted?
 
 ## 11. Message to start the new session with
-> Continue my game Dustline. Repository dostondevop/dustline, branch master. First read CLAUDE.md and docs/HANDOVER.md
-> completely, then run tools/setup.sh and the checks, tell me briefly what state the game is in, and continue with section 10.
+> Continue my game Dustline on this laptop. First read CLAUDE.md and docs/HANDOVER.md completely, also "On a Windows computer".
+> Run git pull --rebase origin master and the checks, tell me briefly what state the game is in, and continue with section 10.
+
+`tools/onedoc.sh OUT.md` joins the start page, this handover and all other notes into one file that can be attached to a new session.
