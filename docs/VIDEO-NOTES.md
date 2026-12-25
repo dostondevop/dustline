@@ -15,7 +15,7 @@ direction, vision view, armour by side; pause with orders (alone); groups; rally
 | 2 | **Things joined to a trench** | 05 | Real round foxholes and nets over trenches: done in 6.2. Open: dugout room at the edge; machine gun nest with sandbags; bunker on the line; net over it that stops one drone and is then torn |
 | 3 | **Tank position** | 05, 03 | A ramp for one vehicle: hull hidden, good against rockets, but it is a fixed target for artillery |
 | 4 | **Wounds you can see** | 07 | **Done in 6.5** (`care.gd`): limping below 40 % health, crawling to cover with a trail, bandaging oneself, a comrade helps (10 s, a medic 5 s). The bleeding clock stops while someone helps |
-| 5 | **Rescue under fire** | 07 | **Done in 6.5:** smoke towards the enemy first, then the man is dragged into cover; two stretcher teams from the medical tent. Open: a ground ambulance with a waiting place, four wounded; two men carrying one between them |
+| 5 | **Rescue under fire** | 07 | **Done in 6.5:** smoke towards the enemy first, then the man is dragged into cover; two stretcher teams from the medical tent. **6.6:** an ambulance with a waiting place and room for four |
 | 6 | **Soldiers with their own head** | 03, 01 | Move from cover to cover under fire, pinned for some seconds, different reaction times, smoke before an assault. Must stay quick to obey: the player likes Generals more than slow orders |
 | 7 | **Select everything** | 10 | One key for all army units on the screen, twice for the whole map; the same for aircraft and for one type |
 | 8 | **Waypoints** | 10, 11 | Hold a key and click a route; at the end guard an area |
@@ -70,6 +70,12 @@ Ultra must stay quick on a GTX 1650: measure each step with `test=perf`.
   a protected sign.
 - **Winter village** (07): wooden houses painted blue, green, yellow, with white carved window frames, dark shutters, white edge boards, brick chimneys, patchy snow on
   the roof. Done in 6.5 (`Models._carve`, `_izba`). Still missing: black sheds, dry reeds, plough lines through snow, firs with snow on the branches.
+- **Ambulance** (07, parts 3 and 4): a tracked armoured box, white patch with a green cross on the roof, one per tent. A point on the ground is its waiting place; it lays
+  two smokes towards the enemy, a medic pulls the man in. Done in 6.6, own design. Healed men come back a little better there: not done here.
+- **Autumn ground** (07): bright gold and green grass whose blades show from high above, orange and yellow trees with pale birch trunks, brown ploughed strips with clear
+  rows, lanes of two wheel marks with grass between, round holes with a dark middle and a crumbly rim. Done in 6.6. Missing: wooden fences and poles along the fields.
+- **Winter ground** (07): creamy snow with grey-brown ground in small flakes, a third bare in places and nearly clean in others, thick clumps of dry reeds and brush, furrows
+  through the snow. Done in 6.6. Missing: fences with missing boards, sheds with rusty roofs, low squares of stone walls.
 - **Rooms** (07): cut-open rooms with tiled floors, torn wallpaper, furniture, stairs, radiators. **Desert** (07): walls of pale stone blocks with broken tops, striped awnings,
   square outposts of earth-filled barriers with a mast and a flag. Not done yet.
 - **Buildings** (01, 05): stains, cracks, moss on roofs, balconies, rooms with floors and furniture where a wall is gone.

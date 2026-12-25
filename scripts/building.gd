@@ -3,6 +3,8 @@ extends Ent
 var done := false
 var crew: Array = []             # stretcher teams of a medical tent
 var crew_t := 0.0
+var van: Unit                    # its ambulance
+var van_t := 0.0
 var prog := 0.0
 var queue: Array[String] = []
 var qt := 0.0

@@ -73,6 +73,8 @@ var foe_at := Vector2.ZERO       # direction of whoever hit him last
 var lay_t := 0.0
 var aid_t := -9.0                # somebody holds the wound until then: no more bleeding
 var by_medic := false
+var park := Vector2.ZERO        # ambulance: where it waits
+var tries := 0
 var talk_t := -9.0
 var low := false                 # the stretcher is put on the ground
 var mate: MeshInstance3D         # the second man of a stretcher team, the stretcher, who lies on it
@@ -84,7 +86,9 @@ func setup(world: World, k: String, t: int, p: Vector2, yaw := 0.0) -> void:
 	hp = data.hp; maxhp = hp; armor = data.armor; r = data.r; sight = data.sight; inf = data.has("inf"); layer = data.get("layer", ""); g = world.land.sea if layer == "sea" else world.land.nav
 	if data.has("weapon"): weap = Data.WEAPONS[data.weapon]
 	if data.has("mdl"): mdl = data.mdl
-	init_ent(world, k, t, p); rotation.y = yaw; dest = p; scan = randf() * 0.45; if data.has("cross") and not w.headless: _pair()
+	elif data.has("cross") and not inf and t < 8: mdl = Models.look_of(k, world.players[t].d.of)
+	init_ent(world, k, t, p); rotation.y = yaw; dest = p; scan = randf() * 0.45; if data.has("cross") and inf and not w.headless: _pair()
+	if data.has("cross") and not inf and not w.headless: mate = MeshInstance3D.new(); mate.top_level = true; mate.visible = false; add_child(mate)
 	if inf and not w.headless: body.scale = Vector3.ONE * (0.965 + 0.085 * fposmod(id * 0.618, 1.0)); _act(0.0, false, false)      # people differ in height
 
 func fwd() -> Vector2: return Vector2(-sin(rotation.y), -cos(rotation.y))
@@ -171,7 +175,9 @@ func tick(dt: float) -> void:
 		"move": if arrived: order = "idle"
 		"help": Care.help(w, self, dt)
 		"bear":
-			Care.bear(w, self, dt); if dead: return
+			if inf: Care.bear(w, self, dt)
+			else: Care.van(w, self, dt)
+			if dead: return
 		"amove":
 			if target == null and arrived:
 				if p2.distance_to(job) < 9.0: order = "idle"
@@ -280,9 +286,19 @@ func rise() -> void:
 func _pair() -> void:
 	mate = MeshInstance3D.new(); bed = MeshInstance3D.new(); guest = MeshInstance3D.new(); for x in [mate, bed, guest]: body.add_child(x)
 	mate.mesh = hull.mesh; bed.mesh = Art.get_model("litter", 0).hull; guest.visible = false; hull.position.z = -1.22; mate.position.z = 1.22; body.scale = Vector3.ONE; tint(0.0)
-func parts() -> Array: return [hull, mate, bed, guest] if mate else super()
+func parts() -> Array: return [hull, mate, bed, guest] if bed else (super() if mate == null else super() + [mate])
 func set_lod(l: int) -> void:
-	super(l); if mate: mate.mesh = hull.mesh
+	super(l); if bed: mate.mesh = hull.mesh
+## Ambulance: the ramp swings down, a medic pulls the wounded man in. load_n: 2 ramp open, 3 he is being pulled.
+func _ramp(dt: float) -> void:
+	if turret == null or w.headless: return
+	turret.rotation.x = move_toward(turret.rotation.x, 2.04 if load_n > 1 else 0.0, dt * 2.6); var m: Unit = null
+	if load_n == 3: for q in w.lying: if is_instance_valid(q) and q.inside == null and w.side[q.team] == w.side[team] and q.p2.distance_to(p2) < 8.0 and (m == null or q.p2.distance_squared_to(p2) < m.p2.distance_squared_to(p2)): m = q
+	if m == null or not visible: mate.visible = false; return
+	var back_at := p2 - fwd() * (r + 1.3); var d := back_at - m.p2; d = d.normalized() if d.length() > 0.3 else fwd()
+	var at2 := m.p2 + d * 1.12; var first := not mate.visible; mate.mesh = Art.get_model("medic", lod).hull; mate.global_transform = Transform3D(Basis(Vector3.UP, atan2(d.x, d.y)), w.land.foot3(at2)); mate.visible = true
+	mate.set_instance_shader_parameter("pose", Vector4(Men.row(Men.clip("medic", "drag"), w.time), 0, 0, 0)); if first: tint(0.0); mate.reset_physics_interpolation()
+
 func _carry(dt: float) -> void:
 	crouch = move_toward(crouch, 1.0 if low or net_fight else 0.0, dt * 2.4); if mate == null or not visible: return
 	var f := fwd() * 1.22; var a := w.land.foot(p2.x + f.x, p2.y + f.y) - position.y; var b := w.land.foot(p2.x - f.x, p2.y - f.y) - position.y; hull.position.y = clampf(a, -0.8, 0.8); mate.position.y = clampf(b, -0.8, 0.8)
@@ -480,6 +496,7 @@ func _pose(dt: float, moving: bool, fighting: bool) -> void:
 			mark_at = p2
 		if track_d > 3.0: track_d = 0.0; if w.eye(p2) and randf() < 0.3: w.fx.puff(position, Vector3(0, 0.4, 0), 0.2, 0.9, 0.8, Color(w.fx.dust, 0.25))
 		return
+	if data.has("cross"): _ramp(dt)
 	# vehicles lean on the ground under them and rock on springs
 	up = up.lerp(w.land.slope(p2.x, p2.y, r * 0.75), 1.0 - exp(-dt * 7.0)).normalized()
 	dt = minf(dt, 0.04); pitch_v += (-pitch * 70.0 - pitch_v * 6.0) * dt; pitch += pitch_v * dt; bank_v += (-bank * 60.0 - bank_v * 5.0) * dt; bank += bank_v * dt
@@ -491,7 +508,7 @@ func _pose(dt: float, moving: bool, fighting: bool) -> void:
 	if track_d > 1.5:
 		track_d = 0.0
 		if w.eye(p2):
-			var side := fwd().orthogonal() * (1.4 if armor == "heavy" or kind == "arty" else 0.95); var belt: bool = armor == "heavy" or kind == "arty"
+			var side := fwd().orthogonal() * (1.4 if armor == "heavy" or kind == "arty" else 0.95); var belt: bool = armor == "heavy" or kind == "arty" or data.has("belt")
 			for s in [-1.0, 1.0]: w.land.paint(p2 + side * s, 0.75, 0, (0.38 if belt else 0.22) if w.land.biome == "green" and not w.land.winter else 0.07)
 			var ms := fwd().orthogonal() * clampf(r / 3.2, 0.72, 1.15); var gap := p2.distance_to(mark_at)
 			if gap < 6.0 and not w.land.on_bridge(p2.x, p2.y) and w.land.ground(p2.x, p2.y) > Terrain.WATER + 0.2: w.land.tracks.rut(mark_at, p2, mark_s, ms, belt)

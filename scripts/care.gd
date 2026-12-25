@@ -4,6 +4,7 @@ class_name Care
 const CRAWL := 0.55              # metres a second
 const DRAG := 1.25
 const REACH := 120.0             # how far from the tent the stretcher teams go
+const VAN_REACH := 95.0          # how far the ambulance drives from where it waits
 const LINES := ["I'm down!", "Medic!", "My leg!", "Need help over here!", "I can't get up!",
 	"Coming to you!", "Hold on, I'm coming!", "Cover me!", "Throwing smoke!",
 	"Got you. Hold on to me.", "Off the open ground, quick.",
@@ -61,7 +62,7 @@ static func lie(w: World, u: Unit, dt: float) -> void:
 	if u.inside:                                          # on a stretcher or in a bed
 		if not ward(u.inside): Shelter.leave(w, u); return
 		u.p2 = u.inside.p2; u.position = u.inside.position; u.speed = 0.0
-		if u.inside is Building: u.aid += dt / 7.0; if u.aid >= 1.0: Shelter.leave(w, u); u.by_medic = true; u.rise()
+		if u.inside is Building or not u.inside.inf: u.aid += dt / (7.0 if u.inside is Building else 22.0); if u.aid >= 1.0 and absf(u.inside.get("speed") if u.inside is Unit else 0.0) < 0.5: Shelter.leave(w, u); u.by_medic = true; u.rise()
 		return
 	var helped := u.aid_t > w.time; u.lay_t += dt; u.load_n = 10 + int(clampf(u.aid, 0.0, 1.0) * 100.0); u.speed = 0.0
 	if not helped: u.down -= dt
@@ -163,6 +164,7 @@ static func patch(w: World, u: Unit, dt: float) -> void:
 
 ## The tent sends out its teams and replaces lost ones.
 static func tent(w: World, b: Building) -> void:
+	if b.data.has("van"): _garage(w, b)
 	b.crew = b.crew.filter(func(u): return is_instance_valid(u) and not u.dead and u.team == b.team)
 	if b.crew.size() >= b.data.teams or w.time < b.crew_t: return
 	b.crew_t = w.time + (6.0 if b.crew.is_empty() else 25.0); var i := b.crew.size(); var u := w.add_unit("bearer", b.team, rest(w, b, i), b.rotation.y); u.post = b; u.order = "bear"; u.spot_n = i; b.crew.append(u)
@@ -185,7 +187,7 @@ static func bear(w: World, u: Unit, dt: float) -> void:
 				elif u.arrived: u.rotation.y = lerp_angle(u.rotation.y, b.rotation.y, 0.4)
 		"out":
 			var m: Unit = u.job if is_instance_valid(u.job) else null
-			if m == null or m.dead or m.down <= 0.0 or m.inside: u.phase = ""; u.job = null; u.scan = 0.0; u.go(rest(w, b, u.spot_n)); return
+			if m == null or m.dead or m.down <= 0.0 or m.inside or m.litter != u: u.phase = ""; u.job = null; u.scan = 0.0; u.go(rest(w, b, u.spot_n)); return
 			if u.p2.distance_to(m.p2) < 2.0:
 				if not u.arrived: u.halt(); talk(w, u, "lift", 0.7)
 				u.low = true; u.act_t += dt; m.aid_t = w.time + 0.5; m.crawl_to = Vector2.INF
@@ -207,5 +209,88 @@ static func _next(w: World, u: Unit, b: Building) -> Unit:
 		if not is_instance_valid(m) or m.dead or m.down <= 0.0 or m.inside or w.side[m.team] != w.side[u.team] or m.aid > 0.35 or m.p2.distance_to(b.p2) > REACH: continue
 		if is_instance_valid(m.litter) and not m.litter.dead and m.litter != u and m.litter.job == m: continue
 		var d: float = m.p2.distance_to(u.p2); if d / u.data.speed > m.down + 4.0: continue
+		if d < bs: bs = d; best = m
+	return best
+
+# --- the ambulance --------------------------------------------------------------------------------------------
+
+## Every medical tent has one. A lost one is replaced after a while; one that has lost its tent joins the next tent.
+static func _garage(w: World, b: Building) -> void:
+	if b.van != null:
+		if is_instance_valid(b.van) and not b.van.dead and b.van.team == b.team: return
+		b.van = null; b.van_t = w.time + 50.0; return
+	if b.van_t == 0.0: b.van_t = w.time + 2.0
+	if w.time < b.van_t: return
+	for e in w.ents:
+		if e is Unit and e.kind == "ambulance" and e.team == b.team and not (ward(e.post) and e.post.team == e.team and e.post.van == e): b.van = e; e.post = b; return
+	var from := b
+	for e in w.ents: if e is Building and e.team == b.team and e.done and e.kind == "hq" and e.p2.distance_to(b.p2) < 160.0: from = e
+	var p := stand(w, b) if from == b else w.land.cell_mid(w.land.free_cell(w.land.cell(from.edge(b.p2)))); var u := w.add_unit("ambulance", b.team, p, atan2(p.x - b.p2.x, p.y - b.p2.y)); u.post = b; u.order = "bear"; u.park = stand(w, b); u.go(u.park); b.van = u
+
+## Where it waits: beside the tent, or where the player told the tent to collect the wounded.
+static func stand(w: World, b: Building) -> Vector2:
+	var p := b.rally if b.rally != Vector2.INF else b.p2 + Vector2(b.data.size.x * 0.5 + 4.2, -b.data.size.y * 0.5 + 0.6).rotated(-b.rotation.y); return w.land.cell_mid(w.land.free_cell(w.land.cell(p)))
+
+## Nobody drives it either: out to the wounded, smoke towards the enemy, up to four men on board, home to the beds.
+static func van(w: World, u: Unit, dt: float) -> void:
+	var b: Building = u.post if ward(u.post) and u.post.team == u.team else null; var on: Array = people(u); u.load_n = 0
+	match u.phase:
+		"":
+			if u.scan > 0.0: return
+			u.scan = 0.6; if b: u.park = stand(w, b)
+			var m := _fare(w, u, b, on) if on.size() < u.data.ward else null
+			if m: m.litter = u; u.job = m; u.phase = "out"; u.act_t = 0.0; u.tries = 0; u.go(m.p2)
+			elif b and not on.is_empty(): u.phase = "home"; u.act_t = 0.0; u.go(b.edge(u.p2))
+			elif u.p2.distance_to(u.park) > 4.0 and (u.arrived or u.dest.distance_to(u.park) > 3.0): u.go(u.park)
+		"out":
+			var m: Unit = u.job if is_instance_valid(u.job) else null
+			if m == null or m.dead or m.down <= 0.0 or m.inside: _leave_it(u); return
+			if u.p2.distance_to(m.p2) < u.r + 3.6:
+				if not u.arrived: u.halt()
+				if danger(w, m) and w.time > u.abil_cd.get("smoke", 0.0): _screen(w, u, m)
+				if absf(u.speed) < 0.4: u.phase = "load"; u.act_t = 0.0
+			elif u.arrived:
+				u.act_t += dt
+				if u.act_t > 0.5: u.act_t = 0.0; u.tries += 1; u.go(m.p2); if u.tries > 6: u.abil_cd["no%d" % m.id] = w.time + 45.0; _leave_it(u)
+		"load":                                               # turns its back to him, lets the ramp down, a medic pulls him in
+			var m: Unit = u.job if is_instance_valid(u.job) else null; u.act_t += dt
+			if m == null or m.dead or m.down <= 0.0 or m.inside or u.act_t > 16.0: _leave_it(u); return
+			m.aid_t = w.time + 0.5; m.crawl_to = Vector2.INF; var d := m.p2 - u.p2; var yaw := atan2(d.x, d.y)
+			if u.act_t < 4.5 and absf(angle_difference(u.rotation.y, yaw)) > 0.12: u.rotation.y = rotate_toward(u.rotation.y, yaw, u.data.turn * dt); return
+			u.load_n = 2; u.act_t = maxf(u.act_t, 4.5); if u.act_t < 5.3: return
+			u.load_n = 3; var foot := u.p2 - u.fwd() * (u.r + 0.4); var q := m.p2.move_toward(foot, 1.5 * dt); var go := foot - m.p2; m.speed = 0.0
+			if go.length() > 0.2: m.rotation.y = lerp_angle(m.rotation.y, atan2(-go.x, -go.y), 1.0 - exp(-dt * 4.0))
+			m.p2 = q; show(w, m, dt)
+			if q.distance_to(foot) < 0.35: talk(w, u, "lift", 0.5); Shelter.enter(w, m, u); _leave_it(u)
+		"home":
+			if on.is_empty() or b == null: u.phase = ""; return
+			if u.gap_box(b) < 4.6:
+				if not u.arrived: u.halt()
+				u.phase = "unload"; u.act_t = 0.0
+			elif u.arrived: u.act_t += dt; if u.act_t > 0.6: u.act_t = 0.0; u.go(b.edge(u.p2))
+		"unload":                                             # one after the other into the beds; without a free bed they stay on board and are treated there
+			if on.is_empty() or b == null: u.phase = ""; u.scan = 0.5; return
+			u.load_n = 2; u.act_t += dt; if u.act_t < 1.4: return
+			u.act_t = 0.8
+			if people(b).size() < b.data.ward: Shelter.leave(w, on[0]); Shelter.enter(w, on[0], b); talk(w, u, "bed", 0.3)
+
+static func _leave_it(u: Unit) -> void: u.phase = ""; u.job = null; u.scan = 0.0; u.act_t = 0.0
+
+## Two clouds between the wounded man and those who shot him.
+static func _screen(w: World, u: Unit, m: Unit) -> void:
+	u.abil_cd["smoke"] = w.time + 24.0; talk(w, u, "smoke")
+	for s in [-1.0, 1.0]: var at := w.land.clamp_in(m.p2 + m.foe_at * 7.0 + m.foe_at.orthogonal() * s * 4.4); w.lob(u, at, 1.0, func(): Skills.cloud(w, "smoke", at, 5.4, 15.0))
+
+## The wounded man worth driving to: near, and with others lying around him. Those beside the tent are left to the stretcher teams.
+static func _fare(w: World, u: Unit, b: Building, on: Array) -> Unit:
+	var best: Unit = null; var bs := 1e9
+	for m in w.lying:
+		if not is_instance_valid(m) or m.dead or m.down <= 0.0 or m.inside or w.side[m.team] != w.side[u.team] or m.aid > 0.35: continue
+		var d: float = m.p2.distance_to(u.p2)
+		if is_instance_valid(m.litter) and not m.litter.dead and m.litter != u and m.litter.job == m and m.litter.p2.distance_to(m.p2) < d + 10.0: continue      # a stretcher team is nearer
+		if m.p2.distance_to(u.park) > VAN_REACH and (b == null or m.p2.distance_to(b.p2) > VAN_REACH): continue
+		if not on.is_empty() and d > 40.0 or b and m.p2.distance_to(b.p2) < 20.0 and not b.crew.is_empty(): continue
+		if d / u.data.speed > m.down + 2.0 or u.abil_cd.get("no%d" % m.id, 0.0) > w.time: continue
+		for x in w.lying: if x != m and is_instance_valid(x) and x.p2.distance_squared_to(m.p2) < 144.0: d -= 7.0
 		if d < bs: bs = d; best = m
 	return best

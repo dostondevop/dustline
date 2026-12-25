@@ -93,6 +93,46 @@ static func _made(id: String) -> Dictionary:
 	var pf := FileAccess.open("user://gen/%s.pre" % id, FileAccess.WRITE); if pf: pf.store_buffer(picture(o).save_webp_to_buffer(true, 0.85)); pf.close()
 	return o
 
+## Farm land for green maps: strips of ploughed earth (255) and crops (130) side by side, a row of trees along one edge. Added when a map is loaded, the same on every PC.
+static func farm(d: Dictionary) -> void:
+	var rng := RandomNumberGenerator.new(); rng.seed = hash(str(d.id)) & 0xffffff; var half: float = d.half; var sn: int = d.sn; var gn: int = d.gn; var gh := half + 40.0; var px := 2.0 * half / sn
+	var s1: PackedByteArray = d.s1; var s2: PackedByteArray = d.s2; var h: PackedFloat32Array = d.hgt; var along := Vector2(0.94386, -0.33035); var over := Vector2(0.33035, 0.94386); var woods := {}; var pr: Dictionary = d.props
+	for k in ["tree", "pine", "rock"]: for t in pr.get(k, []): if k != "rock" or t[3] > 0.75: woods.get_or_add(Vector2i(int(floor(t[0] / 4.0)), int(floor(t[1] / 4.0))), []).append(Vector2(t[0], t[1]))
+	var hh := func(p: Vector2) -> float: return h[clampi(int(round((p.y + gh) / CELL)), 0, gn - 1) * gn + clampi(int(round((p.x + gh) / CELL)), 0, gn - 1)]
+	var free := func(p: Vector2) -> bool:
+		if maxf(absf(p.x), absf(p.y)) > half - 5.0: return false
+		var o := (int((p.y + half) / px) * sn + int((p.x + half) / px)) * 4; if s1[o] > 45 or s1[o + 3] > 0 or s2[o + 1] > 12 or s2[o + 3] > 0 or s2[o + 2] < 178: return false
+		return hh.call(p) > 0.42 and absf(hh.call(p + Vector2(2.4, 0)) - hh.call(p - Vector2(2.4, 0))) < 0.85 and absf(hh.call(p + Vector2(0, 2.4)) - hh.call(p - Vector2(0, 2.4))) < 0.85
+	var tree_near := func(p: Vector2, r: float) -> bool:
+		var c := Vector2i(int(floor(p.x / 4.0)), int(floor(p.y / 4.0)))
+		for j in range(-1, 2): for i in range(-1, 2): for q in woods.get(c + Vector2i(i, j), []): if q.distance_squared_to(p) < r * r: return true
+		return false
+	var left := int(half * half / 4200.0); var tries := 0
+	while left > 0 and tries < 900:
+		tries += 1; var c := Vector2(rng.randf_range(-half, half), rng.randf_range(-half, half)) * 0.88; var ln := rng.randf_range(24.0, 44.0); var strips := []; var wide := 0.0
+		for i in rng.randi_range(2, 4): var sw := snappedf(rng.randf_range(8.0, 15.0), 1.4118); strips.append([wide, sw, [255, 130, 255, 130, 0][rng.randi() % 5]]); wide += sw + 1.4118
+		var bad := 0; var most := 10 if tries < 450 else 18                             # of 45 places looked at
+		for i in 45:
+			var p: Vector2 = c + along * ln * (i * 4 % 9 / 4.0 - 1.0) + over * wide * (i * 2 % 5 / 4.0); bad += int(not free.call(p) or tree_near.call(p, 3.0)); if bad > most: break
+		if bad > most: continue
+		left -= 1; var used := false; var last := -1
+		for s in strips:
+			if s[2] == last and last == 255: s[2] = 130
+			last = s[2]; if s[2] == 0: continue
+			var e0 := rng.randf_range(-3.0, 3.0); var e1 := rng.randf_range(-3.0, 3.0)
+			for a in int((2.0 * ln + e0 + e1) / px * 1.15):
+				for b in int(s[1] / px * 1.15):
+					var p: Vector2 = c + along * (a * px / 1.15 - ln - e0) + over * (s[0] + b * px / 1.15); if not free.call(p) and s1[(clampi(int((p.y + half) / px), 0, sn - 1) * sn + clampi(int((p.x + half) / px), 0, sn - 1)) * 4 + 3] == 0 or tree_near.call(p, 2.3): continue
+					s1[(int((p.y + half) / px) * sn + int((p.x + half) / px)) * 4 + 3] = s[2]; used = true
+		if not used: continue
+		var edge: float = -4.0 if rng.randf() < 0.5 else wide + 2.6; var x := -ln; var kind := "pine" if rng.randf() < 0.25 else "tree"       # wind-break
+		while x < ln:
+			x += rng.randf_range(5.0, 8.5); var p: Vector2 = c + along * x + over * (edge + rng.randf_range(-0.5, 0.5)); if rng.randf() < 0.16 or not free.call(p) or tree_near.call(p, 3.2): continue
+			pr[kind].append([p.x, p.y, rng.randf() * TAU, rng.randf_range(0.8, 1.2)]); woods.get_or_add(Vector2i(int(floor(p.x / 4.0)), int(floor(p.y / 4.0))), []).append(p)
+			for q in 2: if rng.randf() < 0.6: var b: Vector2 = p + along * rng.randf_range(1.2, 4.0) + over * rng.randf_range(-0.8, 0.8); if free.call(b): pr.bush.append([b.x, b.y, rng.randf() * TAU, rng.randf_range(0.7, 1.3)])
+	var on_field := func(t: Array) -> bool: return maxf(absf(t[0]), absf(t[1])) < half and s1[(int((t[1] + half) / px) * sn + int((t[0] + half) / px)) * 4 + 3] > 0
+	pr["bush"] = pr.bush.filter(func(t): return not on_field.call(t)); pr["rock"] = pr.rock.filter(func(t): return t[3] > 0.75 or not on_field.call(t)); d["s1"] = s1
+
 static func picture(d: Dictionary) -> Image:
 	var im := Image.create_empty(d.sn / 2, d.sn / 2, false, Image.FORMAT_RGB8); var gh: float = d.half + 40.0
 	for j in d.sn / 2: for i in d.sn / 2:

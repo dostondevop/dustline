@@ -3,7 +3,7 @@ extends Machines
 ## Vehicles of the four countries. Every one has its own outline; paint, tools and markings follow the country. They face -Z.
 ## Moving parts (see surface.gdshader): 1 wheels and tail rotors, 2 aerials, 3 flaps and rudders, 4 landing gear, 8 rotors, 10 track links, 12 turning radars, 13 walking legs.
 const LIST := ["us_dozer", "us_truck", "us_ltv", "us_stryker", "us_abrams", "us_himars", "us_shorad", "us_medevac", "us_apache", "us_f35", "us_reaper", "cn_dozer", "cn_truck", "cn_light", "cn_type99", "cn_ifv", "cn_spg", "cn_mlrs", "cn_flak", "cn_hpm", "cn_mother", "cn_z10", "cn_j20", "cn_dog",
-	"nu_dozer", "nu_truck", "nu_patrol", "nu_cv90", "nu_leopard", "nu_archer", "nu_lynx", "nu_layer", "nu_rescue", "nu_tiger", "nu_gripen", "uz_qoplon", "uz_otov", "uz_alp", "uz_semurgh"]
+	"nu_dozer", "nu_truck", "nu_patrol", "nu_cv90", "nu_leopard", "nu_archer", "nu_lynx", "nu_layer", "nu_rescue", "nu_tiger", "nu_gripen", "uz_qoplon", "uz_otov", "uz_alp", "uz_semurgh", "ambulance", "ambulance_usa", "ambulance_china", "ambulance_nordic"]
 static var c0 := Color.WHITE
 static var dk := Color.BLACK        # a little darker
 static var lt := Color.WHITE        # a little lighter
@@ -12,11 +12,11 @@ const RED := Color(0.35, 0.02, 0.015)
 
 static func has(n: String) -> bool: return LIST.has(n)
 static func build(n: String, l: int) -> Dictionary:
-	coat(n); return Callable(Armory, n).call(l)
+	coat(n); return Callable(Armory, n).call(l) if not n.begins_with("ambulance") else ambulance(l)
 ## Paint of the army a model belongs to.
 static func coat(n: String) -> void:
 	var w := Art.winter; var d := Art.biome == "desert"
-	match n.substr(0, 3):
+	match {"ambulance_usa": "us_", "ambulance_china": "cn_", "ambulance_nordic": "nu_"}.get(n, n.substr(0, 3)):
 		"us_": c0 = Color(0.45, 0.45, 0.42) if w else (Color(0.50, 0.43, 0.30) if d else Color(0.345, 0.315, 0.215))
 		"cn_": c0 = Color(0.42, 0.45, 0.45) if w else (Color(0.45, 0.42, 0.27) if d else Color(0.195, 0.265, 0.175))
 		"nu_": c0 = Color(0.50, 0.52, 0.52) if w else (Color(0.38, 0.38, 0.27) if d else Color(0.155, 0.20, 0.135))
@@ -267,6 +267,37 @@ static func cn_ifv(l: int) -> Dictionary:
 	rack(t, 0.72, 0.85, 1.28, 0.10, 0.46); t.team().box(Vector3(0, 0.63, 0.62), Vector3(0.42, 0.02, 0.18)); star(t, Vector3(0, 0.63, -0.45), 0.15, Color(0.62, 0.05, 0.03))
 	var g := k(l); g.paint(c0, 0.75, 0.12).loft([rect2(0.30, -0.18, 0.20, 0.30), rect2(0.28, -0.18, 0.20, -0.25), rect2(0.18, -0.12, 0.13, -0.42)]); g.paint(c0.darkened(0.1), 0.7, 0.2).lathe(Vector3(-0.07, 0.0, -0.38), Vector3.FORWARD, [[0, 0.105], [0.8, 0.09], [0.8, 0.072], [2.35, 0.066], [2.35, 0.085], [2.45, 0.085], [2.45, 0]], 16); autogun(g, -0.38, 2.0, 0.036, 0.13, 0.03)
 	return {"hull": m.done(), "turret": t.done(), "barrel": g.done(), "tp": Vector3(0, 1.64, 0.35), "bp": Vector3(0, 0.30, -0.80), "muzzle": 2.8, "ex": PackedVector3Array([Vector3(1.7, 1.45, -1.3)])}
+
+## Ambulance of a medical tent, in the paint of its army: a high armoured box on tracks with a ramp at the back. The ramp is the "turret", so it can swing down.
+static func ambulance(l: int) -> Dictionary:
+	var m := k(l); var hi := l == 0; var white := Color(0.80, 0.80, 0.78)
+	thull(m, [-1.75, -0.95, -0.15, 0.65, 1.45], 0.31, 1.22, 0.42, Vector3(2.35, 0.66, 0.26), Vector3(-2.42, 0.76, 0.28), 1.42, [[-2.72, 1.18, 0.82, 1.06], [-2.55, 1.28, 0.86, 1.34], [-1.62, 1.36, 0.96, 1.72], [-1.18, 1.38, 0.96, 2.30], [-0.95, 1.38, 0.96, 2.36], [1.10, 1.38, 0.96, 2.36]])
+	# the room for the wounded, open at the back
+	m.paint(c0, 0.78, 0.10); for s in [-1.0, 1.0]: m.box(Vector3(s * 1.335, 1.66, 1.92), Vector3(0.09, 1.40, 1.66), 0.02)
+	m.box(Vector3(0, 2.32, 1.92), Vector3(2.76, 0.08, 1.66), 0.02); m.box(Vector3(0, 0.90, 1.90), Vector3(2.66, 0.12, 1.66)); m.paint(Color(0.62, 0.64, 0.60), 0.7).box(Vector3(0, 1.64, 1.125), Vector3(2.58, 1.34, 0.03))
+	for s in [-1.0, 1.0]: m.paint(Color(0.62, 0.64, 0.60), 0.7).box(Vector3(s * 1.283, 1.66, 1.93), Vector3(0.012, 1.26, 1.6)); m.paint(c0.darkened(0.06), 0.78, 0.1).box(Vector3(s * 1.12, 1.62, 2.74), Vector3(0.34, 1.42, 0.07), 0.015)
+	m.paint(c0.darkened(0.06), 0.78, 0.1).box(Vector3(0, 2.26, 2.74), Vector3(2.0, 0.16, 0.07), 0.015)
+	if hi:
+		for s in [-1.0, 1.0]:                                   # two bunks on each side, blankets, a box of bandages
+			for q in 2: m.paint(STEEL, 0.6, 0.4).box(Vector3(s * 0.96, 1.18 + q * 0.52, 1.95), Vector3(0.60, 0.03, 1.5), 0.01); m.paint(Color(0.16, 0.19, 0.12), 0.95).box(Vector3(s * 0.96, 1.22 + q * 0.52, 1.95), Vector3(0.54, 0.06, 1.42), 0.02); m.paint(Color(0.66, 0.66, 0.62), 0.95).box(Vector3(s * 0.96, 1.28 + q * 0.52, 1.36), Vector3(0.44, 0.09, 0.26), 0.03)
+		redcross(m, Vector3(0, 1.78, 1.15), 0.52, Basis(Vector3.RIGHT, PI * 0.5)); m.paint(Color(0.9, 0.88, 0.75), 0.3).box(Vector3(0, 2.26, 1.7), Vector3(0.16, 0.03, 0.7), 0.01)
+	# signs: on the roof, on both sides, on the nose
+	redcross(m, Vector3(0.0, 2.372, 0.55), 1.55, Basis.IDENTITY); for s in [-1.0, 1.0]: redcross(m, Vector3(s * 1.388, 1.74, 0.10), 0.86, Basis(Vector3.BACK, -s * PI * 0.5))
+	redcross(m, Vector3(0.48, 1.975, -1.42), 0.46, Basis(Vector3.RIGHT, -0.93)); m.team().box(Vector3(0, 2.372, 2.38), Vector3(1.7, 0.02, 0.30)); m.team(); for s in [-1.0, 1.0]: m.box(Vector3(s * 1.384, 2.12, 2.30), Vector3(0.02, 0.22, 0.46))
+	skirt(m, 1.42, -2.35, 2.35, 5, 1.10, 0.66, 0); guards(m, 1.22, 0.46, 0.90, -2.72, 2.72); lampset(m, Vector3(1.0, 1.20, -2.62), 0.09); tails(m, 1.16, 1.16, 2.79); tow(m, 0.62, 0.72, -2.66, -1)
+	for s in [-1.0, 1.0]: whip(m, Vector3(s * 1.12, 2.36, -0.78), 1.9)
+	if hi:
+		driver(m, Vector3(-0.62, 2.36, -0.62)); hatch(m, Vector3(0.62, 2.36, -0.55), 0.27, c0); grille(m, Vector3(0.45, 1.555, -2.08), 0.85, 0.62, 8, Basis(Vector3.RIGHT, -0.39)); smokes(m, Vector3(0.95, 1.86, -1.62), 1.0, 4, 0.3); smokes(m, Vector3(-0.95, 1.86, -1.62), -1.0, 4, 0.3)
+		pane(m, Vector3(-0.62, 2.02, -1.44), Vector3(0.44, 0.16, 0.05), Basis(Vector3.RIGHT, 0.64)); m.paint(Color(0.50, 0.30, 0.02), 0.4).lathe(Vector3(0.98, 2.36, -0.15), Vector3.UP, [[0, 0.07], [0.12, 0.065], [0.15, 0.04], [0.15, 0]], 12)
+		for s in [-1.0, 1.0]:                                   # rolled stretchers strapped to the sides, bags behind them
+			var v := canvas(); roll(m, Vector3(s * 1.50, 2.12, -0.78), Vector3(s * 1.50, 2.12, 1.22), 0.085, v); roll(m, Vector3(s * 1.50, 1.32, 0.72), Vector3(s * 1.50, 1.32, 2.42), 0.10, v.darkened(0.12)); m.paint(Color(0.24, 0.16, 0.09), 0.85); for q in [0.0, 0.10]: m.cyl(Vector3(s * (1.47 + q), 2.21, -0.95), Vector3(s * (1.47 + q), 2.21, 1.38), 0.018, 0.018, 6)
+			bag(m, Vector3(s * 1.50, 1.62, 1.30), Vector3(0.20, 0.36, 0.52), v.darkened(0.06)); bag(m, Vector3(s * 1.50, 1.62, 1.92), Vector3(0.20, 0.36, 0.52), v)
+		tools(m, 0.95, 2.37, -0.1, 1.2); m.paint(Color(0.10, 0.092, 0.082), 0.6, 0.5); for i in 7: T(m, Basis(Vector3.RIGHT, -0.40), Vector3(-0.92 + i * 0.165, 1.40, -2.42)); m.box(Vector3.ZERO, Vector3(0.145, 0.04, 0.34), 0.01); O(m)          # spare track links on the nose
+		O(m); ladder(m, Vector3(-1.12, 1.0, 2.80), 1.3)
+	var g := k(l); g.paint(c0, 0.78, 0.10).box(Vector3(0, 0.66, 0.03), Vector3(1.86, 1.30, 0.07), 0.02); g.paint(Color(0.10, 0.095, 0.085), 0.9).box(Vector3(0, 0.66, -0.012), Vector3(1.62, 1.16, 0.02)); redcross(g, Vector3(0, 0.76, 0.072), 0.62, Basis(Vector3.RIGHT, PI * 0.5))
+	if hi: for i in 5: g.paint(STEEL, 0.6, 0.4).box(Vector3(0, 0.20 + i * 0.23, -0.028), Vector3(1.5, 0.03, 0.02)); for s in [-0.80, 0.80]: g.cyl(Vector3(s, 0.0, -0.10), Vector3(s, 0.0, 0.10), 0.06, 0.06, 10)
+	var h := k(l); h.paint(STEEL, 0.55, 0.5).box(Vector3.ZERO, Vector3(0.26, 0.05, 0.05), 0.01)
+	return {"hull": m.done(), "turret": g.done(), "barrel": h.done(), "tp": Vector3(0, 0.96, 2.76), "bp": Vector3(0.55, 1.10, 0.09), "muzzle": 1.0, "ex": PackedVector3Array([Vector3(1.42, 1.95, -1.05)])}
 
 static func cn_spg(l: int) -> Dictionary:
 	var m := k(l); var hi := l == 0

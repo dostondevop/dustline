@@ -1,4 +1,4 @@
-DUSTLINE  (working title, version 6.5)
+DUSTLINE  (working title, version 6.6)
 
 Start: double-click Dustline.exe.  Exit: press Esc, choose Exit game, then Yes.
 
@@ -24,6 +24,8 @@ Wounded, medics, drones
  Comrades close by and medics come without an order: they throw smoke, drag him into cover and bandage him. A medic is twice as quick.
  Select soldiers and right click a wounded man to send one of them. The ring over him shows how far he is saved.
  Medical tent: two stretcher teams carry wounded men from up to 120 m away (green circle) to its six beds. You cannot order them.
+ An ambulance also belongs to the tent. It carries up to four men, lays smoke before it loads, and heals them on the way.
+ Select the tent and right click on the ground: the ambulance waits there. If it is lost, a new one comes after a while.
  A man with little health limps. Out of the fight he bandages himself. A direct hit by a shell leaves nobody to save.
  Drone operator: F flies a bomb drone yourself, R sends a scout. Jammers and nets stop drones.
 

@@ -43,6 +43,7 @@ const UNITS := {
 	# everybody
 	"medic": {"base": "man", "name": "Medic", "cost": 250, "time": 6.0, "heal": 14.0, "medic": true, "speed": 5.0, "desc": "Saves wounded soldiers and heals everyone close by", "mix": 0.10},
 	"bearer": {"base": "man", "name": "Stretcher team", "cost": 150, "hp": 130.0, "speed": 5.2, "r": 0.9, "sight": 24.0, "cross": true, "ward": 1, "desc": "Two men from the medical tent. They fetch the wounded by themselves"},
+	"ambulance": {"base": "car", "name": "Ambulance", "cost": 400, "hp": 520.0, "speed": 9.0, "turn": 1.9, "r": 2.9, "sight": 34.0, "cross": true, "ward": 4, "belt": true, "desc": "Belongs to the medical tent. Fetches up to four wounded men at a time and lays smoke in front of them. Nobody gives it orders"},
 	# --- USA
 	"us_dozer": {"base": "car", "name": "Armoured dozer", "cost": 500, "hp": 440.0, "speed": 7.2, "turn": 1.9, "r": 2.7, "sight": 45.0, "from": "hq", "builder": true, "desc": "Builds and repairs"},
 	"us_truck": {"base": "car", "name": "Cargo truck", "cost": 450, "time": 7.0, "hp": 300.0, "speed": 9.5, "turn": 2.0, "r": 2.8, "sight": 38.0, "from": "depot", "haul": 5, "desc": "Eight wheels. Collects supplies by itself"},
@@ -68,10 +69,10 @@ const UNITS := {
 	"cn_lin": {"base": "man", "name": "Engineer Lin", "cost": 1500, "time": 20.0, "hp": 200.0, "weapon": "carbine", "speed": 5.2, "hero": true, "needs": "cn_robotics", "fix": 22.0, "aura": "robot", "abil": ["pulse", "smoke"], "desc": "Hero. Repairs everything around her, robots near her fight faster, her pulse stops vehicles", "mix": 0.1},
 	"cn_light": {"base": "tank", "name": "Type 15 light tank", "cost": 850, "time": 9.5, "hp": 455.0, "speed": 9.2, "r": 2.9, "weapon": "light_gun", "addons": KITS, "desc": "Quick and cheap", "mix": 1.0},
 	"cn_type99": {"base": "tank", "name": "Type 99 tank", "cost": 1100, "time": 12.0, "hp": 780.0, "speed": 7.6, "r": 3.2, "weapon": "cannon", "needs": "cn_robotics", "addons": KITS, "desc": "Main battle tank", "mix": 1.2},
-	"cn_ifv": {"base": "car", "name": "Dragon scale carrier", "cost": 850, "hp": 420.0, "speed": 10.0, "r": 2.9, "weapon": "autocannon", "carry": 7, "addons": ["era", "cage"], "desc": "Tracked carrier for seven soldiers", "mix": 0.7},
+	"cn_ifv": {"base": "car", "name": "Dragon scale carrier", "cost": 850, "hp": 420.0, "speed": 10.0, "r": 2.9, "weapon": "autocannon", "carry": 7, "belt": true, "addons": ["era", "cage"], "desc": "Tracked carrier for seven soldiers", "mix": 0.7},
 	"cn_spg": {"base": "tank", "name": "Self-propelled howitzer", "cost": 1100, "time": 13.0, "hp": 430.0, "speed": 6.4, "turn": 1.3, "r": 3.2, "sight": 42.0, "weapon": "howitzer", "desc": "Heavy shells from far away", "mix": 0.4},
 	"cn_mlrs": {"base": "car", "name": "Heavy rocket launcher", "cost": 1500, "time": 17.0, "hp": 300.0, "speed": 7.5, "turn": 1.4, "r": 3.4, "sight": 42.0, "weapon": "bigrockets", "needs": "cn_robotics", "desc": "Four big rockets with fire", "mix": 0.3},
-	"cn_flak": {"base": "car", "name": "Twin flak vehicle", "cost": 850, "hp": 380.0, "speed": 9.5, "r": 2.8, "sight": 66.0, "weapon": "flak", "desc": "Two fast cannons against aircraft, drones and soldiers", "mix": 0.4},
+	"cn_flak": {"base": "car", "name": "Twin flak vehicle", "cost": 850, "hp": 380.0, "speed": 9.5, "r": 2.8, "sight": 66.0, "weapon": "flak", "belt": true, "desc": "Two fast cannons against aircraft, drones and soldiers", "mix": 0.4},
 	"cn_hpm": {"base": "car", "name": "Microwave truck", "cost": 900, "hp": 300.0, "speed": 8.5, "r": 3.0, "sight": 60.0, "jam": 58.0, "guard": 26.0, "desc": "Burns the electronics of every drone and missile around it. No gun", "mix": 0.15},
 	"cn_mother": {"base": "car", "name": "Drone carrier", "cost": 1300, "time": 14.0, "hp": 320.0, "speed": 8.5, "r": 3.1, "sight": 60.0, "hive": 3, "needs": "dronepost", "desc": "Sends three attack drones at a time by itself", "mix": 0.4},
 	"cn_z10": {"base": "heli", "name": "Z-10 helicopter", "cost": 1350, "hp": 380.0, "weapon": "heli", "desc": "Attack helicopter", "mix": 0.9},
@@ -127,7 +128,7 @@ const WEAPONS := {
 }
 
 const BUILDINGS := {
-	"medtent": {"name": "Medical tent", "cost": 500, "time": 9.0, "hp": 600.0, "power": 0, "size": Vector2(9, 7), "sight": 32.0, "needs": "barracks", "heal": 20.0, "ward": 6, "teams": 2, "desc": "Heals soldiers around it. Two stretcher teams fetch the wounded from up to 120 m away"},
+	"medtent": {"name": "Medical tent", "cost": 600, "time": 9.0, "hp": 600.0, "power": 0, "size": Vector2(9, 7), "sight": 32.0, "needs": "barracks", "heal": 20.0, "ward": 6, "teams": 2, "van": true, "desc": "Heals soldiers around it. Two stretcher teams and an ambulance fetch the wounded. Right click on the ground: the ambulance waits there"},
 	# USA
 	"us_ops": {"name": "Operations center", "cost": 2000, "time": 24.0, "hp": 1800.0, "power": -2, "size": Vector2(16, 13), "sight": 60.0, "needs": "factory", "tech": true, "aura": "link", "desc": "High technology. Links everybody around it"},
 	"us_hub": {"name": "Logistics hub", "cost": 2000, "time": 19.0, "hp": 1200.0, "power": -2, "size": Vector2(15, 13), "sight": 32.0, "needs": "us_ops", "income": [58, 5.0], "desc": "Earns $700 a minute"},
