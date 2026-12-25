@@ -10,6 +10,7 @@ var act := 0.0
 var done := false
 var seen := {}
 var ticks := 0
+var last := {}                  # when the host last had it alive
 func _ready() -> void:
 	for x in OS.get_cmdline_user_args(): if x.contains("="): a[x.get_slice("=", 0)] = x.get_slice("=", 1)
 	rng.seed = int(a.id) + 7; Cfg.v.name = "P" + a.id; Net.starting.connect(_start); Net.closed.connect(func(why): print(a.id, " closed: ", why); if not done: get_tree().quit(2)); Net.go.connect(func(): print(a.id, " go"))
@@ -37,6 +38,7 @@ func _physics_process(dt: float) -> void:
 	if int(a.quit) > 0 and t > int(a.quit): print(a.id, " leaves"); done = true; Net.close(); get_tree().quit(); return
 	if Net.host and t > float(a.secs) - 1.0: for e in w.ents: seen[e.id] = seen.get(e.id, 0) + 1
 	if Net.host and t > float(a.secs) - 1.0: ticks += 1
+	if Net.host: for e in w.ents: if not e.dead: last[e.id] = t
 	if t > float(a.secs) + (1.0 if Net.host else 0.0): _finish()
 func _finish() -> void:
 	done = true; var o := {}
@@ -55,5 +57,5 @@ func _compare() -> void:
 		for id in h[1]:
 			if not c[1].has(id): miss += int(seen.get(id, 0) >= ticks); continue   # only things that lived through the whole last two seconds count
 			if h[1][id][1] == c[0]: var d: float = h[1][id][2].distance_to(c[1][id][2]); off += d; n += 1; who = h[1][id][0] if d > worst else who; worst = maxf(worst, d); if absf(h[1][id][3] - c[1][id][3]) > 12: hp += 1
-		for id in c[1]: if not h[1].has(id) and not seen.has(id): extra += 1; print("extra: ", c[1][id])
+		for id in c[1]: if not h[1].has(id) and t - last.get(id, -99.0) > 4.0: extra += 1; print("extra: %s, the host had it until %.1f s of %.1f, it was heading out for player %d" % [c[1][id], last.get(id, -1.0), t, i])
 		print("player %d: missing %d, extra %d, own things %d, average offset %.2f m, worst %.2f m (%s), health differs %d, towns same %s" % [i, miss, extra, n, off / maxi(n, 1), worst, who, hp, c[3] == h[3]])
