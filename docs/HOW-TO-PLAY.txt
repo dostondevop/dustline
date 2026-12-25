@@ -1,4 +1,4 @@
-DUSTLINE  (working title, version 6)
+DUSTLINE  (working title, version 6.1)
 
 Start: double-click Dustline.exe.  Exit: press Esc, choose Exit game, then Yes.
 

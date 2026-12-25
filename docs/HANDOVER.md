@@ -167,10 +167,9 @@ in the game: the other 56. Balance between start places is as in the original, n
 ## 10. What is next
 1. **The player's report on version 5**, above all speed. Tune the tables in `steady.gd` with the `SPEED` line.
 2. **Original maps.** Done in version 6. Ask how they feel. Possible later: the tech buildings (oil, hospital) instead of towns.
-3. **English voices.** Good voices: tank, droneop, heli, hq, jet, gun, rpg, digger; sea and field in part. Still robotic: rifle, truck,
-   arty, aa. `python3 tools/snd/gemini_voices.py rifle en --put`, one character at a time; the free daily allowance is small. The key
-   is a network secret of the cloud environment. The session that made version 5 has a one-time task for this on 25 December, 08:37 UTC:
-   look at the git log before doing it twice.
+3. **English voices.** Done on 25 December: all 114 lines are natural voices. New lines: add them to `radio.gd` and `VOICE-SHEET.html`, then
+   `python3 tools/snd/gemini_voices.py WHO en --put`, one character at a time; the free daily allowance is small. The key is a network
+   secret of the cloud environment.
 4. From the comparison with the original: neutral buildings to capture (oil, hospital, repair), saving a battle, a challenge
    mode against sub-army commanders, missions, replays.
 5. Balance of the twelve sub-armies one by one.
