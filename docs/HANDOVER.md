@@ -16,7 +16,7 @@ radio line with directions), `GAME-SPEC.md` and `PLAN.md` (first design of versi
 
 ### Two sessions at once: who is working on what
 Pull before you start and before you push, commit small, never force-push. Write here what you are changing; remove it when pushed.
-- Cloud session, 25 December: trenches and meadows (done), next desert and winter ground, buildings, explosions, following `VIDEO-NOTES.md` section F.
+- Cloud session, 25 December: 6.2 is finished (trenches, meadows); nothing half done. Next: desert and winter ground, buildings, explosions, following `VIDEO-NOTES.md` section F.
 
 ## 2. What the game is
 Dustline (working title) is a real-time strategy game about a modern war: collect supplies, build a base, train an army, take
