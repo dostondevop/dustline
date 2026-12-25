@@ -1,5 +1,5 @@
 # Dustline: handover
-Everything a new session needs to continue. Written 25 December 2026 at version 5, kept up to date since (now 6.5). Short start: section 1. Keep this file true.
+Everything a new session needs to continue. Written 25 December 2026 at version 5, kept up to date since (now 6.6). Short start: section 1. Keep this file true.
 
 Other documents: `VIDEO-NOTES.md` (what 16 videos teach and what we lack), `ZERO-HOUR.md` (the original game: units, generals, maps, what may be used), `ARMIES.md` (every unit, price,
 power; generated), `HOW-TO-PLAY.txt` (for the player), `REQUEST.md` (what the player asked, in their words and summarised),
@@ -16,7 +16,7 @@ radio line with directions), `GAME-SPEC.md` and `PLAN.md` (first design of versi
 
 ### Two sessions at once: who is working on what
 All sessions work on `master`. `git pull --rebase origin master` before you start and again before you push, commit small, never force-push. Write here what you are changing; remove it when pushed.
-- Cloud session, 25 December: 6.5 is finished (wounds, rescue, medical tent, wooden houses); nothing half done. Next: ambulance, drones, following `VIDEO-NOTES.md` section F.
+- Cloud session, 25 December: 6.6 is finished and pushed (ambulance, fields, patchy snow); nothing half done, no file is being changed now. Next: drones (`drone.gd`, their part of `unit.gd` and `hud.gd`), when the player has sent the pictures of video 06.
 
 ## 2. What the game is
 Dustline (working title) is a real-time strategy game about a modern war: collect supplies, build a base, train an army, take
@@ -73,6 +73,7 @@ saltsea, works, delta, border, silk, pines; 6 sixwinds, longvalley; 8 front, rin
 | 6.3 | Golden sand with wind ripples, clean snow, wheel ruts and footprints that stay the whole battle (`tracks.gd`: one picture of the map, 4096 dots wide on High and Ultra, 2048 below; about 128 MB of video memory on High), wheels press grass down |
 | 6.4 | Buildings: tiled roofs in seven colours with moss, tarred felt on flat roofs, red brick flats, soot that melts into the wall, dishes and rain pipes. Ruins of houses and flats show rooms with coloured walls and hanging floors (`Models.ruin_home`). Fenced vegetable gardens, sheds, playgrounds (`Terrain._yards`, models junk5 to junk8, placed from the map name so every player has the same). Explosions in layers with a lumpy fireball and white smoke lines (`FX.explosion`, `FX.trail`), black columns with two flames over wrecks (`FX.burn`). Autumn light is brighter. Same speed as 6.3 in a side by side run without a graphics card |
 | 6.5 | Wounded and rescue (`care.gd`): crawling into cover with a trail, smoke, dragging, treating, limping, stretcher teams, new medical tent with six beds, right click on a wounded man sends help, short words over the men. Eight new soldier movements (`tools/men/more.py`). Wooden houses with carved white window frames, shutters, attic windows, wood piles, icicles. Same speed as 6.4 in a side by side run |
+| 6.6 | Ambulance of the medical tent (`Care.van`). Farm land: ploughed strips and crops in rows with trees along them on all green maps, the original ones too (`Maps.farm`). Snow blown thin in patches, brown reeds and brush, furrows through snow. Dirt lanes with a grass strip in the middle, crumbly rims round shell holes, deeper autumn colours. Same speed as 6.5 in a side by side run |
 
 **State on 25 December:** version 5 was sent to the player. They had confirmed that 4.1 opens, and complained about lag and too few
 maps; version 5 answers both. **No report on version 5 yet: ask how it runs.** The game writes a line starting with `SPEED` to
@@ -94,7 +95,16 @@ terrain is now only for the tank pit. The holes appear when all walls are ready 
 seconds left, `Data.DOWN_TIME` 60) and stands in `World.lying`. `Care.lie` lets him crawl (`haven` finds the place: trench, building, natural cover away from `foe_at`),
 `Care.help` runs the helper (order `help`, `phase`: empty while he comes, then drag, treat), `Care.bear` the stretcher teams (unit `bearer`, `cross` in its numbers: nobody aims at it, selects it or
 counts it), `Care.tent` sends them out again. Joined PCs see it through `load_n` (1 treats, 2 drags, 3 bandages himself, 10 to 110 = how far he is saved) and the events `up`
-and `tk` (words). Blood is the blue channel of the tracks picture. Pictures: `test=shots list=care` and `list=drag`. `VER` is `dustline-11`.
+and `tk` (words). Blood is the blue channel of the tracks picture. Pictures: `test=shots list=care` and `list=drag`. `VER` is now `dustline-12`.
+
+**Ambulance (6.6):** unit `ambulance` (`ward` = 4 men, `cross`: nobody aims at it or selects it). `Care._garage` keeps one per medical tent (a new one 50 s after a loss),
+`Care.van` drives it: `phase` empty, out, load, home, unload. It waits at the tent's `rally` (right click with the tent selected; `VAN_REACH` 95 m round that point),
+picks men a stretcher team would need longer for (`_fare`), lays two smokes (`_screen`), and its men heal on board. The computer moves the point behind its attack.
+The ramp is the part `turret`; joined PCs see ramp and medic through `load_n` 2 and 3.
+
+**Farm land (6.6):** `Maps.farm` runs when a green map is loaded, not when it is baked, and always gives the same result for a map. It writes the fourth
+channel of `s1`: 255 ploughed, 130 crop. `row_phase` in `meadow.gdshaderinc` gives the rows for the ground and for the plants in them; `thaw` gives the bare
+places in the snow for both. Autumn leaves are stored models: after a change of colour in `plants.gd` run `tools/cloud.sh models green_autumn leaf0,leaf1,leaf2`.
 
 **Engine question** (Unity or something else?): answered "stay with Godot". The lag came from how the scene was drawn, not from the
 engine. If battles of many hundred units become slow, move the hot parts of the rules (`World.step`, target search, paths) to C++.
@@ -177,6 +187,10 @@ Version 6.5, 25 December: all rule tests, a network battle of 4 copies (missing 
 of 8 players (800 things: about 27 ms a step on two cloud cores, 6.4 the same), frame cost as in 6.4 in a battle and above a town. Not tested: a real graphics card,
 two real PCs, how often men survive in a long battle by a person.
 
+Version 6.6, 25 December: all rule tests, a network battle of 4 copies (missing 0), click test 59 of 59, late loading 0, two computer matches of 5 minutes, full armies
+of 8 players as fast as in 6.5, frame cost as in 6.5 (software drawing, plus or minus 5 %). Fields were laid out on 10 green maps and looked at from above on small
+drawings; in the game itself only on Cross. Not tested: a real graphics card, two real PCs.
+
 ## 9. Traps
 - One-line GDScript: `if X: a; b` puts `b` inside the `if`; `else` belongs to the innermost `if`. `tools/trap.py` finds some.
 - Most files have CRLF line ends.
@@ -190,7 +204,7 @@ two real PCs, how often men survive in a long battle by a person.
 - Machine: 4 cores, 15 GB. Run tests side by side, but no more than about eight.
 
 ## 10. What is next
-1. **Pictures from the videos** are still arriving in parts: note what they teach in `VIDEO-NOTES.md`, then ambulance, drones, outposts.
+1. **Pictures from the videos** are still arriving in parts: note what they teach in `VIDEO-NOTES.md`, then drones, outposts.
 1. **The player's report on version 6**, above all speed. Tune the tables in `steady.gd` with the `SPEED` line.
 2. **Original maps.** Done in version 6. Ask how they feel. Possible later: the tech buildings (oil, hospital) instead of towns.
 3. **English voices.** Done on 25 December: all 114 lines are natural voices. New lines: add them to `radio.gd` and `VOICE-SHEET.html`, then

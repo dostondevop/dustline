@@ -197,7 +197,8 @@ func _facts(e: Ent) -> String:
 	if wp.has("dmg"): l.append(Lang.f("Damage %d", roundi(wp.dmg * e.vet().dmg * e.m_dmg * wp.get("burst", 1)))); l.append(Lang.f("Range %d m", roundi(wp.range * e.m_rng if e.kind != "droneop" else e.drone_range())))
 	if e is Unit: l.append(Lang.f("Speed %d km/h", roundi(e.data.speed * 3.6)))
 	l.append(Lang.f("Sight %d m", roundi(w.sight_of(e))))
-	if e is Building and e.data.has("teams") and e.team == w.me: l.append(Lang.f("Stretcher teams %d of %d", [w.ents.filter(func(x): return x is Unit and x.kind == "bearer" and x.team == e.team and x.p2.distance_to(e.p2) < Care.REACH).size(), e.data.teams])); l.append(Lang.f("In bed %d of %d", [Care.people(e).size(), e.data.ward]))
+	if e is Building and e.data.has("teams") and e.team == w.me: l.append(Lang.f("Stretcher teams %d of %d", [w.ents.filter(func(x): return x is Unit and x.kind == "bearer" and x.team == e.team and x.p2.distance_to(e.p2) < Care.REACH).size(), e.data.teams])); l.append(Lang.f("In bed %d of %d", [Care.people(e).size(), e.data.ward])); l.append(Lang.f("Ambulance: %d of 4 on board", Care.people(e.van).size()) if is_instance_valid(e.van) and not e.van.dead else Lang.t("Ambulance: a new one is coming"))
+	if e is Unit and e.data.has("ward") and e.team == w.me: l.append(Lang.f("%d of %d on board", [Care.people(e).size(), e.data.ward]))
 	if e.downs > 0: l.append(Lang.f("Kills %d", e.downs))
 	var out := ""; for i in l.size(): out += ("\n" if i % 3 == 0 else "    ") + l[i]
 	return out
@@ -297,12 +298,19 @@ func _overlay() -> void:
 			n += 1; if n > 5: break
 			_circle(e.p2, rg, Color(1, 1, 1, 0.28)); if e.weap.has("min"): _circle(e.p2, e.weap.min, Color(1, 0.4, 0.3, 0.3))
 	if g.sel.size() == 1 and g.sel[0] is Building:
-		var b: Building = g.sel[0]; _rect(b.p2, b.data.size + Vector2(1, 1), b.rotation.y, Color(0.75, 0.95, 1.0, 0.9)); if b.data.has("teams") and b.done: _circle(b.p2, Care.REACH, Color(0.45, 1.0, 0.5, 0.45))
+		var b: Building = g.sel[0]; _rect(b.p2, b.data.size + Vector2(1, 1), b.rotation.y, Color(0.75, 0.95, 1.0, 0.9)); if b.data.has("teams") and b.done: _circle(b.p2, Care.REACH, Color(0.45, 1.0, 0.5, 0.45)); if b.rally != Vector2.INF: _circle(b.rally, Care.VAN_REACH, Color(0.45, 1.0, 0.5, 0.45))
 		if b.rally != Vector2.INF: var a := cam.unproject_position(b.position); var c := cam.unproject_position(w.land.pos3(b.rally)); over.draw_dashed_line(a, c, Color(1, 1, 1, 0.5), 1.5, 8); over.draw_circle(c, 5, UI.GREEN)
+	for e in w.ents: if e is Building and e.team == w.me and e.data.has("van") and e.done and e.rally != Vector2.INF: _aid_sign(e.rally)
 	for m in g.marks: _circle(m[0], 0.6 + m[1] * 2.6, Color(m[2], m[1] * 2.0))
 	if g.drag: var r := Rect2(g.d0, g.d1 - g.d0).abs(); over.draw_rect(r, Color(0.7, 0.9, 1.0, 0.10)); over.draw_rect(r, Color(0.8, 0.95, 1.0, 0.8), false, 1.2)
 	if g.aim != "" and g.aim != "amove": _circle(g.mouse_ground(), g.aim_radius(), UI.GOLD)
 	_signs()
+
+## White disc with a green cross on the ground: the ambulance waits here.
+func _aid_sign(at: Vector2) -> void:
+	if g.cam.is_position_behind(w.land.pos3(at)): return
+	var p := g.cam.unproject_position(w.land.pos3(at)); _circle(at, 2.6, Color(1, 1, 1, 0.55)); over.draw_circle(p, 10.0, Color(0.92, 0.94, 0.9, 0.92)); var c := Color(0.05, 0.42, 0.14)
+	over.draw_rect(Rect2(p - Vector2(6.5, 2.2), Vector2(13, 4.4)), c); over.draw_rect(Rect2(p - Vector2(2.2, 6.5), Vector2(4.4, 13)), c)
 
 func _ic(e: Ent) -> String: return e.kind if not (e is Building) or e.civ or Icons.tex.has(e.kind) and e.kind == e.mdl else e.kind + "@" + e.mdl
 func flip() -> void: works = not works; sig = ""

@@ -26,7 +26,7 @@ Linked army: near scouts and drones everybody shoots faster. Few, expensive, pre
 | Patrol boat | $900 | Fast. Guns down infantry, drones and aircraft |
 | Destroyer | $2600 | Heavy guns that reach deep inland |
 
-**Special buildings:** Operations center (high technology. links everybody around it), Interceptor battery (missiles against ground and air), Medical tent (heals soldiers around it. two stretcher teams fetch the wounded from up to 120 m away), Logistics hub (earns $700 a minute), Hypersonic battery (three missiles too fast to see. very exact)
+**Special buildings:** Operations center (high technology. links everybody around it), Interceptor battery (missiles against ground and air), Medical tent (heals soldiers around it. two stretcher teams and an ambulance fetch the wounded. right click on the ground: the ambulance waits there), Logistics hub (earns $700 a minute), Hypersonic battery (three missiles too fast to see. very exact)
 
 **Commander powers:** High drone, Air delivery, Paratroopers, Airstrike, Circling gunship, Field repair
 
@@ -60,7 +60,7 @@ Assembly lines: every further vehicle of the same type costs less. Robots and dr
 | Patrol boat | $900 | Fast. Guns down infantry, drones and aircraft |
 | Destroyer | $2600 | Heavy guns that reach deep inland |
 
-**Special buildings:** Robotics institute (high technology), Laser dome (green laser. burns rockets, drones and soldiers), Medical tent (heals soldiers around it. two stretcher teams fetch the wounded from up to 120 m away), Container terminal (earns $700 a minute), Sky hive (forty drones rise at once and fall on one place)
+**Special buildings:** Robotics institute (high technology), Laser dome (green laser. burns rockets, drones and soldiers), Medical tent (heals soldiers around it. two stretcher teams and an ambulance fetch the wounded. right click on the ground: the ambulance waits there), Container terminal (earns $700 a minute), Sky hive (forty drones rise at once and fall on one place)
 
 **Commander powers:** State convoy, Satellite pass, Artillery barrage, Overdrive, Blackout, Field repair
 
@@ -93,7 +93,7 @@ Patient army: who stands still digs in and takes less damage. Cheap field works,
 | Patrol boat | $900 | Fast. Guns down infantry, drones and aircraft |
 | Destroyer | $2600 | Heavy guns that reach deep inland |
 
-**Special buildings:** Polar station (high technology. finds hidden enemies), Rock turret (gun in solid granite. four soldiers can defend it), Medical tent (heals soldiers around it. two stretcher teams fetch the wounded from up to 120 m away), Geothermal plant (power, and $550 a minute), Thunder battery (twelve cruise missiles walk along a line)
+**Special buildings:** Polar station (high technology. finds hidden enemies), Rock turret (gun in solid granite. four soldiers can defend it), Medical tent (heals soldiers around it. two stretcher teams and an ambulance fetch the wounded. right click on the ground: the ambulance waits there), Geothermal plant (power, and $550 a minute), Thunder battery (twelve cruise missiles walk along a line)
 
 **Commander powers:** Airstrike, Artillery barrage, Weather balloon, Winter parcels, Scattered mines, Whiteout, Field repair
 
@@ -126,7 +126,7 @@ Riders of the steppe: moving makes them stronger, towns make them rich, camps go
 | Patrol boat | $900 | Fast. Guns down infantry, drones and aircraft |
 | Destroyer | $2600 | Heavy guns that reach deep inland |
 
-**Special buildings:** Ulugbek observatory (high technology. sees far and finds hidden enemies), Burj tower (autocannon on a brick tower. three soldiers can stand inside), Medical tent (heals soldiers around it. two stretcher teams fetch the wounded from up to 120 m away), Bozor (market under blue domes. earns more for every town you hold), Sun furnace (mirrors throw the heat of the sun on one place: it burns and blinds)
+**Special buildings:** Ulugbek observatory (high technology. sees far and finds hidden enemies), Burj tower (autocannon on a brick tower. three soldiers can stand inside), Medical tent (heals soldiers around it. two stretcher teams and an ambulance fetch the wounded. right click on the ground: the ambulance waits there), Bozor (market under blue domes. earns more for every town you hold), Sun furnace (mirrors throw the heat of the sun on one place: it burns and blinds)
 
 **Commander powers:** Caravan, Falcon's eye, Steppe riders, Afghanets wind, Night fortress, Drone swarm, Rain of To'fon, Spirit of Alpomish, Field repair
 

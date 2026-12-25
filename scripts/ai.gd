@@ -212,7 +212,8 @@ func _pick() -> Vector2:
 func _advance(list: Array) -> void:
 	var c := Vector2.ZERO
 	for u in list: c += u.p2
-	c /= list.size(); var to := goal - c; var stop := goal - to.normalized() * minf(26.0, to.length() * 0.5)
+	c /= list.size(); for b in mine("medtent"): b.rally = c + (home - c).limit_length(55.0) if diff > 0 else Vector2.INF        # the ambulance follows the army at a distance
+	var to := goal - c; var stop := goal - to.normalized() * minf(26.0, to.length() * 0.5)
 	if to.length() > 110.0: stop = c + to.normalized() * 75.0; stop = w.land.cell_mid(w.land.free_cell(w.land.cell(stop)))
 	w.order_move(list, stop, true)
 

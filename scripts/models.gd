@@ -13,7 +13,7 @@ static func body() -> Color: return Color(0.44, 0.46, 0.43) if Art.winter else (
 static func cam_kit(l: int) -> MeshKit: var m := MeshKit.new(l); m.camo = true; m.base = body(); return m
 
 ## Shared buildings look different in every country: "hq" of the USA is "hq_usa". Those without an own look use the common one.
-const OWN := ["hq_usa", "barracks_usa", "factory_usa", "depot_usa", "airfield_usa", "generator_usa", "dronepost_usa", "hq_china", "barracks_china", "factory_china", "depot_china", "airfield_china", "generator_china", "dronepost_china", "hq_nordic", "barracks_nordic", "factory_nordic", "depot_nordic", "airfield_nordic", "generator_nordic", "dronepost_nordic", "yard_china", "hq_uz", "barracks_uz", "factory_uz", "depot_uz", "airfield_uz", "generator_uz", "dronepost_uz"]
+const OWN := ["ambulance_usa", "ambulance_china", "ambulance_nordic", "hq_usa", "barracks_usa", "factory_usa", "depot_usa", "airfield_usa", "generator_usa", "dronepost_usa", "hq_china", "barracks_china", "factory_china", "depot_china", "airfield_china", "generator_china", "dronepost_china", "hq_nordic", "barracks_nordic", "factory_nordic", "depot_nordic", "airfield_nordic", "generator_nordic", "dronepost_nordic", "yard_china", "hq_uz", "barracks_uz", "factory_uz", "depot_uz", "airfield_uz", "generator_uz", "dronepost_uz"]
 static func look_of(k: String, country: String) -> String:
 	var n := k + "_" + country; return n if OWN.has(n) else k
 const LIKE := {}                 # models still borrowed from another unit
@@ -554,11 +554,12 @@ static func ruin(of: String, l: int) -> ArrayMesh:
 
 ## Tuft of grass: crossed cards with painted blades (pictures 4 and 5).
 static func grass_clump(cards: int) -> ArrayMesh:
-	var v := PackedVector3Array(); var n := PackedVector3Array(); var u := PackedVector2Array()
+	var ix := PackedInt32Array(); var v := PackedVector3Array(); var n := PackedVector3Array(); var u := PackedVector2Array()
 	for i in cards:
 		var a := TAU * i / cards + 0.3; var s := Vector3(cos(a), 0, sin(a)) * 0.46; var o := Vector3(-s.z, 0, s.x) * -0.10; var h := Vector3(0, 0.50, 0) + Vector3(-s.z, 0, s.x) * 0.95; var q := [[o - s, Vector2(0, 1)], [o + s, Vector2(1, 1)], [o + s + h, Vector2(1, 0)], [o - s + h, Vector2(0, 0)]]
-		for k in [0, 1, 2, 0, 2, 3]: v.append(q[k][0]); n.append(Vector3.UP); u.append(q[k][1])
-	var arr := []; arr.resize(Mesh.ARRAY_MAX); arr[Mesh.ARRAY_VERTEX] = v; arr[Mesh.ARRAY_NORMAL] = n; arr[Mesh.ARRAY_TEX_UV] = u; var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr); return m
+		for k in [0, 1, 2, 0, 2, 3]: ix.append(i * 4 + k)
+		for k in 4: v.append(q[k][0]); n.append(Vector3.UP); u.append(q[k][1])
+	var arr := []; arr.resize(Mesh.ARRAY_MAX); arr[Mesh.ARRAY_VERTEX] = v; arr[Mesh.ARRAY_NORMAL] = n; arr[Mesh.ARRAY_TEX_UV] = u; arr[Mesh.ARRAY_INDEX] = ix; var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr); return m
 
 static func pebble() -> ArrayMesh:
 	var m := MeshKit.new(1); m.ball(Vector3(0, 0.05, 0), Vector3(0.17, 0.11, 0.13), 6); var rng := RandomNumberGenerator.new(); rng.seed = 6; var sh := {}

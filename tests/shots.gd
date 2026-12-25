@@ -91,6 +91,18 @@ func _ready() -> void:
 		P0.cam.at = q; P0.cam.dist = 25.0
 		for k in 5: go.call([2.5, 2.5, 3.0, 4.0, 6.0][k]); await view("care%d" % (k + 1), q + Vector2(3, 2), 21.0, 0.3)
 		await view("tent1", tent.p2 + Vector2(1, -1), 21.0, 0.3, 0.5); go.call(7.0); await view("care6", q + Vector2(-4, 0), 30.0, 0.3); await view("tent2", tent.p2 + Vector2(0, -2), 16.0, 0.3, -0.5)
+	if "van" in list:                                      # the ambulance: beside the tent, on its way, smoke, taking a man in, home
+		var q := spot(b + Vector2(0, 44)); var tent := w.add_building("medtent", 0, spot(q + Vector2(-24, 6)), 0.0, true); w.refresh(); seed(5)
+		for i in 3: var bad := w.add_unit("rifle", 1, spot(q + Vector2(8 + i * 3, -52))); bad.weap = {}; bad.hp = 9e5; bad.maxhp = 9e5; bad.p2 = spot(q + Vector2(30 + i * 3, -88))
+		var go := func(s: float): for i in int(s * 30.0): w.step(1.0 / 30.0); w.fx._process(1.0 / 30.0)
+		var u := w.add_unit("ambulance", 0, Care.stand(w, tent), 0.4); u.post = tent; tent.van = u; u.order = "bear"; u.park = u.p2; go.call(0.2); P0.cam.at = u.p2; P0.cam.dist = 12.0; if a.has("near"): await view("van1", u.p2, 11.0, 0.3, float(a.get("yaw", "0.7")))
+		if a.has("near"): await view("van2", u.p2, 11.0, 0.3, float(a.get("yaw", "0.7")) + PI)
+		var hurt := []; q = spot(q + Vector2(26, -34)); for p in [Vector2(2, -4), Vector2(5, 1), Vector2(-1, 2)]: hurt.append(w.add_unit("rifle", 0, spot(q + p), p.x))
+		w._seen(); w.refresh(); w._foe_side(w.side[0]); for x in hurt: x.foe_at = Vector2(0.1, -1).normalized(); x.last_hit = w.time; x.fall(); x.last_hit = w.time; x.crawl_to = Vector2.INF
+		P0.cam.at = q; P0.cam.dist = 20.0; var k := 3
+		for i in 900:
+			go.call(1.0 / 30.0)
+			if (k == 3 and u.phase == "out" and i > 60) or (k == 4 and u.load_n == 3 and u.act_t > 5.5) or (k == 5 and not u.holds.is_empty() and u.load_n == 3) or (k == 6 and u.phase == "home") or (k == 7 and u.phase == "unload" and u.act_t > 1.2): await view("van%d" % k, u.p2, 15.0 if k != 6 else 26.0, 0.2, 0.5 if k != 4 else u.rotation.y + 0.45); k += 1
 	if "drag" in list:                                     # under fire: crawling behind a bunker, smoke, dragged into cover
 		var q := spot(b + Vector2(0, 44)); w.add_building("bunker", 0, q + Vector2(-2, -4), 0.0, true); w.add_building("bunker", 0, q + Vector2(12, -5), 0.3, true); w.refresh(); seed(5)
 		for i in 3: var bad := w.add_unit("rifle", 1, spot(q + Vector2(6 + i * 3, -52))); bad.weap = {}; bad.hp = 9e5; bad.maxhp = 9e5
@@ -100,7 +112,7 @@ func _ready() -> void:
 		var go := func(s: float): for i in int(s * 30.0): w.step(1.0 / 30.0); w.fx._process(1.0 / 30.0)
 		P0.cam.at = q; P0.cam.dist = 20.0
 		for k in 6: go.call([2.6, 2.6, 3.0, 3.0, 4.0, 6.0][k]); await view("drag%d" % (k + 1), q + Vector2(4.5, 0), 18.0, 0.2)
-	if "spot" in list: await view("spot", Vector2(float(a.at.get_slice(",", 0)), float(a.at.get_slice(",", 1))), float(a.get("z", "95")))
+	if "spot" in list: for i in a.at.get_slice_count(";"): var q: String = a.at.get_slice(";", i); await view("spot" + str(i if i else ""), Vector2(float(q.get_slice(",", 0)), float(q.get_slice(",", 1))), float(q.get_slice(",", 2) if q.get_slice_count(",") > 2 else a.get("z", "95")), 0.3 if a.at.contains(";") else 1.5)
 	if "water" in list: var q := Vector2.ZERO; await view("water", q, 80.0)
 	if "nation" in list:                                   # one country: its whole base, then its whole army
 		var ad: Dictionary = Army.KIT[a.nat]; var fr := b + Vector2(0, 46)

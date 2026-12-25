@@ -39,7 +39,7 @@ func leaf(k: int, l: int) -> void:
 		var gray := func(_p: Vector3) -> Array: return [Vector3(0.3, 0.9, 0.2).normalized(), 1.0]
 		for b in blobs: for i in (5 if l == 0 else 2): var d := Vector3(g.randfn(), absf(g.randfn()) + 0.7, g.randfn()).normalized(); var s := d.cross(Vector3(g.randfn(), g.randfn(), g.randfn())).normalized(); var z: float = b[1] * g.randf_range(1.3, 1.9); card(b[0] - d * z * 0.25, d * z, s * z, 3, bark * 1.15, gray)
 		return
-	var pal: Array = {"spring": [[Color(0.150, 0.235, 0.045), Color(0.235, 0.32, 0.075)], [Color(0.19, 0.26, 0.06), Color(0.29, 0.35, 0.10)], [Color(0.13, 0.20, 0.04), Color(0.21, 0.28, 0.07)]], "summer": [[Color(0.062, 0.105, 0.026), Color(0.115, 0.165, 0.042)], [Color(0.090, 0.130, 0.038), Color(0.155, 0.195, 0.062)], [Color(0.055, 0.092, 0.028), Color(0.100, 0.140, 0.040)]], "autumn": [[Color(0.40, 0.165, 0.025), Color(0.52, 0.27, 0.045)], [Color(0.44, 0.30, 0.045), Color(0.52, 0.38, 0.08)], [Color(0.16, 0.145, 0.040), Color(0.33, 0.20, 0.045)]]}[Art.season][k]
+	var pal: Array = {"spring": [[Color(0.150, 0.235, 0.045), Color(0.235, 0.32, 0.075)], [Color(0.19, 0.26, 0.06), Color(0.29, 0.35, 0.10)], [Color(0.13, 0.20, 0.04), Color(0.21, 0.28, 0.07)]], "summer": [[Color(0.062, 0.105, 0.026), Color(0.115, 0.165, 0.042)], [Color(0.090, 0.130, 0.038), Color(0.155, 0.195, 0.062)], [Color(0.055, 0.092, 0.028), Color(0.100, 0.140, 0.040)]], "autumn": [[Color(0.235, 0.075, 0.010), Color(0.315, 0.135, 0.014)], [Color(0.265, 0.165, 0.014), Color(0.330, 0.225, 0.024)], [Color(0.110, 0.100, 0.022), Color(0.215, 0.120, 0.018)]]}[Art.season][k]
 	for b in blobs:
 		var bc: Vector3 = b[0]; var br: float = b[1]; var tone := g.randf_range(0.82, 1.15)
 		var shade := func(p: Vector3) -> Array:
