@@ -34,6 +34,7 @@ static func setup(is_winter: bool, bio := "desert", sea := "summer") -> void:
 	winter = is_winter; biome = bio; season = sea
 	surface.set_shader_parameter("snow", 1.0 if winter else 0.0); foliage.set_shader_parameter("snow", 1.0 if winter else 0.0)
 	surface.set_shader_parameter("dust", Color(0.72, 0.74, 0.78) if winter else (Color(0.62, 0.47, 0.30) if bio == "desert" else Color(0.34, 0.27, 0.19)))
+	surface.set_shader_parameter("moss", 0.0 if bio == "desert" else (0.35 if winter else 1.0))
 	surface.set_shader_parameter("dust_amount", 0.4 if winter else (0.55 if bio == "desert" else 0.45))
 	var k := bio + sea; if k != made: made = k; cache.clear()
 	Men.ready()
@@ -102,7 +103,7 @@ static func _read(f: String) -> Dictionary: var h := FileAccess.open_compressed(
 ## Everything the armies of this battle can bring, read behind the loading screen on all processor cores, so nothing has to be fetched in the middle of a fight.
 static func warm(w: World) -> void:
 	var names := {}
-	for n in ["drone", "plane", "bomb", "flag", "supply", "jet", "net", "junk0", "junk1", "junk2", "junk3", "junk4", "ruin_factory"]: names[n] = true
+	for n in ["drone", "plane", "bomb", "flag", "supply", "jet", "net", "junk0", "junk1", "junk2", "junk3", "junk4", "junk5", "junk6", "junk7", "junk8", "ruin_factory"]: names[n] = true
 	for p in w.players:
 		if not p.on: continue
 		for u in p.d.units: names[p.d.units[u].get("mdl", u)] = true

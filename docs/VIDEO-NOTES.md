@@ -57,6 +57,11 @@ Ultra must stay quick on a GTX 1650: measure each step with `test=perf`.
 - **Sand and snow** (03): one calm warm colour with large soft light and dark areas, ripples about a metre apart, hardly any plants; thin double wheel
   lines cross everywhere, every man leaves a row of footprints; in snow the ruts have a light raised edge. Telephone poles give scale and long shadows.
 - **Town** (03): blocks of flats with open top floor show rooms, furniture, burnt corners; yards with fences, garden beds, playground; craters stay as dark holes.
+- **Town and fight** (02, seen for 6.4): flats have visible panel seams, dark streaks, some red brick with mended places, flat dark roofs with moss, huts and
+  vents; houses have tiled or metal roofs in orange, green, blue, dark red with chimneys; between them fenced beds in rows, sheds, a roundabout and a seesaw,
+  poles, parked cars. A hit is a bright fireball of many orange and black lumps, white smoke arcs behind flying pieces, debris, dust along the ground; a wreck
+  gives a tall leaning black column with flames at two openings. Smoke grenades are dense and white. Done in 6.4. Still missing here: long rows of trees along
+  fields, ploughed brown fields, dirt lanes with rounded crossings, furniture in open rooms, big dust behind a rocket launcher, round outpost with a mast.
 - **Buildings** (01, 05): stains, cracks, moss on roofs, balconies, rooms with floors and furniture where a wall is gone.
 - **Explosions** (close-ups): flash, sparks, dark smoke, grey dust and debris one after the other, not one cloud.
 - **Light:** low warm sun, long soft shadows, blue shade. **Interface:** small dark see-through panels, thin lines.

@@ -60,7 +60,7 @@ static func step_clouds(w: World, dt: float) -> void:
 		var s: Dictionary = w.smokes[i]; s.t -= dt; s.e -= dt
 		if s.t <= 0.0: w.smokes.remove_at(i); w.smoky = not w.smokes.is_empty(); continue
 		if s.e <= 0.0 and w.eye(s.p):
-			s.e = 0.10 if s.r < 16.0 else 0.06; var a := randf() * TAU; var d: float = sqrt(randf()) * s.r; var c: Color = {"smoke": Color(0.78, 0.78, 0.76, 0.5), "dust": Color(w.fx.dust, 0.5), "snow": Color(0.92, 0.94, 0.97, 0.5)}[s.k]
+			s.e = 0.10 if s.r < 16.0 else 0.06; var a := randf() * TAU; var d: float = sqrt(randf()) * s.r; var c: Color = {"smoke": Color(0.90, 0.90, 0.885, 0.62), "dust": Color(w.fx.dust, 0.5), "snow": Color(0.92, 0.94, 0.97, 0.5)}[s.k]
 			w.fx.puff(w.land.pos3(s.p + Vector2(cos(a), sin(a)) * d) + Vector3(0, randf_range(0.5, 2.5), 0), Vector3(randf_range(-0.6, 0.6), 0.35, randf_range(-0.6, 0.6)) if s.k == "smoke" else Vector3(5.0, 0.2, 2.0), 2.0, 6.0 if s.r < 16.0 else 11.0, 3.4, c, 0.0, 0.0, 0.8)
 	for i in range(w.fields.size() - 1, -1, -1):
 		var f: Dictionary = w.fields[i]; f.t -= dt; f.n -= dt; f.e -= dt

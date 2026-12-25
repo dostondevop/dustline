@@ -1,5 +1,5 @@
 # Dustline: handover
-Everything a new session needs to continue. Written 25 December 2026 at version 5, kept up to date since (now 6.3). Short start: section 1. Keep this file true.
+Everything a new session needs to continue. Written 25 December 2026 at version 5, kept up to date since (now 6.4). Short start: section 1. Keep this file true.
 
 Other documents: `VIDEO-NOTES.md` (what 16 videos teach and what we lack), `ZERO-HOUR.md` (the original game: units, generals, maps, what may be used), `ARMIES.md` (every unit, price,
 power; generated), `HOW-TO-PLAY.txt` (for the player), `REQUEST.md` (what the player asked, in their words and summarised),
@@ -16,7 +16,7 @@ radio line with directions), `GAME-SPEC.md` and `PLAN.md` (first design of versi
 
 ### Two sessions at once: who is working on what
 Pull before you start and before you push, commit small, never force-push. Write here what you are changing; remove it when pushed.
-- Cloud session, 25 December: 6.3 is finished (trenches, all ground, tracks); nothing half done. Next: buildings, explosions, wounds and rescue, drones, following `VIDEO-NOTES.md` section F.
+- Cloud session, 25 December: 6.4 is finished (trenches, all ground, tracks, buildings, ruins, explosions); nothing half done. Next: wounds and rescue, medics, drones, following `VIDEO-NOTES.md` section F.
 
 ## 2. What the game is
 Dustline (working title) is a real-time strategy game about a modern war: collect supplies, build a base, train an army, take
@@ -71,6 +71,7 @@ saltsea, works, delta, border, silk, pines; 6 sixwinds, longvalley; 8 front, rin
 | 6, 6.1 | The 61 original maps, reverse, facing, vision view; all English voices natural |
 | 6.2 | Trenches as lines (`dig.gd`): dragged with the mouse, four shapes, joined at any angle, walked inside; communication trench; round foxholes; new boulders; green maps covered in grass that changes between green and yellow |
 | 6.3 | Golden sand with wind ripples, clean snow, wheel ruts and footprints that stay the whole battle (`tracks.gd`: one picture of the map, 4096 dots wide on High and Ultra, 2048 below; about 128 MB of video memory on High), wheels press grass down |
+| 6.4 | Buildings: tiled roofs in seven colours with moss, tarred felt on flat roofs, red brick flats, soot that melts into the wall, dishes and rain pipes. Ruins of houses and flats show rooms with coloured walls and hanging floors (`Models.ruin_home`). Fenced vegetable gardens, sheds, playgrounds (`Terrain._yards`, models junk5 to junk8, placed from the map name so every player has the same). Explosions in layers with a lumpy fireball and white smoke lines (`FX.explosion`, `FX.trail`), black columns with two flames over wrecks (`FX.burn`). Autumn light is brighter. Same speed as 6.3 in a side by side run without a graphics card |
 
 **State on 25 December:** version 5 was sent to the player. They had confirmed that 4.1 opens, and complained about lag and too few
 maps; version 5 answers both. **No report on version 5 yet: ask how it runs.** The game writes a line starting with `SPEED` to
@@ -79,7 +80,7 @@ maps; version 5 answers both. **No report on version 5 yet: ask how it runs.** T
 **After version 5 (not in a sent app yet):** reverse (R), final direction by dragging the right button, vision view (hold W) and
 front, side and back armour (`Data.FACING`) were moved over from the branch `local-tactics`, which was made on the player's PC on top
 of version 2. The computer backs badly hit vehicles away. Left out on purpose: that branch's smoke and pause, because version 5 has
-its own. `VER` is now `dustline-7`: everyone in a network game needs the same new app. Tests: `test=rules part=6`, `test=input`, `test=shots list=tactics`.
+its own. `VER` in `net.gd` is now `dustline-10`: everyone in a network game needs the same new app. Tests: `test=rules part=6`, `test=input`, `test=shots list=tactics`.
 
 **Trenches (6.2), how they work:** every piece is a `Building` with `dig` (half width) in its numbers, 6 m long. `Dig.refresh` (called by
 `World.works_changed`) finds which ends lie within 1.7 m, moves them to a common joint, makes the model of each piece on other processor cores and

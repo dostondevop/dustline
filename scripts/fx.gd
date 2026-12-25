@@ -1,7 +1,7 @@
 class_name FX
 extends Node3D
 ## Smoke, fire, dirt, sparks, debris and tracers.
-const MAX := 3200
+const MAX := 4096
 var mm := MultiMesh.new()
 var mat := ShaderMaterial.new()
 var at := 0
@@ -26,7 +26,7 @@ func setup(land: Terrain) -> void:
 	scale_n = [0.55, 0.85, 1.2, 1.7][Cfg.v.quality]; dust_n = Seasons.RULES[land.season].dust
 	if land.winter: dirt = Color(0.36, 0.31, 0.28); dust = Color(0.86, 0.89, 0.94)
 	elif land.biome == "green": dirt = Color(0.27, 0.20, 0.14); dust = Color(0.52, 0.45, 0.35)
-	var q := QuadMesh.new(); mat.shader = load("res://shaders/puff.gdshader"); mat.set_shader_parameter("puff", Art.puff); mat.set_shader_parameter("glow", Art.glow); mat.set_shader_parameter("grid_half", land.gh); q.material = mat; mat.render_priority = 2
+	var q := QuadMesh.new(); mat.shader = load("res://shaders/puff.gdshader"); mat.set_shader_parameter("puff", Art.puff); mat.set_shader_parameter("glow", Art.glow); mat.set_shader_parameter("grid_half", land.gh); mat.set_shader_parameter("fwd", float(Cfg.forward())); q.material = mat; mat.render_priority = 2
 	mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.use_custom_data = true; mm.mesh = q; mm.instance_count = MAX
 	for i in MAX: mm.set_instance_transform(i, Transform3D(Vector3.ZERO, Vector3.ZERO, Vector3(0, 0, -999), Vector3.ZERO)); mm.set_instance_custom_data(i, Color(0.1, 0, 0, 0))
 	var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.custom_aabb = AABB(Vector3(-R, -50, -R), Vector3(2 * R, 200, 2 * R)); mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -83,10 +83,10 @@ func _physics_process(dt: float) -> void:
 		if b.has_meta("smoke") and t > 5.0 and randf() < 0.5: puff(b.position, Vector3(0, 0.8, 0), 0.3, 1.2, 1.2, Color(0.1, 0.1, 0.1, 0.4))
 		if t <= 0.0: b.visible = false; b.freeze = true
 
-func puff(p: Vector3, v: Vector3, s0: float, s1: float, life: float, c: Color, em := 0.0, grav := 0.0, drag := 1.5, fr := -1.0) -> void:
+func puff(p: Vector3, v: Vector3, s0: float, s1: float, life: float, c: Color, em := 0.0, grav := 0.0, drag := 1.5, fr := -1.0, wait := 0.0) -> void:
 	if fr < 0.0: fr = float(randi() % 4)
 	at = (at + 1) % MAX
-	mm.set_instance_transform(at, Transform3D(v, Vector3(s0, s1, drag), Vector3(grav, randf_range(-0.5, 0.5), now), p))
+	mm.set_instance_transform(at, Transform3D(v, Vector3(s0, s1, drag), Vector3(grav, randf_range(-0.5, 0.5), now + wait), p))
 	mm.set_instance_color(at, c); mm.set_instance_custom_data(at, Color(life, fr, em, randf() * TAU))
 
 func rnd(r: float) -> Vector3: return Vector3(randf_range(-r, r), randf_range(-r, r), randf_range(-r, r))
@@ -99,34 +99,55 @@ func splash(p: Vector3, s: float) -> void:
 	for i in int(16 * scale_n): var a := randf() * TAU; var o := randf() * 0.35; puff(p, Vector3(cos(a) * o, randf_range(1.6, 3.4), sin(a) * o) * s * 3.6, s * 0.5, s * 2.0, randf_range(1.0, 1.9), Color(0.86, 0.91, 0.93, 0.8), 0, -9.0, 1.1)
 	for i in int(12 * scale_n): var a := TAU * i / (12.0 * scale_n); puff(p + Vector3(0, 0.1, 0), Vector3(cos(a), 0.05, sin(a)) * s * 4.0, s * 0.6, s * 2.4, 1.8, Color(0.85, 0.9, 0.92, 0.5), 0, 0, 2.0)
 
+## One bang in layers, the lowest first: earth, dust, smoke, fire, sparks, and white trails behind flying pieces.
 func explosion(p: Vector3, s: float, fire := true, high := false) -> void:
 	var n := scale_n
 	light(p + Vector3(0, s, 0), 9.0, s * 9.0)
 	if s > 0.8: waves.push_front(Vector4(p.x, p.z, 0.0, minf(s * 0.55, 2.2))); if waves.size() > 3: waves.resize(3)
-	puff(p + Vector3(0, s * 0.5, 0), Vector3.ZERO, s * 3.0, s * 5.5, 0.13, Color(1.0, 0.9, 0.7), 3.0, 0, 1, 4)
 	puff(p + Vector3(0, 0.25, 0), Vector3.ZERO, s * 1.0, s * 11.0, 0.32, Color(1.0, 0.85, 0.6, 0.35), 0.5, 0, 1, 5)
-	if fire:
-		for i in int(6 * n): puff(p + rnd(s * 0.5) + Vector3(0, s * 0.5, 0), rnd(s * 1.1) + Vector3(0, s * randf_range(1.8, 3.4), 0), s * 1.0, s * 2.9, randf_range(0.8, 1.5), Color(1.0, 0.42, 0.10, 0.9), 2.6, 0, 1.7)     # the ball of fire rolls upwards
-		for i in int(12 * n): puff(p + rnd(s * 0.3) + Vector3(0, s * 0.4, 0), rnd(s * 2.8) + Vector3(0, s * 1.8, 0), s * 0.7, s * 2.2, randf_range(0.35, 0.8), Color(1.0, 0.42, 0.10, 0.95), 3.6, 0, 2.6)
-		for i in int(8 * n): puff(p + rnd(s * 0.4) + Vector3(0, s * 0.8, 0), rnd(s * 0.9) + Vector3(0, s * randf_range(1.6, 3.2), 0), s * 1.2, s * 4.2, randf_range(2.2, 4.4), Color(0.20, 0.18, 0.165, 0.72), 0.0, 0.25, 1.1)
-	if high:                                                # in the air: no earth, only smoke and sparks
-		for i in int(14 * n): puff(p + Vector3(0, 0.3, 0), rnd(1.0).normalized() * randf_range(8, 20) * sqrt(s), 0.7, 0.5, randf_range(0.4, 1.0), Color(1.0, 0.7, 0.3), 3.0, -14.0, 0.8, 6)
-		return
-	if s > 1.2: for i in int(2 + 2 * n): chunk(p + Vector3(0, 0.8, 0), Vector3(randf_range(-7, 7), randf_range(6, 12), randf_range(-7, 7)) * sqrt(s) * 0.7, null, Color(0, 0, 0, 0.3), 6.0, true)      # burning pieces that draw smoke behind them
-	if s > 0.95:                                            # long spikes of dirt and a smoke column that stays
-		for i in int(11 * n):
+	if not high:
+		for i in int(12 * n):                              # dust rolling outwards
+			var a := TAU * i / (12.0 * n) + randf() * 0.4
+			puff(p + Vector3(cos(a), 0.12, sin(a)) * s * 0.7, Vector3(cos(a), 0.12, sin(a)) * s * randf_range(2.6, 4.6), s * 0.9, s * 3.4, randf_range(1.6, 3.4), Color(dust.lerp(Color(0.72, 0.71, 0.69), 0.35), 0.40), 0.0, 0.15, 2.2)
+		if s > 0.95: for i in int(8 * n):                   # long spikes of dirt
 			var a := randf() * TAU; var o := randf_range(0.25, 1.1); var v := Vector3(cos(a) * o, randf_range(1.3, 2.3), sin(a) * o) * s * randf_range(4.5, 7.5)
-			for k in 4: puff(p + v * 0.03 * k, v * (1.0 - k * 0.2), s * (0.55 - k * 0.07), s * (1.25 - k * 0.12), randf_range(0.8, 1.5), Color(dirt.darkened(0.35), 0.92), 0.0, -12.0, 1.0)
-		for i in int(9 * n): puff(p + rnd(s * 0.5) + Vector3(0, s * (0.6 + i * 0.35), 0), Vector3(randf_range(0.4, 1.1), randf_range(1.2, 2.6), randf_range(-0.3, 0.3)) * sqrt(s), s * 1.3, s * 5.0, randf_range(4.0, 8.0), Color(Color(0.17, 0.155, 0.145).lerp(dust, randf() * 0.45), 0.62), 0.0, 0.18, 0.7)
-	for i in int(16 * n):                                  # thrown earth
-		var a := randf() * TAU; var o := randf_range(0.15, 0.75)
-		puff(p + Vector3(cos(a), 0.1, sin(a)) * s * 0.4, Vector3(cos(a) * o, randf_range(1.2, 3.0), sin(a) * o) * s * 2.9, s * 0.5, s * 2.5, randf_range(1.0, 2.1), Color(dirt.lerp(Color(0.2, 0.16, 0.13), randf() * 0.6), 0.88), 0.0, -7.0, 1.4)
-	for i in int(12 * n):                                  # dust rolling outwards
-		var a := TAU * i / (12.0 * n) + randf() * 0.4
-		puff(p + Vector3(cos(a), 0.12, sin(a)) * s * 0.7, Vector3(cos(a), 0.12, sin(a)) * s * 4.0, s * 0.9, s * 3.4, randf_range(1.6, 3.2), Color(dust, 0.42), 0.0, 0.15, 2.2)
-	for i in int(14 * n):
-		puff(p + Vector3(0, 0.3, 0), (rnd(1.0) + Vector3(0, 0.9, 0)).normalized() * randf_range(8, 20) * sqrt(s), 0.7, 0.5, randf_range(0.4, 1.0), Color(1.0, 0.7, 0.3), 3.0, -14.0, 0.8, 6)
+			for k in 4: puff(p + v * 0.03 * k, v * (1.0 - k * 0.2), s * (0.42 - k * 0.06), s * (1.0 - k * 0.1), randf_range(0.8, 1.5), Color(dirt.darkened(0.2), 0.92), 0.0, -12.0, 1.0)
+		for i in int(15 * n):                              # thrown earth
+			var a := randf() * TAU; var o := randf_range(0.15, 0.75)
+			puff(p + Vector3(cos(a), 0.1, sin(a)) * s * 0.4, Vector3(cos(a) * o, randf_range(1.2, 3.0), sin(a) * o) * s * 2.9, s * 0.4, s * 2.0, randf_range(1.0, 2.1), Color(dirt.lerp(Color(0.2, 0.16, 0.13), randf() * 0.6), 0.88), 0.0, -7.0, 1.4)
+		if s > 0.95: for i in int(9 * n):                   # the column that stays: brown at the foot, grey and light higher up
+			var u := i / (9.0 * n); var a := randf() * TAU
+			puff(p + Vector3(cos(a), 0, sin(a)) * s * randf_range(0.0, 0.7) + Vector3(0, s * (0.5 + u * 2.6), 0), Vector3(cos(a) * 0.5 + 0.5, randf_range(0.9, 2.2), sin(a) * 0.5) * sqrt(s), s * 0.9, s * lerpf(2.6, 4.4, u), randf_range(3.5, 7.5), Color(Color(0.27, 0.235, 0.205).lerp(Color(0.50, 0.485, 0.47), u * 0.7 + randf() * 0.3), 0.55), 0.0, 0.18, 0.7, -1.0, randf_range(0.12, 0.5))
+	if fire:
+		for i in int(9 * n):                               # sooty smoke boils out of the fire and pales as it climbs
+			var a := randf() * TAU; var o := randf_range(0.3, 1.2)
+			puff(p + Vector3(cos(a) * o, randf_range(0.4, 1.3), sin(a) * o) * s * 0.7, Vector3(cos(a) * o * 1.5, randf_range(1.4, 3.4), sin(a) * o * 1.5) * s, s * 0.8, s * randf_range(2.2, 3.6), randf_range(1.6, 3.6), Color(Color(0.16, 0.15, 0.142).lerp(Color(0.44, 0.43, 0.415), randf() * 0.8), 0.76), 0.0, 0.25, 1.3, -1.0, randf_range(0.05, 0.35))
+		for i in int(16 * n):                              # clumps of fire thrown to all sides
+			var a := TAU * i / (16.0 * n) + randf() * 0.5; var o := randf_range(0.35, 1.0); var up := randf_range(0.5, 2.7)
+			puff(p + Vector3(cos(a) * o, up * 0.35, sin(a) * o) * s * 0.55, Vector3(cos(a) * o * 2.7, up, sin(a) * o * 2.7) * s, s * 0.55, s * randf_range(1.3, 2.2), randf_range(0.45, 1.15), Color(1.0, 0.42, 0.10, 0.95), randf_range(2.4, 3.8), 0, 2.3)
+		for i in int(4 * n): puff(p + rnd(s * 0.3) + Vector3(0, s * 0.6, 0), rnd(s * 0.6) + Vector3(0, s * randf_range(2.2, 3.8), 0), s * 0.8, s * 2.2, randf_range(0.7, 1.4), Color(1.0, 0.42, 0.10, 0.9), 3.0, 0, 1.6)     # tongues that roll upwards
+	puff(p + Vector3(0, s * 0.5, 0), Vector3.ZERO, s * 3.0, s * 5.5, 0.13, Color(1.0, 0.9, 0.7), 3.0, 0, 1, 4)
+	for i in int(16 * n): puff(p + Vector3(0, 0.3, 0), (rnd(1.0) + Vector3(0, 0.9, 0)).normalized() * randf_range(8, 22) * sqrt(s), 0.7, 0.5, randf_range(0.4, 1.1), Color(1.0, 0.7, 0.3), 3.0, -14.0, 0.8, 6)
+	if s > 1.15: for i in int(2 + 1.3 * n): trail(p + Vector3(0, s * 0.4, 0), (rnd(1.0) + Vector3(0, 1.0, 0)).normalized() * randf_range(9.0, 17.0) * sqrt(s), s)
+	if high: return
+	if s > 1.2: for i in int(1 + n): chunk(p + Vector3(0, 0.8, 0), Vector3(randf_range(-7, 7), randf_range(6, 12), randf_range(-7, 7)) * sqrt(s) * 0.7, null, Color(0, 0, 0, 0.3), 6.0, true)      # burning pieces that draw smoke behind them
 	for i in int(clampf(s * 2.0, 1, 8)): chunk(p + Vector3(0, 0.6, 0), (rnd(1.0) + Vector3(0, 1.3, 0)) * randf_range(3.0, 6.5) * sqrt(s))
+
+## A glowing piece on its way through the air. The whole white line behind it is laid down at once, every puff waits for its moment.
+func trail(p: Vector3, v: Vector3, s: float) -> void:
+	var last := p; var n := int(9 + 5 * scale_n); var life := randf_range(0.7, 1.15); var w := 0.055 + 0.028 * s
+	puff(p, v, 0.9, 0.4, life, Color(1.0, 0.72, 0.35), 3.0, -9.0, 0.35, 6)
+	for i in n + 1:
+		var t := life * i / n; var k := (1.0 - exp(-0.35 * t)) / 0.35; var q := p + v * k + Vector3(0, -4.5 * t * t / (1.0 + 0.175 * t), 0)
+		if i > 1: puff(last, q - last, w * (1.7 - 0.7 * i / n), w * 11.0 * (1.2 - 0.5 * i / n), 1.7, Color(0.90, 0.89, 0.87, 0.66 * minf(1.0, i * 0.2)), 0.0, life / n, 1.0, 7, t)
+		last = q
+
+## Something burns for a long time: flames from two openings and a black column that leans with the wind. Call it four or five times a second.
+func burn(p: Vector3, s: float, hot: float, along := Vector3.RIGHT) -> void:
+	var k := randf(); puff(p + rnd(0.35 * s) + Vector3(0, 0.3 * s, 0), Vector3(0.9 + k * 0.5, randf_range(3.6, 5.0), 0.25) * sqrt(s), 0.75 * s, randf_range(3.2, 4.8) * s, randf_range(3.6, 4.8), Color(Color(0.105, 0.099, 0.094).lerp(Color(0.33, 0.32, 0.31), k * k), 0.74), 0, 0.10, 0.5)
+	if hot < 0.5: return
+	for d in [-0.8, 0.75]: puff(p + along * d * s + rnd(0.18 * s), Vector3(0.35, randf_range(2.2, 3.4), 0.1) * sqrt(s), randf_range(1.0, 1.5) * s, 0.45 * s, randf_range(0.55, 0.9), Color(1.0, 0.45, 0.12, 0.95), 2.8, 0.4, 0.8)
+	if randf() < 0.3: puff(p, rnd(1.2) + Vector3(0.6, randf_range(4.0, 7.0), 0), 0.3, 0.2, randf_range(0.8, 1.5), Color(1.0, 0.62, 0.25), 2.5, -1.5, 0.6, 6)
 
 func chunk(p: Vector3, v: Vector3, mesh: Mesh = null, tint := Color(0, 0, 0, 0.3), life := 7.0, smoke := false) -> RigidBody3D:
 	if bodies.is_empty(): return null

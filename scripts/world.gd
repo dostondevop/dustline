@@ -629,8 +629,7 @@ func _remains(dt: float) -> void:
 			continue
 		if k.sink: nd.position.y -= dt * 0.22; nd.rotation.z += dt * 0.03; nd.rotation.x += dt * 0.012
 		if k.s < 0.0 and k.t > (18.0 if not k.sink else 3.0) and eye(k.p):
-			k.s = 0.2; var q: Vector3 = nd.position + Vector3(0, 1.3, 0); fx.puff(q + fx.rnd(0.6), Vector3(0.7, 3.4, 0.2), 0.7, 4.2, 3.4, Color(0.17, 0.16, 0.15, 0.6), 0, 0.2)
-			if k.t > 45.0 or k.sink: fx.puff(q + fx.rnd(0.7), Vector3(0, 2.6, 0), 0.9, 0.4, 0.6, Color(1.0, 0.45, 0.12, 0.9), 3.2)
+			k.s = 0.25; fx.burn(nd.position + Vector3(0, 1.4, 0), 1.0, 1.0 if k.t > 45.0 or k.sink else 0.0, nd.basis.z.normalized())
 		if k.t < 0.0: nd.position.y -= dt * 0.5
 		if k.t < -5.0: nd.queue_free(); wrecks.remove_at(i)
 	for i in range(ruins.size() - 1, -1, -1):

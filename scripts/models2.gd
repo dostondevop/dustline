@@ -1,7 +1,7 @@
 class_name Models2
 ## Second set of original models: aircraft, boats, air defence, their buildings, trees and street furniture.
 const DARK := Color(0.05, 0.05, 0.05)
-static func has(n: String) -> bool: return n in ["boat", "ship", "sam", "airfield", "yard", "rock0", "rock1", "car0", "car1", "car2", "lamp", "wall", "hedgehog", "junk0", "junk1", "junk2", "junk3", "junk4"]
+static func has(n: String) -> bool: return n in ["boat", "ship", "sam", "airfield", "yard", "rock0", "rock1", "car0", "car1", "car2", "lamp", "wall", "hedgehog", "junk0", "junk1", "junk2", "junk3", "junk4", "junk5", "junk6", "junk7", "junk8"]
 
 static func build(n: String, l: int) -> Dictionary:
 	match n:
@@ -116,6 +116,31 @@ static func junk(k: int, l: int) -> ArrayMesh:
 		3:
 			for i in 2: m.xf = Transform3D(Basis(Vector3.UP, 0.12 - i * 0.3), Vector3(-1.2 + i * 2.5, 0, i * 0.25)); m.still(4); m.paint(Models.CONC, 0.9).prism(PackedVector2Array([Vector2(-0.34, 0), Vector2(-0.30, 0.22), Vector2(-0.13, 0.42), Vector2(-0.10, 0.98), Vector2(0.10, 0.98), Vector2(0.13, 0.42), Vector2(0.30, 0.22), Vector2(0.34, 0)]), -1.15, 1.15); m.still()
 			m.xf = Transform3D.IDENTITY; for i in 3: m.paint(Models.RUBBER.lightened(0.02), 0.95).cyl(Vector3(0.2, 0.02 + i * 0.23, -1.0), Vector3(0.2, 0.23 + i * 0.23, -1.0), 0.45, 0.45, 16)
+		5:                                                     # vegetable garden: beds of dark earth in rows, some planted
+			for i in 8:
+				var c := Vector3(-1.95 + (i % 4) * 1.30, 0.06, -1.15 + (i / 4) * 2.3); m.still(11); m.paint(Color(0.155, 0.105, 0.065), 0.97).box(c, Vector3(0.95, 0.22, 2.0), 0.05); m.still()
+				if Art.winter or i in [2, 5]: continue
+				var cb := i in [0, 3, 6]; for j in (10 if l == 0 else 6):
+					var u := c + Vector3(-0.22 + (j % 2) * 0.44, 0.14, -0.80 + (j / 2) * (0.40 if l == 0 else 0.7))
+					if cb: m.paint(Color(0.17, 0.27, 0.13).lightened(rng.randf() * 0.12), 0.8).ball(u, Vector3(0.17, 0.13, 0.17) * rng.randf_range(0.8, 1.15), 7 if l == 0 else 5)
+					else: m.paint(Color(0.24, 0.26, 0.08) if Art.season != "autumn" else Color(0.36, 0.28, 0.10), 0.9).cyl(u, u + Vector3(rng.randf_range(-0.08, 0.08), rng.randf_range(0.35, 0.7), rng.randf_range(-0.08, 0.08)), 0.05, 0.015, 4, false)
+		6:                                                     # two metres of picket fence
+			var w := Color(0.21, 0.175, 0.145); m.paint(w.darkened(0.15), 0.92); for sx in [-1.0, 1.0]: m.box(Vector3(sx, 0.62, 0), Vector3(0.11, 1.24, 0.11), 0.01)
+			for y in [0.35, 0.85]: m.box(Vector3(0, y, 0.03), Vector3(2.0, 0.07, 0.035))
+			for i in (9 if l == 0 else 5): if rng.randf() > 0.08: m.paint(w.lightened(rng.randf() * 0.10), 0.92).box(Vector3(-0.86 + i * (0.215 if l == 0 else 0.43), 0.56 + rng.randf_range(-0.04, 0.05), -0.02), Vector3(0.10 if l == 0 else 0.16, 1.02, 0.025), 0.0, Vector2(0.55, 1.0))
+		7:                                                     # playground: swing, slide, roundabout
+			var red := Color(0.42, 0.10, 0.07); var blu := Color(0.10, 0.22, 0.36)
+			for sz in [-1.3, 1.3]: for sx in [-0.55, 0.55]: m.paint(blu, 0.55, 0.3).cyl(Vector3(-2.0 + sx, 0, sz), Vector3(-2.0, 2.3, sz), 0.045, 0.045, 6)
+			m.cyl(Vector3(-2.0, 2.3, -1.4), Vector3(-2.0, 2.3, 1.4), 0.045, 0.045, 6); for z in [-0.6, 0.6]: m.paint(Models.STEEL, 0.6, 0.4); for q in [-0.2, 0.2]: m.cyl(Vector3(-2.0, 2.3, z + q), Vector3(-1.9, 0.55, z + q), 0.012, 0.012, 4, false); m.paint(Models.WOOD, 0.9).box(Vector3(-1.9, 0.53, z), Vector3(0.24, 0.04, 0.5))
+			m.paint(red, 0.55, 0.25).cyl(Vector3(1.0, 0.32, 1.7), Vector3(1.0, 0.38, 1.7), 1.05, 1.05, 16); m.paint(Models.STEEL, 0.5, 0.5); for i in 6: var a := TAU * i / 6; m.cyl(Vector3(1.0 + cos(a) * 0.9, 0.35, 1.7 + sin(a) * 0.9), Vector3(1.0 + cos(a) * 0.45, 1.05, 1.7 + sin(a) * 0.45), 0.025, 0.025, 5, false)
+			m.quad(Vector3(0.5, 1.75, -1.55), Vector3(0.5, 1.75, -1.05), Vector3(3.0, 0.25, -1.05), Vector3(3.0, 0.25, -1.55), Vector3(0.5, 0.86, 0)); m.paint(red, 0.6, 0.2); for z in [-1.58, -1.02]: m.cyl(Vector3(0.5, 1.85, z), Vector3(3.0, 0.35, z), 0.05, 0.05, 5); m.cyl(Vector3(0.2, 0, z), Vector3(0.4, 2.4, z), 0.04, 0.04, 5)
+			m.box(Vector3(0.2, 1.72, -1.3), Vector3(0.7, 0.06, 0.6)); for i in 5: m.box(Vector3(-0.15 + i * 0.03, 0.3 + i * 0.3, -1.3), Vector3(0.05, 0.05, 0.5))
+		8:                                                     # shed of old boards with a pile of logs
+			m.still(7); m.paint(Color(0.24, 0.20, 0.165), 0.92).box(Vector3(0, 1.05, 0), Vector3(2.8, 2.1, 2.2)); m.still(); m.paint(Color(0.13, 0.11, 0.09), 0.92).box(Vector3(0.3, 0.92, -1.12), Vector3(0.95, 1.8, 0.05), 0.01)
+			m.paint(Color(0.30, 0.15, 0.10) if Art.season != "winter" else Color(0.22, 0.20, 0.19), 0.75, 0.25).prism(PackedVector2Array([Vector2(-1.5, 2.35), Vector2(1.45, 1.98), Vector2(1.45, 2.05), Vector2(-1.5, 2.43)]), -1.65, 1.65)
+			if l == 0: for i in 8: m.box(Vector3(-1.5 + i * 0.43, 2.24, 0), Vector3(0.05, 0.05, 2.7))
+			for i in (13 if l == 0 else 6): var y := i / 5; m.paint(Models.WOOD.lightened(rng.randf() * 0.15), 0.9).cyl(Vector3(1.75, 0.14 + y * 0.25, -0.8 + (i % 5) * 0.29 + (y % 2) * 0.14), Vector3(2.65, 0.14 + y * 0.25, -0.8 + (i % 5) * 0.29 + (y % 2) * 0.14), 0.13, 0.13, 7)
+			for i in 2: m.paint(Color(0.16, 0.20, 0.22), 0.5, 0.3).cyl(Vector3(-1.75, 0, -0.7 + i * 0.75), Vector3(-1.75, 0.88, -0.7 + i * 0.75), 0.29, 0.29, 12)
 		4:
 			m.paint((Color(0.60, 0.50, 0.36) if Art.biome == "desert" else Color(0.40, 0.33, 0.24)), 0.98).ball(Vector3(0, -0.1, 0), Vector3(1.7, 1.05, 1.4), 16, true)
 			for i in 6: m.paint(Models.WOOD.lightened(0.08 * (i % 3)), 0.9).box(Vector3(2.3, 0.08 + i * 0.09, (i % 2) * 0.1), Vector3(0.7 - 0.05 * (i % 2), 0.07, 2.8))

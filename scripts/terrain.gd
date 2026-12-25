@@ -339,7 +339,7 @@ func path(a: Vector2, b: Vector2, g: AStarGrid2D = nav) -> PackedVector2Array:
 
 ## Clutter in the streets: only for the eye, so it is made here and not stored in the map.
 func _junk(props: Dictionary) -> void:
-	for k in 5: props["junk%d" % k] = []
+	for k in 9: props["junk%d" % k] = []
 	var rng := RandomNumberGenerator.new(); rng.seed = hash(id); var spots := []
 	for h in houses_at: for i in 3: var a := rng.randf() * TAU; spots.append([h.p + Vector2.from_angle(a) * (Maps.house_size(h.kind).length() * 0.5 + rng.randf_range(0.5, 4.0)), rng.randi() % 5 if rng.randf() < 0.75 else 1])
 	for t in towns_at: for i in 9: var a := i * TAU / 9 + rng.randf() * 0.3; spots.append([t + Vector2.from_angle(a) * rng.randf_range(9.0, 15.0), 2 if i % 2 else rng.randi() % 5])
@@ -347,8 +347,47 @@ func _junk(props: Dictionary) -> void:
 		var p: Vector2 = s[0]
 		if nav.is_point_solid(cell(p)) or s2[(clampi(int((p.y + HALF) / 0.625), 0, sn - 1) * sn + clampi(int((p.x + HALF) / 0.625), 0, sn - 1)) * 4] > 100 or ground(p.x, p.y) < WATER + 0.4 or houses_at.any(func(h): var q: Vector2 = (p - h.p).rotated(h.rot).abs(); var z := Maps.house_size(h.kind); return q.x < z.x * 0.5 + 1.2 and q.y < z.y * 0.5 + 1.2): continue
 		props["junk%d" % s[1]].append([p.x, p.y, rng.randf() * TAU, 1.0])
+	_yards(props); if not yards.is_empty(): stex.update(splat)
 
-const FELL := ["junk0", "junk1", "junk2", "junk3", "junk4", "tree", "pine", "wall", "pole", "lamp", "car", "hedgehog"]
+var yards := []                    # places of gardens and sheds, for the picture tests
+## No grass where people dig or play.
+func _bare(p: Vector2, size: Vector2, yaw: float) -> void:
+	var r := int(size.length() * 0.5 / 0.625) + 2; var ci := int((p.x + HALF) / 0.625); var cj := int((p.y + HALF) / 0.625)
+	for j in range(maxi(cj - r, 0), mini(cj + r + 1, sn)): for i in range(maxi(ci - r, 0), mini(ci + r + 1, sn)):
+		var l: Vector2 = (Vector2(i + 0.5, j + 0.5) * 0.625 - Vector2(HALF, HALF) - p).rotated(yaw).abs() - size * 0.5; var k := smoothstep(0.9, 0.0, maxf(l.x, l.y)); if k <= 0.0: continue
+		var c := splat.get_pixel(i, j); c.b *= 1.0 - k; c.r = maxf(c.r, k * 0.44); splat.set_pixel(i, j, c)
+
+## What people have around their houses: a fenced vegetable garden, a shed, a playground between the blocks of flats.
+func _yards(props: Dictionary) -> void:
+	var rng := RandomNumberGenerator.new(); rng.seed = hash(id) + 9; var used := []
+	var free := func(p: Vector2, size: Vector2, yaw: float) -> bool:
+		var y0 := ground(p.x, p.y); if y0 < WATER + 0.6: return false
+		for o in used: if o[0].distance_to(p) < o[1] + size.length() * 0.5: return false
+		for q in 25:
+			var c := p + (Vector2(q % 5 - 2, q / 5 - 2) * 0.25 * size).rotated(-yaw); var i := int((c.x + HALF) / 0.625); var j := int((c.y + HALF) / 0.625)
+			if i < 1 or j < 1 or i >= sn - 1 or j >= sn - 1 or nav.is_point_solid(cell(c)) or absf(ground(c.x, c.y) - y0) > 0.28: return false
+			var k := (j * sn + i) * 4; if s2[k] > 60 or s2[k + 1] > 60 or s2[k + 2] < 172: return false              # not on a road or pavement
+		for h in houses_at: var z := (Maps.house_size(h.kind) * 0.5 + Vector2.ONE * 0.8); var l: Vector2 = (p - h.p).rotated(h.rot).abs() - z; if maxf(l.x, l.y) < size.length() * 0.42: return false
+		for kk in props: for e in props[kk]: if absf(e[0] - p.x) < 9.0 and absf(e[1] - p.y) < 9.0 and Vector2(e[0], e[1]).distance_to(p) < size.length() * 0.42 + (e[3] * 1.6 if kk == "rock" else 0.6): return false
+		for t in towns_at + dumps_at: if t.distance_to(p) < 13.0: return false
+		for t in BASES: if t.distance_to(p) < 55.0: return false
+		return true
+	for h in houses_at:
+		var flats: bool = h.kind.begins_with("block"); if h.kind.begins_with("works"): continue
+		var want := ["7", "5"] if flats else (["5", "8"] if biome == "green" else ["8"])
+		for k: String in want:
+			if not flats and rng.randf() < 0.3: continue
+			var size: Vector2 = {"5": Vector2(6.6, 5.6), "7": Vector2(8.2, 8.2), "8": Vector2(4.6, 3.2)}[k]
+			for n in (14 if k != "7" else 40):
+				var yaw: float = h.rot + (rng.randi() % 4) * PI * 0.5; var p: Vector2 = h.p + Vector2.from_angle(rng.randf() * TAU) * (Maps.house_size(h.kind).length() * 0.5 + size.length() * 0.5 + rng.randf_range(0.0, 5.0 if k != "7" else 11.0)); if not free.call(p, size, yaw): continue
+				if k != "8": _bare(p, size, yaw)
+				used.append([p, size.length() * 0.5]); yards.append([k, p]); props["junk" + k].append([p.x, p.y, yaw, 1.0])
+				if k == "5":
+					for e in [[Vector2(0, -2.8), 0.0, 3], [Vector2(0, 2.8), 0.0, 3], [Vector2(-3.05, 0), PI * 0.5, 3], [Vector2(3.05, 0), PI * 0.5, 3]]:
+						for i in e[2]: if e[0].y != -2.8 or i != 1: var q: Vector2 = p + (e[0] + Vector2((i - 1) * 2.0, 0).rotated(-e[1]) * (0.98 if e[1] == 0.0 else 0.93)).rotated(-yaw); props.junk6.append([q.x, q.y, yaw + e[1], 1.0])
+				break
+
+const FELL := ["junk0", "junk1", "junk2", "junk3", "junk4", "junk6", "junk8", "tree", "pine", "wall", "pole", "lamp", "car", "hedgehog"]
 func _models(k: String) -> Array:
 	match k:
 		"tree": return ["palm0", "palm1"] if biome == "desert" and not Art.winter else ["leaf0", "leaf1", "leaf2"]

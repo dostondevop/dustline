@@ -111,7 +111,7 @@ static func share(u: Unit, type: String, dir: Vector2) -> float:
 	return 1.0
 
 static func w_net(u: Unit) -> bool: return u.w.netted(u.p2)
-const SOLID := {"wall": 1.0, "car": 1.9, "hedgehog": 1.0, "tree": 0.6, "pine": 0.6, "junk0": 1.0, "junk1": 1.0, "junk2": 1.0, "junk3": 1.0, "junk4": 1.0}
+const SOLID := {"wall": 1.0, "car": 1.9, "hedgehog": 1.0, "tree": 0.6, "pine": 0.6, "junk0": 1.0, "junk1": 1.0, "junk2": 1.0, "junk3": 1.0, "junk4": 1.0, "junk8": 1.6}
 ## Directions in which something solid stands right next to this soldier.
 static func look_round(w: World, u: Unit) -> void:
 	u.guards.clear()

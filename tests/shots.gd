@@ -65,13 +65,20 @@ func _ready() -> void:
 		w.refresh(); await view("men", q0 + Vector2(0, 4), 9.0, 1.5); await view("machines", q0 + Vector2(0, -8), 30.0, 1.2)
 	if "boom" in list:                                     # explosions frozen at three moments
 		var q := b + Vector2(0, 34); var tk := w.add_unit("tank", 1, q + Vector2(6, 2), 0.7); tk.weap = {}; w.refresh(); w.set_physics_process(false); w.fx.set_process(false); w.fx.explosion(w.land.pos3(q), 1.9); w.fx.explosion(w.land.pos3(q + Vector2(-13, 3)), 1.0); w.fx.explosion(w.land.pos3(q + Vector2(15, -6)), 2.6)
+		var bt: float = w.fx.now; tk.set_physics_process(false); for i in 19: w.fx.now = bt - i * 0.25; w.fx.burn(w.land.pos3(q + Vector2(6, 2)) + Vector3(0, 1.8, 0), 1.0, 1.0)
+		w.fx.now = bt
 		for l in w.fx.lights: l.visible = false
 		for s in [0.18, 0.55, 1.6]: w.fx.mat.set_shader_parameter("now", w.fx.now + s); await view("boom%d" % int(s * 100), q, 40.0, 0.3)
 	if "works" in list:                                    # all four industrial buildings side by side
 		for i in 4: w.add_building("works%d" % i, World.NOBODY, tn + Vector2(-13 + (i % 2) * 27, -9 + (i / 2) * 20), 0.0, true)
 		for e in w.ents: if e is Building and e.civ and not e.kind.begins_with("works") and e.p2.distance_to(tn) < 38.0: e.hide()
 		await view("works", tn, 62.0, 1.5)
-	if "spot" in list: await view("spot", Vector2(float(a.at.get_slice(",", 0)), float(a.at.get_slice(",", 1))), 95.0)
+	if "ruin" in list:                                     # two destroyed blocks of flats and four houses
+		var x := -33.0; for k in ["block1", "block0", "house0", "house1", "house3"]: var mi := MeshInstance3D.new(); mi.mesh = Art.get_model("ruin_" + k).hull; add_child(mi); mi.position = w.land.pos3(b + Vector2(x, 30.0)); mi.rotation.y = 0.0; x += 28.0 if k == "block1" else 21.0 if k == "block0" else 13.0
+		await view("ruin", b + Vector2(-16, 33), 60.0, 0.4); await view("ruin2", b + Vector2(28, 33), 44.0, 0.4)
+	if "yard" in list:                                     # one garden, one playground, one shed
+		print("yards ", w.land.yards.size()); for k in ["5", "7", "8"]: for y in w.land.yards: if y[0] == k: await view("yard" + k, y[1], float(a.get("yz", "34"))); break
+	if "spot" in list: await view("spot", Vector2(float(a.at.get_slice(",", 0)), float(a.at.get_slice(",", 1))), float(a.get("z", "95")))
 	if "water" in list: var q := Vector2.ZERO; await view("water", q, 80.0)
 	if "nation" in list:                                   # one country: its whole base, then its whole army
 		var ad: Dictionary = Army.KIT[a.nat]; var fr := b + Vector2(0, 46)

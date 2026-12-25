@@ -123,6 +123,5 @@ func _smoke(dt: float) -> void:
 	if done and hp < maxhp * 0.5:
 		smoke_t -= dt
 		if smoke_t < 0.0 and w.eye(p2):
-			smoke_t = 0.16; var q := position + Vector3(sin(id * 1.7) * data.size.x * 0.25, 3.0, cos(id * 2.3) * data.size.y * 0.25)
-			w.fx.puff(q, Vector3(0.6, 3.0, 0.2), 0.8, 4.2, 3.2, Color(0.12, 0.11, 0.11, 0.65), 0, 0.2)
-			if hp < maxhp * 0.3: w.fx.puff(q, Vector3(0, 2.2, 0), 0.9, 0.5, 0.6, Color(1.0, 0.42, 0.1, 0.9), 3.0)
+			smoke_t = 0.22; var q := position + Vector3(sin(id * 1.7) * data.size.x * 0.25, 3.0, cos(id * 2.3) * data.size.y * 0.25)
+			w.fx.burn(q, 1.25, float(hp < maxhp * 0.3), Vector3(cos(id), 0, sin(id)))
