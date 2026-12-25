@@ -8,6 +8,7 @@ global uniform float map_half;
 global uniform float fog_on;
 global uniform vec4 cam_at;                            // x, z on the ground, distance
 uniform sampler2D splat : filter_linear, repeat_disable;
+#include "meadow.gdshaderinc"
 global uniform sampler2D dig_tex : filter_linear, repeat_disable;
 uniform sampler2D splat2 : filter_linear, repeat_disable;
 uniform sampler2D noise_tex : repeat_enable, filter_linear;
@@ -38,6 +39,7 @@ void vertex() {
 	vec4 r = INSTANCE_CUSTOM; vec2 uv = p / (2.0 * map_half) + 0.5;
 	vec4 m = textureLod(splat, uv, 0.0); vec4 m2 = textureLod(splat2, uv, 0.0); float n = textureLod(noise_tex, p * 0.047, 0.0).r;
 	float y = hh(p); float dens = clamp(m.b * 1.3 + (n - 0.5) * 0.8, 0.0, 1.0) * amount * (1.0 - m.r * 1.3) * (1.0 - m.g * 1.6) * (1.0 - m2.r * 1.6) * (1.0 - m2.g);
+	if (green > 0.5) dens = max(dens, clamp(0.74 + (n - 0.5) * 0.9, 0.0, 1.0) * amount * (1.0 - smoothstep(0.10, 0.5, m.r)) * (1.0 - m.g * 1.6) * (1.0 - smoothstep(0.02, 0.3, m2.r)) * (1.0 - m2.g));      // a meadow is grass nearly everywhere
 	dens = max(dens, m.a * (1.0 - m.r) * 0.9);
 	dens *= 1.0 - smoothstep(0.3, 0.6, m2.a) * smoothstep(3.2, 3.4, m2.b * 8.0) * smoothstep(5.3, 5.0, m2.b * 8.0); dens = max(dens, 0.0);
 	if (stone > 0.5) dens = amount * (0.25 + 1.3 * smoothstep(0.42, 0.7, n)) * (1.0 - 0.55 * m.r) * (1.0 - m2.r * 0.8);
@@ -67,7 +69,9 @@ void vertex() {
 		vec4 big = textureLod(noise_tex, p * 0.006, 0.0); vec4 mid = textureLod(noise_tex, p * 0.047, 0.0); float veg = clamp(m.b * 1.25 + (mid.r - 0.5) * 0.7, 0.0, 1.0);
 		float k = smoothstep(0.15, 0.85, mix(smoothstep(0.30, 0.66, big.r * 0.55 + mid.r * 0.45), smoothstep(0.25, 0.60, veg), green));
 		vec3 g = mix(ground_b, ground_a, k) * (0.80 + 0.64 * big.g * mid.r); float lu = dot(g, vec3(0.3, 0.59, 0.11)); vec3 dry = mix(vec3(1.13, 0.985, 0.79), vec3(1.07, 1.0, 0.86), big.g); g = mix(lu * dry, g, mix(0.30, 0.85, max(green, snow)));
-		col = mix(g * mix(0.92, 1.18, r.w), col * (0.35 + 0.65 * lu / max(dot(col, vec3(0.3, 0.59, 0.11)), 0.02)), mix(0.24, 0.38, green)) * mix(1.22, 1.0, max(green, snow)); up = clamp(VERTEX_UP, 0.0, 1.0);
+		col = mix(g * mix(0.92, 1.18, r.w), col * (0.35 + 0.65 * lu / max(dot(col, vec3(0.3, 0.59, 0.11)), 0.02)), mix(0.24, 0.38, green)) * mix(1.22, 1.0, max(green, snow));
+		if (green > 0.5) col = mix(meadow(p, big, mid, m.b), col, 0.10) * mix(1.0, 1.42, r.w);
+		up = clamp(VERTEX_UP, 0.0, 1.0);
 	}
 	if (s <= 0.0) VERTEX = vec3(0.0, -400.0, 0.0);
 }

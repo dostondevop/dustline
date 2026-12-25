@@ -16,7 +16,7 @@ radio line with directions), `GAME-SPEC.md` and `PLAN.md` (first design of versi
 
 ### Two sessions at once: who is working on what
 Pull before you start and before you push, commit small, never force-push. Write here what you are changing; remove it when pushed.
-- Cloud session, 25 December: trenches (done), then ground and grass, following `VIDEO-NOTES.md` section F.
+- Cloud session, 25 December: trenches and meadows (done), next desert and winter ground, buildings, explosions, following `VIDEO-NOTES.md` section F.
 
 ## 2. What the game is
 Dustline (working title) is a real-time strategy game about a modern war: collect supplies, build a base, train an army, take
@@ -69,7 +69,7 @@ saltsea, works, delta, border, silk, pines; 6 sixwinds, longvalley; 8 front, rin
 | 4.1 | Fixed: version 4 closed itself at start on Windows (files missing in the package) |
 | 5 | 20 more maps, large graphics speed-up, all models read behind the loading screen, speed log |
 | 6, 6.1 | The 61 original maps, reverse, facing, vision view; all English voices natural |
-| 6.2 | Trenches as lines (`dig.gd`): dragged with the mouse, four shapes, joined at any angle, walked inside; communication trench; round foxholes; new boulders |
+| 6.2 | Trenches as lines (`dig.gd`): dragged with the mouse, four shapes, joined at any angle, walked inside; communication trench; round foxholes; new boulders; green maps covered in grass that changes between green and yellow |
 
 **State on 25 December:** version 5 was sent to the player. They had confirmed that 4.1 opens, and complained about lag and too few
 maps; version 5 answers both. **No report on version 5 yet: ask how it runs.** The game writes a line starting with `SPEED` to

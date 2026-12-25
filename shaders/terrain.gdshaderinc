@@ -19,6 +19,7 @@ uniform vec4 col_b = vec4(1.0);
 uniform vec4 col_v = vec4(1.0);
 uniform float green = 0.0;
 uniform float snow = 0.0;
+#include "meadow.gdshaderinc"
 uniform float wet = 0.0;
 uniform vec4 earth : source_color = vec4(0.23, 0.18, 0.12, 1.0);
 varying vec3 wp;
@@ -44,18 +45,19 @@ void fragment() {
 	vec2 dx = dFdx(p); vec2 dy = dFdy(p);
 	float s = 0.17;                                      // one photo covers about 6 m
 	float veg = clamp(m.b * 1.25 + (mid.r - 0.5) * 0.7, 0.0, 1.0);
-	float k = mix(smoothstep(0.30, 0.66, big.r * 0.55 + mid.r * 0.45), smoothstep(0.25, 0.60, veg), green);
+	float k = green > 0.5 ? 1.0 : smoothstep(0.30, 0.66, big.r * 0.55 + mid.r * 0.45);       // a meadow needs only one photo, its colour comes from meadow()
 	vec4 a = vec4(0.0); vec4 b = vec4(0.0); bool ra = k > 0.06; bool rb = k < 0.94;      // where only one photo shows, only one is read
 	if (ra) { a = textureGrad(tex_a, vec3(p * s, lay.x), dx * s, dy * s); a.rgb *= col_a.rgb; }
 	if (rb) { b = textureGrad(tex_a, vec3(p.yx * s * 0.83 + 0.37, lay.y), dx.yx * s * 0.83, dy.yx * s * 0.83); b.rgb *= col_b.rgb; }
 	k = !ra ? 0.0 : (!rb ? 1.0 : smoothstep(0.15, 0.85, k + (dot(a.rgb, vec3(0.33)) - dot(b.rgb, vec3(0.33))) * 0.6));
 	vec4 c = mix(b, a, k); float layer = k > 0.5 ? lay.x : lay.y;
+	if (green > 0.5) { float l0 = dot(c.rgb, vec3(0.33)); c.rgb = mix(c.rgb, meadow(p, big, mid, m.b) * clamp(0.36 + l0 * 2.5, 0.45, 1.4), 0.92); }
 	if (near > 0.01) { vec4 det = textureGrad(tex_a, vec3(p.yx * s * 3.3, 10.0), dx.yx * s * 3.3, dy.yx * s * 3.3); float l3 = dot(det.rgb, vec3(0.33)); c.rgb *= mix(1.0, clamp(0.62 + l3 * 1.5, 0.6, 1.35), 0.75 * near * (1.0 - snow * 0.6)); }   // gravel close up
 	c.rgb *= 0.80 + 0.40 * big.g * mid.r * 1.6;            // large light and dark patches hide the repeat
 	float w = m.b * (1.0 - green) * smoothstep(0.32, 0.6, mid.r * 0.6 + big.a * 0.4) * (1.0 - snow * 0.6);
 	if (w > 0.02) { vec4 v = textureGrad(tex_a, vec3(p * s, lay.z), dx * s, dy * s); v.rgb *= col_v.rgb; c = mix(c, v, w); if (w > 0.5) layer = lay.z; }
 	w = smoothstep(0.12, 0.62, m.r + (mid.g - 0.5) * 0.25);
-	if (w > 0.02) { vec4 v = textureGrad(tex_a, vec3(p * s, lay.w), dx * s, dy * s); v.rgb *= mix(vec3(0.98, 0.92, 0.84), vec3(0.80, 0.82, 0.86), max(green, snow)); c = mix(c, v, w * 0.88); if (w > 0.5) layer = lay.w; }
+	if (w > 0.02) { vec4 v = textureGrad(tex_a, vec3(p * s, lay.w), dx * s, dy * s); v.rgb *= green > 0.5 ? vec3(0.60, 0.53, 0.45) : mix(vec3(0.98, 0.92, 0.84), vec3(0.80, 0.82, 0.86), snow); c = mix(c, v, w * 0.88); if (w > 0.5) layer = lay.w; }
 	float rd = m2.b * 8.0 + (mid.g - 0.5) * 0.30; float dirt = (1.0 - smoothstep(3.0, 4.2, rd)) * (1.0 - m2.r) * inside;
 	if (dirt > 0.02) {                                    // earth track: two ruts, a strip of weeds between them, a crumbly edge
 		float rut = smoothstep(0.42, 0.10, abs(rd - 0.95 + (mid.r - 0.5) * 0.35)) + 0.5 * smoothstep(0.30, 0.05, abs(rd - 1.9 + (big.a - 0.5) * 0.8)); c.rgb *= 1.0 - 0.30 * dirt * rut * (1.0 - 0.4 * snow); c.rgb *= 1.0 + 0.10 * dirt * smoothstep(0.5, 0.0, abs(rd - 2.7));

@@ -51,7 +51,8 @@ Ultra must stay quick on a GTX 1650: measure each step with `test=perf`.
   junctions. Dark boards and posts, slats on the floor, some boards missing. Rim of brown crumbly earth about a metre wide, clods scattered beyond it,
   sandbags only here and there. Built so in 6.2. The plan is a flat outline on the ground, like ours.
 - **Ground** (05, 01): grass is thick and tall almost everywhere and changes from yellow to green in patches; tracks stay as dark lines for the whole
-  battle; furrows show through snow. Ours: grass in separate tufts with bare pale ground between. **Next.**
+  battle; furrows show through snow. Since 6.2 our green maps are meadows too
+  (`meadow.gdshaderinc`: one colour rule for ground and grass, `mead` in `seasons.gd` sets how dry it is), worn earth is dark brown. Desert and winter are still to do.
 - **Buildings** (01, 05): stains, cracks, moss on roofs, balconies, rooms with floors and furniture where a wall is gone.
 - **Explosions** (close-ups): flash, sparks, dark smoke, grey dust and debris one after the other, not one cloud.
 - **Light:** low warm sun, long soft shadows, blue shade. **Interface:** small dark see-through panels, thin lines.

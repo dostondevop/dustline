@@ -472,7 +472,7 @@ func _pose(dt: float, moving: bool, fighting: bool) -> void:
 		track_d = 0.0
 		if w.eye(p2):
 			var side := fwd().orthogonal() * (1.4 if armor == "heavy" or kind == "arty" else 0.95)
-			for s in [-1.0, 1.0]: w.land.paint(p2 + side * s, 0.75, 0, 0.30 if armor == "heavy" else 0.18)
+			for s in [-1.0, 1.0]: w.land.paint(p2 + side * s, 0.75, 0, 0.38 if armor == "heavy" else 0.22)
 			if absf(speed) > 2.0 and not w.land.on_bridge(p2.x, p2.y):
 				if w.wet(p2):
 					for i in 3: w.fx.puff(position + w.fx.rnd(1.2), Vector3(0, 2.5, 0) + w.fx.rnd(1.5), 0.4, 1.6, 0.7, Color(0.8, 0.88, 0.9, 0.5), 0, -7.0)
