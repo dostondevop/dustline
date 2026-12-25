@@ -54,6 +54,7 @@ func forward() -> bool: return RenderingServer.get_current_rendering_method() ==
 func wants_forward() -> bool: return v.quality > 1
 func needs_restart() -> bool: return not headless and forward() != wants_forward()
 func restart() -> void:
+	OS.set_environment("DUSTLINE_AGAIN", "1")                # the next copy inherits this, so it never restarts by itself in a circle
 	save(); var a := PackedStringArray(["--rendering-method", "forward_plus" if wants_forward() else "gl_compatibility"]); OS.set_restart_on_exit(true, a); get_tree().quit()
 
 func apply_window() -> void:

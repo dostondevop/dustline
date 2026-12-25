@@ -27,6 +27,7 @@ Updated 2026-12-24.
 - Cloud (Linux): `tools/cloud.sh` has check, test, lan, pic and models. Click test: `T=130 LINES_MAX=120 tools/cloud.sh pic OUT test=input`. Texts: `test=lang lang=ru`. Invented maps: `test=gen part=0/4 count=48`.
 
 ## Lessons
+- Version 4.0 crashed on Windows at start: `*.bin` and `*.json` were missing in include_filter. The self-check ran inside the project folder and read them from there. Always check the real .exe from an empty folder: Wine (`apt-get install wine64 wine`, `mkdir -p /run/user/0`, WINEDLLOVERRIDES="dinput8,dinput="), `Dustline.exe -- selfcheck`.
 - New text for the player: add a line to words.gd in all three languages; test=lang finds what is missing.
 - Two events with the same name in `World.apply`: only the first one runs.
 - A one-line `if a: if b: c` followed by `elif` or `else` binds to the inner `if`. `tmp/trap.py` finds it.

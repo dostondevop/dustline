@@ -12,7 +12,7 @@ func _ready() -> void:
 			var sc: GDScript = load("res://tests/%s.gd" % a.trim_prefix("test=")); if sc == null or not sc.can_instantiate(): print("test does not compile"); get_tree().quit(1); return
 			var n: Node = sc.new(); n.set("main", self); add_child(n); return
 	if "selfcheck" in OS.get_cmdline_user_args(): _selfcheck(); return
-	if Cfg.needs_restart() and not OS.get_cmdline_args().has("--rendering-method"): Cfg.restart(); return      # start with the renderer this PC should use
+	if Cfg.needs_restart() and not OS.has_environment("DUSTLINE_AGAIN"): Cfg.restart(); return      # start with the renderer this PC should use
 	Cfg.apply_window(); Net.starting.connect(start); open_menu()
 
 ## Checks a packaged copy: menu, then a battle, one picture of each in the user data folder, then quits.
