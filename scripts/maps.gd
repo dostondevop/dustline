@@ -4,7 +4,7 @@ class_name Maps
 const CELL := 1.6
 const WATER := -0.8
 const GEN_VER := 1
-static var DEFS: Dictionary = BASE.merged(MapPlans.all())
+static var DEFS: Dictionary = BASE.merged(MapPlans.all()).merged(MapZero.DEFS)
 const BASE := {
 	"river": {"name": "Broken River", "players": 2, "half": 160.0, "sym": 2, "biome": "desert", "seed": 21,
 		"about": "Two bridges, one ford and a town on each bank.",
@@ -144,6 +144,7 @@ static func all(def: Dictionary, key: String) -> Array:
 	return o
 
 static func bake(id: String) -> Dictionary:
+	if Maps.def(id).get("ready", false): return load_map(id)          # converted maps have no plan, only a file
 	var def: Dictionary = Maps.def(id); var half: float = def.half; var gh := half + 40.0; var gn := int(round(2 * gh / CELL)) + 1
 	var noise := FastNoiseLite.new(); noise.seed = def.seed; noise.frequency = 0.012; noise.fractal_octaves = 3
 	var rng := RandomNumberGenerator.new(); rng.seed = def.seed * 7 + 1

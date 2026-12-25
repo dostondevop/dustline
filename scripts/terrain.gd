@@ -92,7 +92,7 @@ func height(x: float, z: float) -> float:
 	var b := _bridge(x, z)
 	if b >= 0:
 		var u: float = absf((Vector2(x, z) - bridges[b].p).dot(bridges[b].along)); var l: float = bridges[b].len * 0.5
-		return maxf(g, lerpf(1.25, 0.35, smoothstep(l - 2.0, l + 5.0, u)))
+		var top: float = bridges[b].get("y", 1.25); return maxf(g, lerpf(top, top - 0.9, smoothstep(l - 2.0, l + 5.0, u)))
 	return maxf(g, WATER + 0.06) if ice else g
 
 func normal(x: float, z: float, r := 1.5) -> Vector3:
@@ -191,7 +191,7 @@ func _bridges() -> void:
 			var x := -ln * 0.5 + i * ln / int(ln / 12.0); m.still(4); m.paint(c.darkened(0.1), 0.95).box(Vector3(x, -3.6, 0), Vector3(1.3, 6.2, wd * 0.8)); m.box(Vector3(x, -0.95, 0), Vector3(2.0, 0.8, wd)); m.still()
 		m.still(5); m.paint(Color(0.24, 0.235, 0.23), 0.95).box(Vector3(0, -0.01, 0), Vector3(ln, 0.03, wd - 1.0)); m.still()
 		for i in int(ln / 4.0): m.paint(Color(0.62, 0.60, 0.52), 0.9).box(Vector3(-ln * 0.5 + 2.0 + i * 4.0, 0.012, 0), Vector3(1.8, 0.01, 0.16))
-		var mi := MeshInstance3D.new(); mi.mesh = m.done(); mi.position = Vector3(b.p.x, 1.25, b.p.y); mi.rotation.y = -b.along.angle(); add_child(mi)
+		var mi := MeshInstance3D.new(); mi.mesh = m.done(); mi.position = Vector3(b.p.x, b.get("y", 1.25), b.p.y); mi.rotation.y = -b.along.angle(); add_child(mi)
 		var r: float = ln * 0.5 + 8.0; var lo := cell(b.p - Vector2(r, r)); var hi := cell(b.p + Vector2(r, r))
 		for j in range(lo.y, hi.y + 1):
 			for i in range(lo.x, hi.x + 1):
@@ -213,7 +213,9 @@ func _nav(water: bool) -> void:
 			if not solid and not b:
 				if y < wade: solid = not ice
 				elif maxf(absf(ground(p.x + 1.6, p.y) - ground(p.x - 1.6, p.y)), absf(ground(p.x, p.y + 1.6) - ground(p.x, p.y - 1.6))) > 2.3: solid = true
-			elif b and not solid: solid = y < wade and not on_bridge(p.x, p.y) and not ice
+			elif b and not solid:
+				solid = y < wade and not on_bridge(p.x, p.y) and not ice
+				if not solid and bridges[brid[j * ncell + i] - 1].has("y") and not on_bridge(p.x, p.y): solid = maxf(absf(ground(p.x + 1.6, p.y) - ground(p.x - 1.6, p.y)), absf(ground(p.x, p.y + 1.6) - ground(p.x, p.y - 1.6))) > 2.3
 			if solid: nav.set_point_solid(c)
 			if has_sea and (edge or y > WATER - 2.0): sea.set_point_solid(c)
 	if has_sea:                                                 # keep big hulls off the banks and bridge piers
