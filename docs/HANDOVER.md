@@ -16,7 +16,7 @@ radio line with directions), `GAME-SPEC.md` and `PLAN.md` (first design of versi
 
 ### Two sessions at once: who is working on what
 All sessions work on `master`. `git pull --rebase origin master` before you start and again before you push, commit small, never force-push. Write here what you are changing; remove it when pushed.
-- Cloud session, 25 December: 6.6 is finished and pushed (ambulance, fields, patchy snow); nothing half done, no file is being changed now. Next: drones (`drone.gd`, their part of `unit.gd` and `hud.gd`), when the player has sent the pictures of video 06.
+- Cloud session, 25 December: 6.6 is finished and pushed (ambulance, fields, patchy snow); nothing half done. The project also lives on the player's laptop now (see "On a Windows computer"): the player wants the work to go on there. Next: drones (`drone.gd`, their part of `unit.gd` and `hud.gd`), when the player has sent the pictures of video 06.
 
 ## 2. What the game is
 Dustline (working title) is a real-time strategy game about a modern war: collect supplies, build a base, train an army, take
@@ -161,6 +161,16 @@ Data files: `maps/*.map` and `*.pre` (made from the plans), `models/` (made by t
 | `tools/wine_check.sh OUT/Dustline.exe` | Starts the real app from an empty folder; `R=forward_plus T=1200` in front checks High and Ultra |
 
 `tools/c.sh, t.sh, p.sh, run.sh, lan.sh, bake.sh, models.sh` are the older versions for a Windows PC with fixed `D:/` paths.
+**More tools:** `tools/pic.sh OUT [ultra] list=... season=...` takes pictures in either renderer, `tools/grid.py OUT a.jpg b.jpg` puts them on one sheet,
+`tools/ab.sh OLD_FOLDER ...` compares the frame cost of two versions (Linux only: it needs `taskset`), `tools/pack.sh OUT GODOT_ZIP` makes the laptop pack.
+
+**On a Windows computer** (since 25 December the player wants the work done on their laptop, not in the cloud). The pack has the folders `app` (the game), `project`
+(this repository, with the models that are not in git) and `godot` (engine, export templates in `godot/editor_data`; nothing is installed). In Git Bash, from `project`:
+`export PATH="$PWD/tools/win:$PATH"`. Then `godot` is the Windows Godot, and `xvfb-run` opens windows far off the screen without focus, so `tools/cloud.sh`, `pic.sh`,
+`setup.sh`, `release.sh` and `wine_check.sh` (there it starts the app directly) are used as described. Written in the cloud, **not yet run on a real Windows PC**: if a tool
+fails, repair it there. The double-click files come from `tools/win/pack`. Line ends: `core.autocrlf` must stay `false`. A real graphics card is there: measure Ultra with
+`test=perf` at last. The Google key for new voice lines exists only as a secret of the cloud environment; `tools/snd/voice.py` works without one.
+
 Ultra in the cloud needs `apt-get install mesa-vulkan-drivers`; it draws in software: good for the look and for comparing, not for real fps.
 
 ## 7. Sending a new version
@@ -204,7 +214,7 @@ drawings; in the game itself only on Cross. Not tested: a real graphics card, tw
 - Machine: 4 cores, 15 GB. Run tests side by side, but no more than about eight.
 
 ## 10. What is next
-1. **Pictures from the videos** are still arriving in parts: note what they teach in `VIDEO-NOTES.md`, then drones, outposts.
+1. **Pictures from the videos** are still arriving in parts (still missing: `video-06-part1` to `part3` about drones, and `video-04`; the player has them as zip files): note what they teach in `VIDEO-NOTES.md`, then drones, outposts.
 1. **The player's report on version 6**, above all speed. Tune the tables in `steady.gd` with the `SPEED` line.
 2. **Original maps.** Done in version 6. Ask how they feel. Possible later: the tech buildings (oil, hospital) instead of towns.
 3. **English voices.** Done on 25 December: all 114 lines are natural voices. New lines: add them to `radio.gd` and `VOICE-SHEET.html`, then

@@ -1,0 +1,5 @@
+#!/bin/bash
+# Windows, Git Bash: makes `godot` work for the scripts in tools/. First: export PATH="$PWD/tools/win:$PATH"
+H=$(cd "$(dirname "$0")/../.." && pwd); N=Godot_v4.8-stable_win64_console.exe
+for g in "$GODOT" "$H/../godot/$N" "/d/tools/godot/$N"; do [ -n "$g" ] && [ -f "$g" ] && exec "$g" "$@"; done
+echo "Godot 4.8 not found. Set GODOT to the path of $N" >&2; exit 127

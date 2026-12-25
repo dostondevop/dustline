@@ -1,0 +1,8 @@
+#!/bin/bash
+# Windows has no hidden screen: the window opens far outside the screen, takes no focus, and the callers turn the sound off.
+while [ $# -gt 0 ]; do case $1 in -a) shift ;; -s|-n) shift 2 ;; *) break ;; esac; done
+F=$(cd "$(dirname "$0")/../.." && pwd)/override.cfg; mine=
+if [ ! -e "$F" ]; then mine=1; printf '[display]\nwindow/size/no_focus=true\nwindow/size/initial_position_type=0\nwindow/size/initial_position=Vector2i(9000, 200)\nwindow/size/borderless=true\n' > "$F"; fi
+c=$1; shift; "$c" --position 9000,200 "$@" & p=$!
+trap 'kill $p 2>/dev/null' TERM INT; trap '[ -n "$mine" ] && rm -f "$F"' EXIT
+wait $p; exit $?

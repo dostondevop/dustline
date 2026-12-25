@@ -1,0 +1,31 @@
+DUSTLINE ON THIS LAPTOP
+
+FIRST TIME
+ 1. Double click "1 Set up". It checks everything and puts the game app in its place. Windows may warn: More info > Run anyway.
+ 2. Double click "2 Play Dustline".
+
+WHAT IS WHERE
+ app\       the finished game, ready to play
+ project\   everything the game is made of. This is the folder Claude works in
+   scripts\   the rules, armies, maps, models: all the code
+   shaders\   ground, grass, water, light
+   art\       textures and soldier movements
+   audio\     sounds and voices
+   maps\      all maps
+   models\    finished 3D models
+   docs\      HANDOVER (state and next tasks), HOW-TO-PLAY, ARMIES, notes from the videos
+   tests\     automatic tests
+   tools\     scripts that build and check things
+ godot\     the engine, Godot 4.8. Nothing else has to be installed to play or to open the project
+
+GOING ON WITH CLAUDE ON THIS LAPTOP
+ 1. Claude app > Code > a new session. Under the text box choose Local (this computer), then Open folder > Dustline\project
+ 2. Send this message:
+
+    Continue my game Dustline on this laptop. First read CLAUDE.md and docs/HANDOVER.md completely, also "On a Windows
+    computer". Run git pull --rebase origin master and the checks, tell me briefly what state the game is in, and continue.
+
+GOOD TO KNOW
+ - Git is needed to fetch and send changes: https://git-scm.com/download/win
+ - GitHub (dostondevop/dustline, branch master) is the safe copy. If the laptop breaks, everything pushed is still there.
+ - Do not put this folder into OneDrive: it would copy thousands of files all the time.
