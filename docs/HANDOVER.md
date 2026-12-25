@@ -9,7 +9,7 @@ radio line with directions), `GAME-SPEC.md` and `PLAN.md` (first design of versi
 ## 1. Start here
 1. Repository `dostondevop/dustline`, branch **`master-2j11ju`** (not `master`, not `release`: that one holds an old app).
 2. Needs Godot **4.8 stable** as `godot`, its Windows export templates, `xvfb`. The cloud environment "dustline" installs Godot by itself.
-3. `tools/setup.sh` once: builds the models (about 180 MB, not in git) and the button pictures.
+3. `tools/setup.sh` once: builds the models (about 180 MB, not in git) and the button pictures. About 6 minutes.
 4. `tools/cloud.sh check` (compiles everything, must say bad=0), `tools/cloud.sh test` (rule tests, all bad=0).
 5. Look at it: `tools/cloud.sh pic OUT test=shots list=base,fight map=river q=1`.
 6. Read sections 3 (rules) and 9 (traps), then take the next task from section 10.
@@ -114,7 +114,7 @@ Data files: `maps/*.map` and `*.pre` (made from the plans), `models/` (made by t
 | `godot --headless --path . -- test=match seed=3 mins=8 a=usa b=uz` | Computer against computer |
 | `... test=gen maps=all`, `test=where`, `test=hitch`, `test=perf` | Maps fair, time of a rule step, late loading (must be 0), cost of a frame |
 | `tools/release.sh OUT v6` | Windows app and zip |
-| `tools/wine_check.sh OUT/Dustline.exe` | Starts the real app from an empty folder |
+| `tools/wine_check.sh OUT/Dustline.exe` | Starts the real app from an empty folder; `R=forward_plus T=1200` in front checks High and Ultra |
 
 `tools/c.sh, t.sh, p.sh, run.sh, lan.sh, bake.sh, models.sh` are the older versions for a Windows PC with fixed `D:/` paths.
 Ultra in the cloud needs `apt-get install mesa-vulkan-drivers`; it draws in software: good for the look and for comparing, not for real fps.
@@ -131,6 +131,9 @@ available). The frame cost in software fell from 3565 to 1755 ms, at full instea
 
 **Never tested:** a real GTX 1650 or any gaming card; two real PCs in a network; how sounds and voices feel to a listener; long
 battles by a person; every sub-army for balance (only the four countries, in 24 computer matches).
+
+This handover itself was tried on 25 December from a fresh copy: `setup.sh` (5.5 minutes, same models), `check` and all rule tests
+bad=0, `release.sh` (half a minute), `wine_check.sh` (under 2 minutes) `SELFCHECK ok` with the OpenGL renderer.
 
 ## 9. Traps
 - One-line GDScript: `if X: a; b` puts `b` inside the `if`; `else` belongs to the innermost `if`. `tools/trap.py` finds some.
