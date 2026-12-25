@@ -41,3 +41,13 @@ here is the game and mods app i want the mods be available in the game as option
 - "All units of the original Generals, only prettier": not done on purpose, those designs belong to EA. Instead own armies of the same scale.
 - Many countries with unique balanced armies, and Uzbekistan. Done: USA, China, Nordic Union, Uzbekistan, three sub-armies each.
 - English only for now; Russian and Uzbek in a later version. Done.
+
+# Fifth request (25 Dec 2026), summary of every point
+- Version 4 did not open on Windows. Fixed in 4.1, confirmed by the player.
+- "We have to make maps more." 20 new maps, 27 in all. Done.
+- "It is so lagging right now." Drawing made much cheaper, loading moved behind the loading screen. Done, waiting for the player's report.
+- "Is this engine the best?" Answered: stay with Godot.
+
+# Sixth request (25 Dec 2026)
+- Study the original game from its Steam page and the internet: maps, units and so on. Done: ZERO-HOUR.md.
+- Full documentation, so that another session can catch up and continue. Done: HANDOVER.md, CLAUDE.md, setup and release scripts.

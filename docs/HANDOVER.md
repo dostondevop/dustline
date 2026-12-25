@@ -1,0 +1,164 @@
+# Dustline: handover
+Everything a new session needs to continue. Written 25 December 2026 at version 5. Short start: section 1. Keep this file true.
+
+Other documents: `ZERO-HOUR.md` (the original game: units, generals, maps, what may be used), `ARMIES.md` (every unit, price,
+power; generated), `HOW-TO-PLAY.txt` (for the player), `REQUEST.md` (what the player asked, in their words and summarised),
+`findings.md` (how Zero Hour's rules work, from its code), `STATE.md` (older notes and measurements), `VOICE-SHEET.html` (every
+radio line with directions), `GAME-SPEC.md` and `PLAN.md` (first design of versions 1 and 2, partly out of date), `../CREDITS.md`.
+
+## 1. Start here
+1. Repository `dostondevop/dustline`, branch **`master-2j11ju`** (not `master`, not `release`: that one holds an old app).
+2. Needs Godot **4.8 stable** as `godot`, its Windows export templates, `xvfb`. The cloud environment "dustline" installs Godot by itself.
+3. `tools/setup.sh` once: builds the models (about 180 MB, not in git) and the button pictures.
+4. `tools/cloud.sh check` (compiles everything, must say bad=0), `tools/cloud.sh test` (rule tests, all bad=0).
+5. Look at it: `tools/cloud.sh pic OUT test=shots list=base,fight map=river q=1`.
+6. Read sections 3 (rules) and 9 (traps), then take the next task from section 10.
+
+## 2. What the game is
+Dustline (working title) is a real-time strategy game about a modern war: collect supplies, build a base, train an army, take
+towns, destroy the enemy. It is a new game with its own code, models and maps, made in Godot. The way it plays follows *C&C
+Generals: Zero Hour*; the look aims at *Defilade*: tilted camera, low sun, long shadows, smoke, dirt, craters.
+
+- 4 countries (USA, China, Nordic Union, Uzbekistan), each plain or as one of 3 sub-armies. Own units, hero, special buildings,
+  research, commander powers, one big weapon each. About 19 units a country. All in `ARMIES.md`.
+- 27 maps for 2 to 8 players and a map generator. 4 seasons and day, evening, night on every map, with effects on the rules.
+- Alone against the computer (Easy, Normal, Hard, Brutal) or up to 8 people on a local network.
+- FPV drones that you fly yourself, scouts, jammers, nets; wounded soldiers, medics, medical tent, rescue helicopter; trenches,
+  bunkers, wire, mines, tank traps; soldiers in houses and natural cover; capturing buildings; ships; aircraft; smoke.
+- Graphics Low and Medium (OpenGL, no gaming card needed), High and Ultra (Vulkan).
+- English. Russian and Uzbek texts exist in part and are switched off until later.
+
+Maps: 2 players river, valley, oasis, ravine, quarry, orchard, twins, oldtown, fords, heights; 3 triangle; 4 cross, pass, coast,
+saltsea, works, delta, border, silk, pines; 6 sixwinds, longvalley; 8 front, ring, metropolis, steppe, crossrivers.
+
+## 3. What the player wants, and the rules
+**Goals, most important first**
+1. **Ultra must run with good fps, no lag and no freezes, on i5 10th gen, 16 GB, NVMe, GTX 1650**, and look stunning when zoomed in.
+2. Low must run without a gaming card. Quick start, no long intros.
+3. Realistic physics: wheels and tracks follow the ground, recoil, wrecks, falling trees, craters.
+4. Many maps, with the feel of the original ones. Detailed buildings.
+5. LAN for 8 people with very many units: no freezes, nobody thrown out.
+6. Good sound: units close to the view are heard over the rest. No music in battle.
+7. "Game ready so only voices will be left."
+
+**Rules agreed with the player**
+- The game is for the player's own private use. If that changes (sharing, selling), they should first ask a lawyer.
+- Own code, models and maps. Nothing copied from Defilade, World of Tanks or War Thunder. From EA only what EA itself published under
+  the GPL (see `ZERO-HOUR.md`); not its units, characters, models, sounds or voices. The player's installed copy is a repack: do not open its files.
+- The player may put own voice files into a `voices` folder beside the app; the game plays them, they are not part of the game.
+- Real vehicle types, modelled by ourselves, are fine.
+- Outside material only with a free licence, and listed in `CREDITS.md`.
+- English only for now. The radio sound of the voices was accepted ("Clear enough"): leave it as it is.
+- Ask before accounts, payments, publishing or anything new sent to outside services. Never turn on billing.
+- Never ask for a key in the chat and never print or store one.
+- Work on the player's computer must never move the real mouse, take the focus or make sound.
+- Commit to `master-2j11ju`. No pull request unless asked.
+- Short, plain answers. Say honestly what was and was not tested. The player usually tests on a real PC and reports back.
+
+## 4. What was done
+| Version | Content |
+|---|---|
+| 1 | One playable battle: rules, terrain, models, computer player, HUD, FPV drones, menus |
+| 2 | 8 players, LAN, seasons, night, aircraft, ships, sounds, camouflage |
+| 3 | Houses, bunkers, trenches, cover, map generator, walls stop fire, three languages, radio voices, Brutal computer |
+| 4 | Four countries with twelve sub-armies, medics and bleeding, field works, drones and jammers, capture, big weapons, soldiers with recorded movements, 39 new vehicles, national buildings, frame-rate keeper |
+| 4.1 | Fixed: version 4 closed itself at start on Windows (files missing in the package) |
+| 5 | 20 more maps, large graphics speed-up, all models read behind the loading screen, speed log |
+
+**State on 25 December:** version 5 was sent to the player. They had confirmed that 4.1 opens, and complained about lag and too few
+maps; version 5 answers both. **No report on version 5 yet: ask how it runs.** The game writes a line starting with `SPEED` to
+`%APPDATA%\Dustline\logs` after 20 seconds and then every minute; ask for that line.
+
+**Engine question** (Unity or something else?): answered "stay with Godot". The lag came from how the scene was drawn, not from the
+engine. If battles of many hundred units become slow, move the hot parts of the rules (`World.step`, target search, paths) to C++.
+
+## 5. How the code is built
+About 10,000 lines in `scripts/`. One host runs the rules at 30 steps a second; every other PC only shows them. Alone, your PC is the host.
+
+| Files | Job |
+|---|---|
+| `main` | Start, loading, switching between menu and battle, `selfcheck`, starts `tests/NAME.gd` for `test=NAME` |
+| `world` | One battle: rules, shooting, damage, towns, fog, orders (`do_cmd`), events to the others (`ev`, `apply`) |
+| `ent` > `unit`, `building`, `drone`; `unit` > `air` | Everything with health |
+| `data`, `army` | All numbers: units, buildings, weapons, powers, countries, sub-armies. **Change balance here** |
+| `player`, `ai` | Money, power, rank, research; the computer player |
+| `skills`, `shelter` | Special abilities, powers and big weapons; houses, trenches and cover |
+| `maps`, `map_plans`, `mapgen`, `terrain` | Map plans, the 20 newer plans, invented maps, the ground with water, paths and fog |
+| `models`, `models2`, `machines`, `armory`, `forts`, `bases`, `men`, `plants`, `meshkit` | Every model, built by code |
+| `art`, `icons` | Textures, materials, storing and loading models (`Art.warm`), button pictures |
+| `look`, `seasons`, `lamps`, `fx`, `steady`, `shaders/` | Light and sky, seasons, night lamps, smoke and fire, frame-rate keeper |
+| `play`, `hud`, `ui`, `menu`, `settings_ui`, `camera_rig` | What the player sees and clicks |
+| `net` | LAN: port 47771 for the game, 47772 to find games, 10 reports a second. Raise `VER` when the rules or messages change |
+| `snd`, `radio`, `lang`, `words` | Sounds, voices, texts |
+| `cfg` | Settings, choice of the renderer (the game restarts itself once to switch) |
+
+Data files: `maps/*.map` and `*.pre` (made from the plans), `models/` (made by tools), `art/`, `audio/`, `audio/voice/`.
+
+**How to add things**
+- *Unit*: a row in `army.gd` (stats, price, description), its model in `armory.gd` or `men.gd`, then models and icons for the three
+  looks, rule tests, `godot --headless --path . -s tools/guide.gd` for the new list.
+- *Map*: a plan in `map_plans.gd` (one share, it is turned around the centre so every start is equal), check `test=gen maps=NAME`, write
+  it with `godot --headless --path . -- test=bake maps=NAME`.
+- *Text*: write it in English in the code; `words.gd` holds the translations.
+
+## 6. Commands (Linux, from the project folder)
+| Command | Use |
+|---|---|
+| `tools/setup.sh` | Models and icons after cloning |
+| `tools/cloud.sh check` | Does everything compile |
+| `tools/cloud.sh test "test=stress mins=1 map=front"` | Rule tests plus any extra runs, side by side |
+| `tools/cloud.sh lan 8 25 100 metropolis` | Eight copies in one network battle; "missing 0 extra 0" is good |
+| `T=130 LINES_MAX=120 tools/cloud.sh pic OUT test=input` | Real clicks and keys on a hidden screen |
+| `tools/cloud.sh pic OUT test=shots list=base,town,fight,fpv,air,sea,menu map= season= time= q=0..3` | Pictures |
+| `tools/cloud.sh models LOOK [names]`, `tools/cloud.sh icons LOOK` | After changing a model; looks green_summer, desert_summer, green_winter |
+| `godot --headless --path . -- test=match seed=3 mins=8 a=usa b=uz` | Computer against computer |
+| `... test=gen maps=all`, `test=where`, `test=hitch`, `test=perf` | Maps fair, time of a rule step, late loading (must be 0), cost of a frame |
+| `tools/release.sh OUT v6` | Windows app and zip |
+| `tools/wine_check.sh OUT/Dustline.exe` | Starts the real app from an empty folder |
+
+`tools/c.sh, t.sh, p.sh, run.sh, lan.sh, bake.sh, models.sh` are the older versions for a Windows PC with fixed `D:/` paths.
+Ultra in the cloud needs `apt-get install mesa-vulkan-drivers`; it draws in software: good for the look and for comparing, not for real fps.
+
+## 7. Sending a new version
+Commit > `tools/cloud.sh test` > raise the version in `HOW-TO-PLAY.txt` and `VER` in `net.gd` if needed > `tools/release.sh` >
+`tools/wine_check.sh` must print `SELFCHECK ok` > send the zip (about 280 MB) with three or four lines: what is new, what was not
+tested > push. Windows may warn about an unknown publisher, because the app is not signed; tell the player: More info > Run anyway.
+
+## 8. What was tested
+Checked on version 5, 25 December: all rule tests; 20 of 20 new maps; network battle of 8 copies on one machine; click test; full
+armies on four large maps; the Windows app under Wine with both renderers. A rule step takes about 9 ms with 432 units (33 ms are
+available). The frame cost in software fell from 3565 to 1755 ms, at full instead of 77 % resolution.
+
+**Never tested:** a real GTX 1650 or any gaming card; two real PCs in a network; how sounds and voices feel to a listener; long
+battles by a person; every sub-army for balance (only the four countries, in 24 computer matches).
+
+## 9. Traps
+- One-line GDScript: `if X: a; b` puts `b` inside the `if`; `else` belongs to the innermost `if`. `tools/trap.py` finds some.
+- Most files have CRLF line ends.
+- New kinds of data files must be added to `include_filter` in `export_presets.cfg`, or the Windows app closes itself at start.
+- Export with the forward_plus renderer and a screen (`release.sh` does), or the ready-made shaders are missing and the first battle stutters.
+- SSAO, SSIL, SSR and FSR2 make the card draw the whole scene two or three times. Weak cards must not get them (`steady.gd`).
+- Two events with the same name in `World.apply`: only the first runs.
+- Do not change `Engine.time_scale` without raising `physics_ticks_per_second` equally.
+- The renderer switch restarts the game; the variable `DUSTLINE_AGAIN` prevents an endless loop.
+- YouTube videos cannot be played from the cloud (sign-in). Say so; do not pretend to have watched them.
+- Machine: 4 cores, 15 GB. Run tests side by side, but no more than about eight.
+
+## 10. What is next
+1. **The player's report on version 5**, above all speed. Tune the tables in `steady.gd` with the `SPEED` line.
+2. **Original maps.** EA has published Zero Hour's map files under the GPL (`ZERO-HOUR.md`; earlier we told the player they were
+   not available, that was wrong). Write an importer: unpack, read heights, starts, supplies, roads, bridges, trees and houses,
+   turn them into Dustline's map format with our own ground and models. 61 maps. Wait for the player's yes. Credit them.
+3. **English voices.** Good voices: tank, droneop, heli, hq, jet, gun, rpg, digger; sea and field in part. Still robotic: rifle, truck,
+   arty, aa. `python3 tools/snd/gemini_voices.py rifle en --put`, one character at a time; the free daily allowance is small. The key
+   is a network secret of the cloud environment. The session that made version 5 has a one-time task for this on 25 December, 08:37 UTC:
+   look at the git log before doing it twice.
+4. From the comparison with the original: neutral buildings to capture (oil, hospital, repair), saving a battle, a challenge
+   mode against sub-army commanders, missions, replays.
+5. Balance of the twelve sub-armies one by one.
+6. Russian and Uzbek: missing texts (`test=lang lang=ru`) and voices.
+7. Open question to the player: may the old app in the `release` branch be deleted?
+
+## 11. Message to start the new session with
+> Continue my game Dustline. Repository dostondevop/dustline, branch master-2j11ju. First read CLAUDE.md and docs/HANDOVER.md
+> completely, then run tools/setup.sh and the checks, tell me briefly what state the game is in, and continue with section 10.

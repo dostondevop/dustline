@@ -1,7 +1,7 @@
-# State
+# State: older notes and measurements
+**Start with HANDOVER.md; where the two differ, HANDOVER.md is right.**
 Updated 2026-12-24.
 - Route B: new game, original code and models, Godot 4.8. Working title Dustline. User's answers: REQUEST.md. Spec: GAME-SPEC.md. Plan: PLAN.md.
-- Version 2 is in `game/` (git, local only). Release: `release/Dustline.exe`.
 - Open: does the user own Zero Hour? The installed copy is a repack. Its .exe and .big files were never opened.
 - The work now happens in the cloud on branch `master-2j11ju`. The `release` branch holds the older app.
 - Version 4 (24 Dec 2026): four countries with three sub-armies each, all original (army.gd, skills.gd; list in ARMIES.md made by `godot --headless --path . -s tools/guide.gd`). EA's factions are not copied: user was told. English only for now; Russian and Uzbek texts stay in words.gd for later.
@@ -17,7 +17,7 @@ Updated 2026-12-24.
 - Ideas from those: map view with coloured areas, front line, town names and unit signs; supply drops; forward outposts; medics; research; bases with tents, arched metal sheds, sandbag yards, dishes, and wheel tracks on dirt roads.
 - Not tested: High/Ultra on a real gaming card, network play between two real PCs, how the sounds feel to a listener.
 
-## Commands (from D:\zero-hour, Git Bash)
+## Commands (old, on the Windows PC in D:\zero-hour, Git Bash)
 - `bash c.sh` compile check. `bash t.sh "test=stress mins=1 map=front" "test=match seed=3 mins=8"` rules + given runs in parallel.
 - `LEAVER=3 bash lan.sh 8 25 100 front` eight separate copies on this PC, player 3 leaves.
 - `LINES_MAX=300 T=60 bash p.sh test=input` real clicks and keys, off the screen. run.sh cuts output after LINES_MAX (45) lines and that ends the game.
