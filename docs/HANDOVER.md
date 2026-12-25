@@ -7,7 +7,7 @@ power; generated), `HOW-TO-PLAY.txt` (for the player), `REQUEST.md` (what the pl
 radio line with directions), `GAME-SPEC.md` and `PLAN.md` (first design of versions 1 and 2, partly out of date), `../CREDITS.md`.
 
 ## 1. Start here
-1. Repository `dostondevop/dustline`, branch **`master-2j11ju`** (not `master`, not `release`: that one holds an old app).
+1. Repository `dostondevop/dustline`, branch **`master`**: the only one to pull from and push to, for every session (the player's decision, 25 December). `master-2j11ju` is merged into it and no longer used; `local-tactics` was moved over by hand (see "After version 5"); `release` holds an old app.
 2. Needs Godot **4.8 stable** as `godot`, its Windows export templates, `xvfb`. The cloud environment "dustline" installs Godot by itself.
 3. `tools/setup.sh` once: builds the models (about 180 MB, not in git) and the button pictures. About 6 minutes.
 4. `tools/cloud.sh check` (compiles everything, must say bad=0), `tools/cloud.sh test` (rule tests, all bad=0).
@@ -15,7 +15,7 @@ radio line with directions), `GAME-SPEC.md` and `PLAN.md` (first design of versi
 6. Read sections 3 (rules) and 9 (traps), then take the next task from section 10.
 
 ### Two sessions at once: who is working on what
-Pull before you start and before you push, commit small, never force-push. Write here what you are changing; remove it when pushed.
+All sessions work on `master`. `git pull --rebase origin master` before you start and again before you push, commit small, never force-push. Write here what you are changing; remove it when pushed.
 - Cloud session, 25 December: 6.5 is finished (wounds, rescue, medical tent, wooden houses); nothing half done. Next: ambulance, drones, following `VIDEO-NOTES.md` section F.
 
 ## 2. What the game is
@@ -56,7 +56,7 @@ saltsea, works, delta, border, silk, pines; 6 sixwinds, longvalley; 8 front, rin
 - Ask before accounts, payments, publishing or anything new sent to outside services. Never turn on billing.
 - Never ask for a key in the chat and never print or store one.
 - Work on the player's computer must never move the real mouse, take the focus or make sound.
-- Commit to `master-2j11ju`. No pull request unless asked.
+- Commit to `master`. No pull request unless asked.
 - Short, plain answers. Say honestly what was and was not tested. The player usually tests on a real PC and reports back.
 
 ## 4. What was done
@@ -203,5 +203,5 @@ two real PCs, how often men survive in a long battle by a person.
 7. Open question to the player: may the old app in the `release` branch be deleted?
 
 ## 11. Message to start the new session with
-> Continue my game Dustline. Repository dostondevop/dustline, branch master-2j11ju. First read CLAUDE.md and docs/HANDOVER.md
+> Continue my game Dustline. Repository dostondevop/dustline, branch master. First read CLAUDE.md and docs/HANDOVER.md
 > completely, then run tools/setup.sh and the checks, tell me briefly what state the game is in, and continue with section 10.

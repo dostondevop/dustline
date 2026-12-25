@@ -3,7 +3,7 @@
 Updated 2026-12-24.
 - Route B: new game, original code and models, Godot 4.8. Working title Dustline. User's answers: REQUEST.md. Spec: GAME-SPEC.md. Plan: PLAN.md.
 - Open: does the user own Zero Hour? The installed copy is a repack. Its .exe and .big files were never opened.
-- The work now happens in the cloud on branch `master-2j11ju`. The `release` branch holds the older app.
+- The work now happens on branch `master`, in the cloud and on the player's PC. The `release` branch holds the older app.
 - Version 4 (24 Dec 2026): four countries with three sub-armies each, all original (army.gd, skills.gd; list in ARMIES.md made by `godot --headless --path . -s tools/guide.gd`). EA's factions are not copied: user was told. English only for now; Russian and Uzbek texts stay in words.gd for later.
 - New in version 4: medics and bleeding (unit.gd `_bleed`, `rise`), field works (trenches, bunkers, wire, mines, nets), FPV and scout drones with jammers, tactical pause on Space, soldiers from real motion recordings (men.gd, tools/men), frame-rate keeper (steady.gd), wheels and tracks that follow the ground, grass and trees that react to weight, rotors and blasts.
 - Balance check: 24 computer matches of 20 minutes between the countries, most even; sub-armies are not measured one by one. Tool: `test=match a=usa b=uz`.
