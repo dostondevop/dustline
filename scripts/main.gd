@@ -31,7 +31,8 @@ func clear() -> void:
 func start(c: Dictionary) -> void:
 	clear(); var sh := cover("Loading %s" % Maps.def(c.map).name); for i in 3: await get_tree().process_frame
 	play = Play.new(); add_child(play); play.setup(c); var here := play; var k: String = play.w.land.biome + c.season
-	if not Cfg.headless and true:
+	if not Cfg.headless:
+		await Art.warm(here.w); if not is_instance_valid(here): return
 		if Icons.tex.get("w") != k: Icons.tex.clear()
 		var me: P = play.w.players[play.w.me]; var need: Array = me.d.units.keys() + Army.FIELD + ["drone"]
 		for b in me.d.buildings: if not Army.FIELD.has(b): need.append(b + "@" + Models.look_of(b, me.d.of))

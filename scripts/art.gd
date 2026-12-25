@@ -96,8 +96,29 @@ static func get_model(n: String, lod := 0) -> Dictionary:
 static func look_key(n: String) -> String:
 	if n.begins_with("leaf") or n in ["bush", "reed", "pine"]: return biome + "_" + season
 	return "winter" if winter else biome
-static func _load(f: String) -> Dictionary:
-	var h := FileAccess.open_compressed(f, FileAccess.READ, FileAccess.COMPRESSION_ZSTD); var o: Dictionary = h.get_var(); var out := {}
+static func _read(f: String) -> Dictionary: var h := FileAccess.open_compressed(f, FileAccess.READ, FileAccess.COMPRESSION_ZSTD); return h.get_var()
+
+## Everything the armies of this battle can bring, read behind the loading screen on all processor cores, so nothing has to be fetched in the middle of a fight.
+static func warm(w: World) -> void:
+	var names := {}
+	for n in ["drone", "plane", "bomb", "flag", "supply", "jet", "net", "junk0", "junk1", "junk2", "junk3", "junk4", "ruin_factory"]: names[n] = true
+	for p in w.players:
+		if not p.on: continue
+		for u in p.d.units: names[p.d.units[u].get("mdl", u)] = true
+		for b in p.d.buildings.keys() + Army.FIELD: names[Models.look_of(b, p.d.of)] = true; names["ruin_" + b] = true
+	for e in w.ents: if e.is_b: names[e.mdl] = true; names["ruin_" + e.kind] = true
+	var need := []; for n in names: for l in 2: var key := "%s_%d" % [n, l]; var f := "res://models/%s/%s.mdl" % [look_key(n), key]; if not cache.has(key) and FileAccess.file_exists(f): need.append([key, f, {}])
+	if need.is_empty(): return
+	var job := WorkerThreadPool.add_group_task(func(i: int): need[i][2] = _read(need[i][1]), need.size(), -1, true)
+	while not WorkerThreadPool.is_group_task_completed(job): await w.get_tree().process_frame
+	WorkerThreadPool.wait_for_group_task_completion(job); var t := Time.get_ticks_msec()
+	for q in need:
+		if not cache.has(q[0]): cache[q[0]] = _mesh(q[2])
+		if Time.get_ticks_msec() - t > 30: await w.get_tree().process_frame; t = Time.get_ticks_msec()
+
+static func _load(f: String) -> Dictionary: return _mesh(_read(f))
+static func _mesh(o: Dictionary) -> Dictionary:
+	var out := {}
 	for k in o:
 		if not o[k] is Array: out[k] = o[k]; continue
 		var m := ArrayMesh.new(); out[k] = m
