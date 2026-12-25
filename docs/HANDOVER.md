@@ -14,6 +14,11 @@ radio line with directions), `GAME-SPEC.md` and `PLAN.md` (first design of versi
 5. Look at it: `tools/cloud.sh pic OUT test=shots list=base,fight map=river q=1`.
 6. Read sections 3 (rules) and 9 (traps), then take the next task from section 10.
 
+### Two sessions at once: who is working on what
+Pull before you start and before you push, commit small, never force-push. Write here what you are changing; remove it when pushed.
+- **Cloud session, 25 December:** adding Zero Hour's original maps. Changing `maps.gd`, `map_plans.gd`, the map page in `menu.gd`, bridge
+  height in `terrain.gd`, `maps/`, `tests/gen.gd`, `tests/bake.gd`, `VER` in `net.gd`, `CREDITS.md`. Please leave these alone until this line is gone.
+
 ## 2. What the game is
 Dustline (working title) is a real-time strategy game about a modern war: collect supplies, build a base, train an army, take
 towns, destroy the enemy. It is a new game with its own code, models and maps, made in Godot. The way it plays follows *C&C
