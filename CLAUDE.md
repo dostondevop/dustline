@@ -6,6 +6,6 @@ player wants, what is done, rules, commands, traps, next tasks. Reference about 
 - Release: `tools/release.sh OUT v6`, then `tools/wine_check.sh OUT/Dustline.exe`. Never send an app that was not started this way.
 - `if X: a; b` on one line puts everything after the colon inside the `if`. `else` binds to the innermost `if`.
 - Most files have CRLF line ends: keep them.
-- Never put keys, names, e-mail addresses or files from other games into this repository.
+- Never put keys, names, e-mail addresses or files from other games into this repository. Only exception: the maps EA published under the GPL (`maps/zh_*`).
 - Talk to the player in short, plain English. Say honestly what was not tested.
 - Keep `docs/HANDOVER.md` true when something changes.

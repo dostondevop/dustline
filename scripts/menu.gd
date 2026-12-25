@@ -64,18 +64,24 @@ func _maps(v: Control, id: String, season: String, tod: String, f: Callable, peo
 	var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 16); v.add_child(h); var pic := TextureRect.new(); pic.texture = ImageTexture.create_from_image(Maps.preview(id, season)); pic.custom_minimum_size = Vector2(250, 250); pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; pic.size_flags_vertical = Control.SIZE_SHRINK_BEGIN; h.add_child(pic)
 	var starts: Array = Maps.all(Maps.def(id), "starts"); pic.draw.connect(func(): for s in starts: pic.draw_circle((s / Maps.def(id).half * 0.5 + Vector2(0.5, 0.5)) * 250.0, 6, Color.BLACK); pic.draw_circle((s / Maps.def(id).half * 0.5 + Vector2(0.5, 0.5)) * 250.0, 4.5, UI.GOLD))
 	var r := VBoxContainer.new(); r.add_theme_constant_override("separation", 8); h.add_child(r); var g := GridContainer.new(); g.columns = 4; r.add_child(g)
-	var gen := MapGen.is_gen(id); if gen: _gen(r, id, f, people)
-	else:
-		var nb := UI.button("Map generator", func(): f.call("map", MapGen.change(MapGen.FIRST, 6, randi() % 100000) if people < 3 else MapGen.name_of([2, 1, 1, 1, 1, 1, randi() % 100000])), 17, 168); nb.add_theme_color_override("font_color", UI.GOLD); g.add_child(nb)
-	if not gen:                                             # first how many armies, then the maps of that size
-		var sizes := [2, 3, 4, 6, 8]; var now: int = Maps.def(id).players; g.columns = 6
+	var gen := MapGen.is_gen(id); var zero := id.begins_with("zh_")            # three kinds: our maps, the original ones, invented ones
+	for i in 3:
+		var b := UI.button(["Dustline maps", "Original maps", "Map generator"][i], _map_kind.bind(i, f, people), 18, 200); b.toggle_mode = true; b.set_pressed_no_signal(i == (2 if gen else int(zero))); b.add_theme_color_override("font_color", UI.GOLD); g.add_child(b)
+	if gen: _gen(r, id, f, people)
+	else:                                                   # first how many armies, then the maps of that size
+		var sizes := [2, 3, 4, 5, 6, 8] if zero else [2, 3, 4, 6, 8]; var now: int = Maps.def(id).players; g = GridContainer.new(); g.columns = 6; r.add_child(g)
 		for n in sizes:
-			var l2 := Maps.DEFS.keys().filter(func(q): return Maps.DEFS[q].players == n); var b := UI.button(Lang.f("%d armies", n), f.bind("map", l2[0]), 17, 110); b.toggle_mode = true; b.set_pressed_no_signal(n == now); b.disabled = n < people; g.add_child(b)
+			var l2 := Maps.DEFS.keys().filter(func(q): return Maps.DEFS[q].players == n and q.begins_with("zh_") == zero); var b := UI.button(Lang.f("%d armies", n), f.bind("map", l2[0]), 17, 110); b.toggle_mode = true; b.set_pressed_no_signal(n == now); b.disabled = n < people; g.add_child(b)
 		var g2 := GridContainer.new(); g2.columns = 5; r.add_child(g2)
-		for k in Maps.DEFS: if Maps.DEFS[k].players == now: var b := UI.button(Maps.DEFS[k].name, f.bind("map", k), 17, 136); b.toggle_mode = true; b.set_pressed_no_signal(k == id); g2.add_child(b)
+		for k in Maps.DEFS: if Maps.DEFS[k].players == now and k.begins_with("zh_") == zero: var b := UI.button(Maps.DEFS[k].name, f.bind("map", k), 17, 136); b.toggle_mode = true; b.set_pressed_no_signal(k == id); g2.add_child(b)
 	if not gen: r.add_child(UI.label(Maps.def(id).about, 18, UI.DIM))
 	_pick(_row(r, "Season"), ["Spring", "Summer", "Autumn", "Winter"], SE.find(season), func(i): f.call("season", SE[i])); _pick(_row(r, "Time"), TN, TI.find(tod), func(i): f.call("time", TI[i]), 104)
 	var l := UI.label(Lang.t(Seasons.RULES[season].text) + ("  " + Lang.t("Night: units see less far. Lamps are on near your own buildings and off everywhere else.") if tod == "night" else ""), 17, UI.GOLD); l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; l.custom_minimum_size = Vector2(690, 48); r.add_child(l)
+
+func _map_kind(i: int, f: Callable, people: int) -> void:
+	if i == 2: f.call("map", MapGen.change(MapGen.FIRST, 6, randi() % 100000) if people < 3 else MapGen.name_of([2, 1, 1, 1, 1, 1, randi() % 100000]))
+	elif i == 1: f.call("map", "zh_tournament_desert" if people < 3 else ("zh_golden_oasis" if people < 5 else "zh_whiteout"))
+	else: f.call("map", "river" if people < 3 else ("cross" if people < 5 else "front"))
 
 ## Choices for an invented map. Every choice gives a new sketch at once.
 func _gen(r: Control, id: String, f: Callable, people: int) -> void:
@@ -84,7 +90,7 @@ func _gen(r: Control, id: String, f: Callable, people: int) -> void:
 		var h := _row(r, MapGen.ROW[k[i]]); _pick(h, MapGen.OPT[k[i]], o[i], func(v): f.call("map", MapGen.change(id, i, v)), 118)
 		if i == 0: for b in h.get_children(): if b is Button and int(b.text) < people: b.disabled = true
 	var z := _row(r, "Number"); var e := LineEdit.new(); e.text = str(o[6]); e.max_length = 5; e.custom_minimum_size = Vector2(118, 38); e.text_submitted.connect(func(t): f.call("map", MapGen.change(id, 6, clampi(int(t), 0, 99999)))); z.add_child(e)
-	z.add_child(UI.button("Another map", func(): f.call("map", MapGen.change(id, 6, randi() % 100000)), 18, 180)); z.add_child(UI.button("Ready-made maps", func(): f.call("map", "river" if people < 3 else ("cross" if people < 5 else "front")), 18, 220))
+	z.add_child(UI.button("Another map", func(): f.call("map", MapGen.change(id, 6, randi() % 100000)), 18, 180))
 
 func _solo(v: Control) -> void:
 	v.add_child(UI.label("Battle", 34)); _maps(v, Cfg.v.map, Cfg.v.season, Cfg.v.time, func(k, x): Cfg.put(k, x); show_page("solo"); look_changed.emit())

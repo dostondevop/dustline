@@ -51,3 +51,4 @@ here is the game and mods app i want the mods be available in the game as option
 # Sixth request (25 Dec 2026)
 - Study the original game from its Steam page and the internet: maps, units and so on. Done: ZERO-HOUR.md.
 - Full documentation, so that another session can catch up and continue. Done: HANDOVER.md, CLAUDE.md, setup and release scripts.
+- "Yes, add the original Zero Hour maps to our game." All 61, from the files EA published. Done in version 6.

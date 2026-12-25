@@ -303,7 +303,7 @@ class Convert:
     def run(s, out):
         s.heights(); s.roads(); s.spans(); s.places(); s.rim(); good = s.connect(); s.order(); s.paint(); s.things(); good &= s.connect()
         v = lambda p: [round(float(p[0]), 2), round(float(p[1]), 2)]; far = min(np.hypot(*(a - b)) for i, a in enumerate(s.starts) for b in s.starts[:i])
-        about = "Original battlefield of Zero Hour. %d supply places, %d towns to take%s%s." % (len(s.dumps), len(s.towns), ", a sea for ships" if s.sea else ", water" if s.wet.any() else "", ". Made for winter" if s.snow else "")
+        about = "Battlefield of the original game. %d supply places, %d towns to take%s%s." % (len(s.dumps), len(s.towns), ", a sea for ships" if s.sea else ", water" if s.wet.any() else "", ". Made for winter" if s.snow else "")
         d = {"id": s.id, "name": s.name, "src": s.src, "about": about, "half": s.half, "gn": s.gn, "sn": s.sn, "biome": s.biome, "snow": s.snow, "water": bool(s.wet.any()), "sea": bool(s.sea), "starts": [v(p) for p in s.starts], "dumps": [v(p) for p in s.dumps], "towns": [v(p) for p in s.towns],
              "houses": [{"p": v(h["p"]), "kind": h["kind"], "rot": h["rot"], "r": h["r"]} for h in s.houses], "bridges": [{"p": v(b["p"]), "along": [float(q) for q in b["along"]], "len": b["len"], "wide": b["wide"], "y": round(b["y"], 3)} for b in s.bridges], "props": s.props}
         json.dump(d, open(f"{out}/{s.id}.json", "w")); open(f"{out}/{s.id}.raw", "wb").write((np.round(s.y * 64) / 64).astype("<f4").tobytes() + s.s1.tobytes() + s.s2.tobytes())

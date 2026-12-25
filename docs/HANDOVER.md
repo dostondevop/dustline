@@ -16,8 +16,7 @@ radio line with directions), `GAME-SPEC.md` and `PLAN.md` (first design of versi
 
 ### Two sessions at once: who is working on what
 Pull before you start and before you push, commit small, never force-push. Write here what you are changing; remove it when pushed.
-- **Cloud session, 25 December:** adding Zero Hour's original maps. Changing `maps.gd`, `map_plans.gd`, the map page in `menu.gd`, bridge
-  height in `terrain.gd`, `maps/`, `tests/gen.gd`, `tests/bake.gd`, `VER` in `net.gd`, `CREDITS.md`. Please leave these alone until this line is gone.
+- (nobody at the moment)
 
 ## 2. What the game is
 Dustline (working title) is a real-time strategy game about a modern war: collect supplies, build a base, train an army, take
@@ -26,7 +25,7 @@ Generals: Zero Hour*; the look aims at *Defilade*: tilted camera, low sun, long 
 
 - 4 countries (USA, China, Nordic Union, Uzbekistan), each plain or as one of 3 sub-armies. Own units, hero, special buildings,
   research, commander powers, one big weapon each. About 19 units a country. All in `ARMIES.md`.
-- 27 maps for 2 to 8 players and a map generator. 4 seasons and day, evening, night on every map, with effects on the rules.
+- 27 own maps, the 61 original Zero Hour maps (converted, names `zh_...`) and a map generator, 2 to 8 players. 4 seasons and day, evening, night on every map, with effects on the rules.
 - Alone against the computer (Easy, Normal, Hard, Brutal) or up to 8 people on a local network.
 - FPV drones that you fly yourself, scouts, jammers, nets; wounded soldiers, medics, medical tent, rescue helicopter; trenches,
   bunkers, wire, mines, tank traps; soldiers in houses and natural cover; capturing buildings; ships; aircraft; smoke.
@@ -109,6 +108,10 @@ Data files: `maps/*.map` and `*.pre` (made from the plans), `models/` (made by t
   looks, rule tests, `godot --headless --path . -s tools/guide.gd` for the new list.
 - *Map*: a plan in `map_plans.gd` (one share, it is turned around the centre so every start is equal), check `test=gen maps=NAME`, write
   it with `godot --headless --path . -- test=bake maps=NAME`.
+- *Original maps*: `tools/zh_read.py` reads EA's file, `tools/zh_maps.py EA_FOLDER OUT` converts (`PART=i/4`), `test=zh_bake from=OUT part=i/4` writes
+  `maps/zh_*`, `test=zh_bake from=OUT list=1` writes `scripts/map_zero.gd`. All 61 take about a minute. Do not edit the results by hand. EA's files come from
+  github.com/electronicarts/CnC_Modding_Support. Longest side fits into 560 m, so the 16 biggest are drawn smaller (scale 0.64 to 0.99). A
+  bridge may have its own height `y`; high ones block their sides, because our ground has one level only: nobody passes under a bridge.
 - *Text*: write it in English in the code; `words.gd` holds the translations.
 
 ## 6. Commands (Linux, from the project folder)
@@ -145,6 +148,10 @@ battles by a person; every sub-army for balance (only the four countries, in 24 
 This handover itself was tried on 25 December from a fresh copy: `setup.sh` (5.5 minutes, same models), `check` and all rule tests
 bad=0, `release.sh` (half a minute), `wine_check.sh` (under 2 minutes) `SELFCHECK ok` with the OpenGL renderer.
 
+Version 6 (original maps), 25 December: all 61 pass `test=gen` and the reach test (`test=rules part=30..33`); computer battles on 4 of them, full
+armies on Whiteout and Tournament City (step 5 to 9 ms), a network battle of 4 copies on Golden Oasis, pictures of 5. **Not** looked at one by one
+in the game: the other 56. Balance between start places is as in the original, not measured.
+
 ## 9. Traps
 - One-line GDScript: `if X: a; b` puts `b` inside the `if`; `else` belongs to the innermost `if`. `tools/trap.py` finds some.
 - Most files have CRLF line ends.
@@ -159,9 +166,7 @@ bad=0, `release.sh` (half a minute), `wine_check.sh` (under 2 minutes) `SELFCHEC
 
 ## 10. What is next
 1. **The player's report on version 5**, above all speed. Tune the tables in `steady.gd` with the `SPEED` line.
-2. **Original maps.** EA has published Zero Hour's map files under the GPL (`ZERO-HOUR.md`; earlier we told the player they were
-   not available, that was wrong). Write an importer: unpack, read heights, starts, supplies, roads, bridges, trees and houses,
-   turn them into Dustline's map format with our own ground and models. 61 maps. Wait for the player's yes. Credit them.
+2. **Original maps.** Done in version 6. Ask how they feel. Possible later: the tech buildings (oil, hospital) instead of towns.
 3. **English voices.** Good voices: tank, droneop, heli, hq, jet, gun, rpg, digger; sea and field in part. Still robotic: rifle, truck,
    arty, aa. `python3 tools/snd/gemini_voices.py rifle en --put`, one character at a time; the free daily allowance is small. The key
    is a network secret of the cloud environment. The session that made version 5 has a one-time task for this on 25 December, 08:37 UTC:

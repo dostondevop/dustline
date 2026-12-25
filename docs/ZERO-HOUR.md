@@ -83,7 +83,7 @@ warehouses, tech buildings, roads, bridges, trees and civil buildings with place
 |---|---|---|
 | Armies | 3 sides, 12 armies | 4 countries, 12 sub-armies plus the 4 plain ones, all of our own design |
 | Units | About 55 in the table above | 64 different, 19 or 20 for each country |
-| Maps | 61 in the files | 27 of our own and a map generator |
+| Maps | 61 in the files | the same 61 converted, 27 of our own and a map generator |
 | Heroes, superweapons, commander powers, research | yes | yes, own ones |
 | Capturing buildings, garrisons | yes | yes, also trenches and natural cover |
 | Tunnels, hijacking, stealth army | yes | hiding units only |

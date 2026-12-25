@@ -29,6 +29,7 @@ func _ready() -> void:
 	if part < 2: battle()
 	if part == 0 or part == 2: seasons()
 	if part == 0 or part == 3: shelter(); eight()
+	if part >= 30 and part < 34: reach(Maps.DEFS.keys().filter(func(q): return q.begins_with("zh_")).filter(func(q): return absi(hash(q)) % 4 == part - 30))
 	if part >= 40: armies(Army.COUNTRIES.keys()[part - 40])
 	if part == 5: care()
 	if part == 0 or part == 6: tactics()
@@ -178,12 +179,14 @@ func shelter() -> void:
 	wa.give("attack", Vector2.INF, wb); run(30); t("drives round to get a clear shot", not is_instance_valid(wb) or wb.dead or wb.hp < wb.maxhp, [wa.p2, wb.p2, hw.p2] if is_instance_valid(wb) else 0)
 	clear_units()
 
-func eight() -> void:
-	for id in Maps.DEFS:
+func reach(ids: Array) -> void:                            # parts 30 to 33: the original maps
+	for id in ids:
 		at(id); var pl: Array = w.players.filter(func(p): return p.on); var bad_path := 0
 		for q in Maps.DEFS[id].players:
 			var c := w.land.path(w.players[0].home + Vector2(12, 12), Maps.all(Maps.DEFS[id], "starts")[q] + Vector2(12, 12)) if q > 0 else PackedVector2Array([Vector2.ZERO]); if c.is_empty(): bad_path += 1
 		t("all bases reachable on " + id, bad_path == 0 and pl.size() == 2, [bad_path, pl.size()])
+func eight() -> void:
+	reach(Maps.DEFS.keys().filter(func(q): return not q.begins_with("zh_")))
 	# eight players, two teams: allies do not shoot, one team wins together
 	w.free(); w = World.new(); add_child(w); w.set_physics_process(false); var c := World.duel("ring", "summer", "day", 1, 0)
 	for i in c.players.size(): c.players[i].on = true; c.players[i].ai = false; c.players[i].side = i % 2

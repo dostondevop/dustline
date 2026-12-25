@@ -215,7 +215,7 @@ func _nav(water: bool) -> void:
 				elif maxf(absf(ground(p.x + 1.6, p.y) - ground(p.x - 1.6, p.y)), absf(ground(p.x, p.y + 1.6) - ground(p.x, p.y - 1.6))) > 2.3: solid = true
 			elif b and not solid:
 				solid = y < wade and not on_bridge(p.x, p.y) and not ice
-				if not solid and bridges[brid[j * ncell + i] - 1].has("y") and not on_bridge(p.x, p.y): solid = maxf(absf(ground(p.x + 1.6, p.y) - ground(p.x - 1.6, p.y)), absf(ground(p.x, p.y + 1.6) - ground(p.x, p.y - 1.6))) > 2.3
+				if not solid and bridges[brid[j * ncell + i] - 1].has("y") and not on_bridge(p.x, p.y): solid = maxf(absf(ground(p.x + 1.6, p.y) - ground(p.x - 1.6, p.y)), absf(ground(p.x, p.y + 1.6) - ground(p.x, p.y - 1.6))) > 2.3 or bridges[brid[j * ncell + i] - 1].y - y > 2.3       # nobody climbs a high bridge from the side
 			if solid: nav.set_point_solid(c)
 			if has_sea and (edge or y > WATER - 2.0): sea.set_point_solid(c)
 	if has_sea:                                                 # keep big hulls off the banks and bridge piers

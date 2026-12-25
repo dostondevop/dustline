@@ -2,7 +2,7 @@ extends Node
 ## Pictures of the real game. args: map= season= time= q= pre= list=base,close,town,fight,...  cap=max fps while waiting
 var main: Node
 var P0: Play
-var a := {"nat": "usa", "map": "river", "season": "summer", "time": "day", "q": "1", "pre": "", "list": "base,close,town,fight", "scale": "1.0", "out": "D:/zero-hour/shots/"}
+var a := {"nat": "usa", "map": "river", "season": "summer", "time": "day", "q": "1", "pre": "", "at": "0,0", "list": "base,close,town,fight", "scale": "1.0", "out": "D:/zero-hour/shots/"}
 func snap(n: String) -> void:
 	await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_jpg("%s%s%s.jpg" % [a.out, a.pre, n], 0.9)
 func wait(s: float) -> void:                             # nothing is drawn while time passes, so slow machines still see the whole battle
@@ -61,6 +61,7 @@ func _ready() -> void:
 		for i in 4: w.add_building("works%d" % i, World.NOBODY, tn + Vector2(-13 + (i % 2) * 27, -9 + (i / 2) * 20), 0.0, true)
 		for e in w.ents: if e is Building and e.civ and not e.kind.begins_with("works") and e.p2.distance_to(tn) < 38.0: e.hide()
 		await view("works", tn, 62.0, 1.5)
+	if "spot" in list: await view("spot", Vector2(float(a.at.get_slice(",", 0)), float(a.at.get_slice(",", 1))), 95.0)
 	if "water" in list: var q := Vector2.ZERO; await view("water", q, 80.0)
 	if "nation" in list:                                   # one country: its whole base, then its whole army
 		var ad: Dictionary = Army.KIT[a.nat]; var fr := b + Vector2(0, 46)

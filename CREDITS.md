@@ -1,5 +1,11 @@
 # Credits
-The code, 3D models and maps in this game were made for it. No files from any other game are included.
+The code, 3D models and 27 of the maps were made for this game.
+
+## The 61 original maps
+The battlefields under "Original maps" are changed versions of map files that Electronic Arts Inc. published under the GNU GPL v3 with
+additional terms: https://github.com/ElectronicArts/CnC_Modding_Support. Only the layout was used; ground, buildings and models are our own.
+Full licence and list of changes: MAPS-LICENSE.txt next to the game (maps/ZERO-HOUR-LICENSE.md in the project).
+This game is not made, supported or endorsed by Electronic Arts. No other file from any other game is included.
 
 ## Outside material, all CC0 (public domain)
 - Ground and wall photos: Poly Haven, https://polyhaven.com
