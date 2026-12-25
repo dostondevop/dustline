@@ -15,11 +15,13 @@ if not exist "project\models\green" goto missing
 echo        project, models and Godot: ok
 echo  [2/4] The game as an app
 if exist "app\Dustline.exe" goto appok
-for %%Z in ("%~dp0Dustline-v*.zip" "%~dp0..\Dustline-v*.zip" "%DL%\Dustline-v*.zip") do if exist "%%~fZ" set "APP=%%~fZ"
+call :find "%DL%"
+call :find "%~dp0.."
+call :find "."
 if not defined APP goto noapp
 if not exist app mkdir app
 echo        unpacking "%APP%"
-tar -xf "%APP%" -C app
+call :unzip "%APP%" app
 if not exist "app\Dustline.exe" goto noapp
 :appok
 echo        app: ok
@@ -41,11 +43,25 @@ echo.
 echo  READY. Next: double click "2 Play Dustline".
 goto done
 :part2
-for %%Z in ("%~dp0Dustline-laptop-2.zip" "%~dp0..\Dustline-laptop-2.zip" "%DL%\Dustline-laptop-2.zip") do if exist "%%~fZ" (
-	echo        unpacking "%%~fZ", please wait
-	tar -xf "%%~fZ" -C "%~dp0.."
-	exit /b
-)
+call :try "%~dp0Dustline-laptop-2.zip"
+call :try "%~dp0..\Dustline-laptop-2.zip"
+call :try "%DL%\Dustline-laptop-2.zip"
+exit /b
+:try
+if not exist "%~1" exit /b
+if exist "project\models\green" if exist "%G%" exit /b
+echo        unpacking "%~1", please wait
+call :unzip "%~1" ".."
+exit /b
+:find
+for /f "delims=" %%Z in ('dir /b /o:d "%~1\Dustline-v*.zip" 2^>nul') do set "APP=%~1\%%Z"
+exit /b
+:unzip
+if not exist "%SystemRoot%\System32\tar.exe" goto oldzip
+"%SystemRoot%\System32\tar.exe" -xf "%~1" -C "%~2"
+exit /b
+:oldzip
+powershell -NoProfile -Command "Expand-Archive -LiteralPath '%~1' -DestinationPath '%~2' -Force"
 exit /b
 :missing
 echo.
