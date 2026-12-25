@@ -130,7 +130,8 @@ func pave(p: Vector2, size: Vector2, yaw: float) -> void:
 func _ground() -> void:
 	mat = ShaderMaterial.new(); mat.shader = load("res://shaders/terrain.gdshader"); var k := Seasons.look(biome, season)
 	mat.set_shader_parameter("splat", stex); mat.set_shader_parameter("splat2", stex2); mat.set_shader_parameter("noise_tex", Art.noise)
-	Art.surface.set_shader_parameter("grid_half", gh); mat.set_shader_parameter("tex_a", Art.ground_a); mat.set_shader_parameter("tex_n", Art.ground_n); mat.set_shader_parameter("grid_half", gh)
+	if Art.surface: Art.surface.set_shader_parameter("grid_half", gh)
+	mat.set_shader_parameter("tex_a", Art.ground_a); mat.set_shader_parameter("tex_n", Art.ground_n); mat.set_shader_parameter("grid_half", gh)
 	mat.set_shader_parameter("lay", Vector4(k.a, k.b, k.veg, k.road)); mat.set_shader_parameter("col_a", k.ca); mat.set_shader_parameter("col_b", k.cb); mat.set_shader_parameter("col_v", k.cv)
 	mat.set_shader_parameter("green", 1.0 if biome == "green" and not winter else 0.0); mat.set_shader_parameter("snow", 1.0 if winter else 0.0); mat.set_shader_parameter("wet", 0.35 if season == "spring" else 0.0)
 	RenderingServer.global_shader_parameter_set("height_tex", htex)
@@ -320,6 +321,9 @@ func _plants(props: Dictionary) -> void:
 						trees.append(td); var g := Vector2i(int(floor(p.x / 8)), int(floor(p.y / 8)))
 						if not tree_grid.has(g): tree_grid[g] = []
 						tree_grid[g].append(td)
+					elif k == "bush":
+						var g2 := Vector2i(int(floor(p.x / 8)), int(floor(p.y / 8))); if not bush_grid.has(g2): bush_grid[g2] = []
+						bush_grid[g2].append({"p": p, "mm": mms, "i": i, "alive": true})
 
 ## Swap near and far models. Called a few times a second.
 func plant_lod(eye: Vector3) -> void:
@@ -351,6 +355,23 @@ func _grass() -> void:
 	var st := m.duplicate() as ShaderMaterial; st.set_shader_parameter("stone", 1.0); st.set_shader_parameter("amount", 0.55 if biome == "desert" else 0.22); st.set_shader_parameter("splat", stex); var sc := Color(0.40, 0.36, 0.30) if biome == "desert" and not winter else Color(0.32, 0.32, 0.31); st.set_shader_parameter("c1", sc); st.set_shader_parameter("c2", sc.lightened(0.18))
 	var sm := MultiMesh.new(); sm.transform_format = MultiMesh.TRANSFORM_3D; sm.use_custom_data = true; sm.mesh = Models.pebble(); sm.instance_count = n / 4; sm.buffer = buf.slice(0, (n / 4) * 16); stones = MultiMeshInstance3D.new(); stones.multimesh = sm; stones.material_override = st; stones.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; stones.custom_aabb = AABB(Vector3(-400, -20, -400), Vector3(800, 60, 800)); stones.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; add_child(stones)
 	grass = MultiMeshInstance3D.new(); grass.multimesh = mm; grass.material_override = m; grass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; grass.custom_aabb = AABB(Vector3(-400, -20, -400), Vector3(800, 60, 800)); grass.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; add_child(grass)
+
+## Builders clear and level the ground first: plants and poles go, the floor is flat, its edge runs out softly.
+var bush_grid := {}
+func level(p: Vector2, size: Vector2, yaw: float) -> void:
+	var h := size * 0.5 + Vector2(0.8, 0.8); var soft := 5.0; var r := h.length() + soft; var y := ground(p.x, p.y)
+	if y < WATER + 0.5: return
+	var a := ((p - Vector2(r, r) + Vector2(gh, gh)) / CELL).floor(); var b := ((p + Vector2(r, r) + Vector2(gh, gh)) / CELL).ceil()
+	for j in range(maxi(1, int(a.y)), mini(gn - 1, int(b.y) + 1)):
+		for i in range(maxi(1, int(a.x)), mini(gn - 1, int(b.x) + 1)):
+			var q := Vector2(i * CELL - gh, j * CELL - gh); var l := (q - p).rotated(yaw).abs() - h; var out := Vector2(maxf(l.x, 0.0), maxf(l.y, 0.0)).length()
+			var k := j * gn + i; if out >= soft or hgt[k] < WATER + 0.4 or cuts.has(k) or (out > 0.0 and nav.is_point_solid(cell(q))): continue
+			hgt[k] = lerpf(y, hgt[k], smoothstep(0.0, soft, out)); himg.set_pixel(i, j, Color(hgt[k], 0, 0))
+	hdirty = true; cdirty = true
+	for g in [tree_grid, bush_grid]:
+		for j in range(int(floor((p.y - r) / 8)), int(floor((p.y + r) / 8)) + 1):
+			for i in range(int(floor((p.x - r) / 8)), int(floor((p.x + r) / 8)) + 1):
+				for t in g.get(Vector2i(i, j), []): if t.alive and (t.p - p).rotated(yaw).abs().x < h.x + 0.6 and (t.p - p).rotated(yaw).abs().y < h.y + 0.6: drop_tree(t)
 
 ## Cut a trench into the ground. The earth banks beside it belong to the model.
 func dig(p: Vector2, size: Vector2, yaw: float, depth := 1.05) -> void:

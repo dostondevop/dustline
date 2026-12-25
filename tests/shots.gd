@@ -79,7 +79,7 @@ func _ready() -> void:
 	if "air" in list:
 		var h := w.add_unit("heli", 0, b + Vector2(-8, 34), 0.5); h.y = h.data.alt; w.add_unit("heli", 0, b + Vector2(12, 40), 0.8); var af: Building = null; for e in w.ents: if e.kind == "airfield": af = e
 		if af: for i in 4: w.add_unit("jet", 0, af.p2 + Vector2(i, 0)).pad = af
-		await view("air", b + Vector2(0, 34), 52.0, 3.0); if af: await view("airfield", af.p2, 48.0, 1.5)
+		await view("air", b + Vector2(0, 34), 52.0, 3.0); if af: await view("airfield", af.p2, 62.0, 1.5)
 	if "fight" in list:
 		var f := tn + Vector2(0, 26); var A := army(0, f + Vector2(0, 26), 0.0, ["tank", "tank", "gun", "tank", "arty", "tank", "rifle", "rifle", "rpg", "rifle", "rifle", "rpg", "rifle", "rifle", "rifle", "rpg", "rifle", "rifle"], 5.0); var B := army(1, f + Vector2(0, -26), PI, ["tank", "gun", "tank", "tank", "gun", "tank", "rifle", "rifle", "rpg", "rifle", "rifle", "rpg", "rifle", "rifle", "rifle", "rpg", "rifle", "rifle"], 5.0)
 		w.refresh(); w.order_move(A, f, true); w.order_move(B, f, true); c.at = f; c.dist = 105.0; c.want = 105.0; await wait(3.5); await fps("fight"); await snap("fight1"); w.players[0].powers["strike"] = 0.0; w.use_power(0, "strike", f + Vector2(4, -18)); await wait(3.0)

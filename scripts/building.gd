@@ -27,6 +27,7 @@ func setup(world: World, k: String, t: int, p: Vector2, yaw := 0.0, ready := fal
 		if ready: finish()
 		else: hp = maxhp * 0.1; body.scale.y = 0.06
 		return
+	if not civ: w.land.level(p, data.size, yaw)
 	w.land.block_rect(p, data.size, yaw, true, 0.6 if civ else 0.8)
 	if not civ: w.land.pave(p, data.size, yaw)
 	var sb := StaticBody3D.new(); sb.collision_layer = 1; sb.collision_mask = 0; var cs := CollisionShape3D.new(); var bx := BoxShape3D.new(); var tall := 3.4 if not data.has("low") else 1.0; bx.size = Vector3(data.size.x * 0.9, tall, data.size.y * 0.9); cs.shape = bx; cs.position.y = tall * 0.5; sb.add_child(cs); add_child(sb)

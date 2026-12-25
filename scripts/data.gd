@@ -63,10 +63,11 @@ const BUILDINGS0 := {
 	"sam": {"name": "Missile site", "cost": 900, "time": 13.0, "hp": 700.0, "power": -2, "size": Vector2(7, 7), "sight": 80.0, "weapon": "sam", "needs": "barracks", "key": "M", "desc": "Shoots down aircraft and drones"},
 	"trench": {"name": "Trench", "cost": 200, "time": 8.0, "hp": 600.0, "power": 0, "size": Vector2(15, 4), "sight": 30.0, "key": "G", "hold": 8, "open": true, "field": true, "desc": "Eight soldiers fight from it, well covered. Vehicles can cross"},
 	"bunker": {"name": "Bunker", "cost": 600, "time": 13.0, "hp": 2200.0, "power": 0, "size": Vector2(8, 7), "sight": 45.0, "needs": "barracks", "key": "F", "hold": 6, "field": true, "desc": "Six soldiers fire from inside thick concrete"},
-	"airfield": {"name": "Airfield", "cost": 1800, "time": 24.0, "hp": 1300.0, "power": -3, "size": Vector2(26, 16), "sight": 50.0, "needs": "factory", "key": "A", "desc": "Helicopters and jets"},
+	"airfield": {"name": "Airfield", "cost": 1800, "time": 24.0, "hp": 1300.0, "power": -3, "size": Vector2(39, 32), "sight": 50.0, "needs": "factory", "key": "A", "desc": "Helicopters and jets"},
 	"yard": {"name": "Shipyard", "cost": 1600, "time": 22.0, "hp": 1500.0, "power": -2, "size": Vector2(16, 14), "sight": 55.0, "needs": "depot", "key": "N", "desc": "Boats and ships. Must stand at deep water"},
 }
 const SEASONS := ["spring", "summer", "autumn", "winter"]
+const BAYS := 6                # jets an airfield can hold
 const MAX_UNITS := 150          # per player, so that eight big armies stay smooth
 const RANKS := [0, 1200, 3200, 6500, 11000]
 const DOWN_TIME := 42.0        # a wounded soldier bleeds this long

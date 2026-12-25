@@ -792,7 +792,7 @@ func can_place(k: String, p: Vector2, yaw: float, team: int) -> bool:
 			var q := p + Vector2(i / 6.0 * (s.x + 2.5), j / 6.0 * (s.y + 2.5)).rotated(-yaw)
 			if land.nav.is_point_solid(land.cell(q)) or land.on_bridge(q.x, q.y): return false
 			var h := land.ground(q.x, q.y); lo = minf(lo, h); hi = maxf(hi, h)
-	if hi - lo > 1.8 or lo < Terrain.WATER + 0.3: return false
+	if hi - lo > (2.0 if s.length() < 30.0 else 3.8) or lo < Terrain.WATER + 0.3: return false
 	if k == "yard" and quay(p) == Vector2.INF: return false
 	for e in near(p, s.length() * 0.5 + 2.0):            # trenches do not block the way, so look for them separately
 		if not (e is Building) or not e.data.has("open"): continue
@@ -834,6 +834,13 @@ func train(b: Building, k: String) -> bool:
 	if d.has("hero") and ents.any(func(e): return e.team == b.team and (e.kind == k or (e is Building and e.queue.has(k)))): say(b.team, "%s is already with you" % d.name); return false
 	if not b.done or d.from != b.kind or b.queue.size() >= 8 or (d.has("needs") and not has(b.team, d.needs)): return false
 	if pl.units >= Data.MAX_UNITS: say(b.team, "Your army is full (%d units)" % Data.MAX_UNITS); return false
+	if d.has("jet"):                                        # every jet needs a place to land
+		var room := 0
+		for e in ents:
+			if e.team != b.team or e.dead: continue
+			if e is Air and e.jet(): room -= 1
+			elif e is Building and e.kind == "airfield" and e.done: room += Data.BAYS - e.queue.filter(func(q): return pl.d.units.get(q, {}).has("jet")).size()
+		if room <= 0: say(b.team, "No free place on the airfield. Build another one"); return false
 	if not pl.pay(d.cost): return false
 	b.queue.append(k); pl.made_one(k); ev(["q", b.id, b.queue, b.qt]); return true
 

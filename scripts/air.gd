@@ -5,6 +5,7 @@ var parked := false
 var ammo := true
 var rearm := 0.0
 var pad: Building
+var bay := -1                  # parking place on that airfield
 var loiter := 0.0
 var rotor := 0.0
 var y := 0.0
@@ -17,6 +18,9 @@ var flaps := Vector2.ZERO        # elevator, aileron
 
 func setup(world: World, k: String, t: int, p: Vector2, yw := 0.0) -> void:
 	super(world, k, t, p, yw); y = world.land.height(p.x, p.y) + 0.4; position.y = y; parked = jet()
+	if parked and not world.puppet:                         # comes out of the hangar straight into its bay
+		pad = _find_pad()
+		if pad and pad.p2.distance_to(p2) < 26.0: p2 = _slot(); rotation.y = _nose(); y = pad.position.y + 0.6; position = Vector3(p2.x, y, p2.y)
 
 func every() -> int: return 1 if not parked else 3
 func mid() -> Vector3: return position
@@ -53,7 +57,7 @@ func tick(dt: float) -> void:
 			if pad == null and scan <= 0.0: scan = 1.0; pad = _find_pad()
 			goal = _slot() if pad else w.players[team].home + Vector2(cos(w.time * 0.7), sin(w.time * 0.7)) * 45.0
 			if pad and p2.distance_to(goal) < 16.0 + speed * 0.25:
-				speed = move_toward(speed, maxf(4.0, p2.distance_to(goal) * 2.2), dt * 60.0); p2 = p2.move_toward(goal, speed * dt); y = move_toward(y, pad.position.y + 0.6, dt * 26.0); rotation.y = rotate_toward(rotation.y, pad.rotation.y, dt * 2.0)
+				speed = move_toward(speed, maxf(4.0, p2.distance_to(goal) * 2.2), dt * 60.0); p2 = p2.move_toward(goal, speed * dt); y = move_toward(y, pad.position.y + 0.6, dt * 26.0); rotation.y = rotate_toward(rotation.y, _nose(), dt * 2.6)
 				if p2.distance_to(goal) < 0.4 and y < pad.position.y + 0.8: parked = true; speed = 0.0; order = "idle"; rearm = (4.5 if data.has("quick") else 9.0) if not ammo else 0.0
 				_place(dt, 0.0); return
 	var to := goal - p2; var err := angle_difference(rotation.y, atan2(-to.x, -to.y)); var turn := clampf(err, -data.turn * dt, data.turn * dt); rotation.y += turn
@@ -64,20 +68,30 @@ func tick(dt: float) -> void:
 func _parked(dt: float) -> void:
 	if pad == null: pad = _find_pad()
 	if pad: hp = minf(maxhp, hp + maxhp * dt / 30.0); rearm -= dt; if rearm <= 0.0: ammo = true
-	if pad and speed == 0.0: p2 = p2.move_toward(_slot(), dt * 5.0); y = pad.position.y + 0.6
+	if pad and speed == 0.0: p2 = p2.move_toward(_slot(), dt * 6.0); rotation.y = rotate_toward(rotation.y, _nose(), dt * 1.5); y = pad.position.y + 0.6
 	elif pad == null: ammo = true
 	if order in ["attack", "move", "amove"] and ammo: parked = false; speed = 3.0; w.snd("jet", p2, -4.0)
 	elif order == "back": order = "idle"
 	_place(dt, 0.0)
 
+## Nearest airfield of our own with a free bay.
 func _find_pad() -> Building:
-	var b: Building = null; var bd := 1e9
-	for e in w.ents: if e.is_b and e.done and e.kind == "airfield" and e.team == team and e.p2.distance_to(p2) < bd: bd = e.p2.distance_to(p2); b = e
+	var b: Building = null; var bd := 1e9; bay = -1
+	for e in w.ents:
+		if not e.is_b or not e.done or e.kind != "airfield" or e.team != team: continue
+		var far: float = e.p2.distance_to(p2) + (0.0 if _free_bay(e) >= 0 else 5000.0)
+		if far < bd: bd = far; b = e
 	return b
+func _free_bay(f: Building) -> int:
+	var used := {}
+	for e in w.ents: if e is Air and e != self and e.team == team and e.pad == f and not e.dead: used[e.bay] = true
+	for i in Data.BAYS: if not used.has(i): return i
+	return -1
+## Six bays in two rows, back to back: each row takes off away from the other.
 func _slot() -> Vector2:
-	var i := 0
-	for e in w.ents: if e is Air and e.jet() and e.team == team and e.id < id and e.pad == pad: i += 1
-	return pad.p2 + Vector2(-8.5 + (i % 3) * 8.0, 3.0 - float((i / 3) % 2) * 8.0).rotated(-pad.rotation.y)
+	if bay < 0: bay = maxi(0, _free_bay(pad))
+	return pad.p2 + Vector2(-13.4 + (bay % 3) * 11.2, -7.7 if bay < 3 else 7.7).rotated(-pad.rotation.y)
+func _nose() -> float: return pad.rotation.y + (PI if bay > 2 else 0.0)
 
 func _place(dt: float, bank_to: float) -> void:
 	var vy := (y - was_y) / dt; was_y = y; var gap := y - w.land.height(p2.x, p2.y); var home := order == "back" and is_instance_valid(pad) and p2.distance_to(pad.p2) < 75.0

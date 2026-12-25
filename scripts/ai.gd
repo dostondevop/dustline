@@ -64,6 +64,14 @@ func _worth(k: String) -> float:
 	for a in Data.ARMOR[q.type]: best = maxf(best, Data.ARMOR[q.type][a])
 	return 0.45 + 1.1 * good / maxf(sum, 0.01) / minf(best, 1.3)
 
+var wish := ""                 # the building it wants next, and since when
+var wish_t := 0.0
+## Money put aside for that building once the army is big enough to hold.
+func _aside() -> int:
+	if wish == "" or w.time - wish_t < 25.0 or not Data.BUILDINGS.has(wish) or Army.FIELD.has(wish): return 0
+	if army().size() < mini(12 + int(w.time / 60.0), 24): return 0
+	return int(p.eff(wish).cost * clampf((w.time - wish_t - 25.0) / 40.0, 0.3, 1.0))
+
 func _build() -> void:
 	var men := with("builder"); var idle := men.filter(func(e): return e.order == "idle" or (e.order == "gather" and p.d.of != "x" and e.data.has("haul"))); var sites := []; var have := {}
 	for k in own:
@@ -83,6 +91,7 @@ func _build() -> void:
 				if diff < 2 and Data.BUILDINGS[n].has("super") and w.time < 900.0: continue
 				need[n] = need.get(n, 0) + 1
 				if have.get(n, 0) < need[n]: k = n; break
+	if k != wish: wish = k; wish_t = w.time
 	if k == "" or p.money < p.eff(k).cost: return
 	var ctr := home; var rmin := 20.0; var field: bool = Army.FIELD.has(k)
 	if k == "depot":
@@ -101,8 +110,9 @@ func _build() -> void:
 			var sc := absf(gp - 13.0) + q.distance_to(home) * 0.05
 			if sc < best and not w.near(q, sz.length() + 2.5).any(func(e): return e.is_b) and w.can_place(k, q, y, p.id): best = sc; at = q; turn = y
 		if at != Vector2.INF and w.place(k, at, turn, idle[0]): return
-	for i in (26 if k != "yard" else 60):
-		var a := randf() * TAU; var q := ctr + Vector2(cos(a), sin(a)) * (rmin + i * (1.1 if k != "yard" else 0.4))
+	var wide: bool = Data.BUILDINGS[k].size.length() > 30.0; if wide: rmin = 34.0
+	for i in (26 if k != "yard" and not wide else 60):
+		var a := randf() * TAU; var q := ctr + Vector2(cos(a), sin(a)) * (rmin + i * (1.1 if k != "yard" else 0.4)); if wide: yaw = build_yaw + (i % 4) * PI * 0.5
 		if w.near(q, Data.BUILDINGS[k].size.length() * 0.5 + 4.5).any(func(e): return e.is_b): continue   # leave room to drive
 		if w.can_place(k, q, yaw, p.id):
 			if w.place(k, q, yaw, idle[0]): return
@@ -112,6 +122,7 @@ func _can(k: String) -> bool: var d := p.eff(k); return p.d.units.has(k) and p.m
 func _train() -> void:
 	var trucks := with("haul").size(); var diggers := with("builder").size(); var reserve := 0; var bl := p.role("builder"); var hl := p.role("haul")
 	if not w.has(p.id, "factory"): reserve = 1500 if w.has(p.id, "barracks") else 600
+	reserve = maxi(reserve, _aside())
 	var hurt := with("inf").filter(func(u): return u.down > 0.0).size()
 	for k in own:
 		if not Data.BUILDINGS.has(k): continue

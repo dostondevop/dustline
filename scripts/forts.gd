@@ -321,11 +321,11 @@ static func flavour(m: MeshKit, n: String, ct: String, s: Vector2) -> void:
 				"barracks": for i in 3: barrier(m, Vector3(-4.6 + i * 4.6, y, -hz + 0.3), 0.0)
 				"factory": whips(m, Vector3(5.6, y + 5.3, 4.6), 2); pallet(m, Vector3(5.5, y, -1.2), 1)
 				"depot": for i in 3: pallet(m, Vector3(-6.6, y, -3.4 + i * 1.3), i)
-				"airfield": for i in 3: barrier(m, Vector3(-8.0 + i * 8.0, y, hz - 0.3), 0.0)
+				"airfield": for i in 3: barrier(m, Vector3(hx - 0.4, y, -8.5 + i * 3.0), PI * 0.5)
 				"generator": solar(m, Vector3(-4.4, y + 2.6, 1.4)); solar(m, Vector3(-4.4, y + 2.6, -1.5))
 				"dronepost": radome(m, Vector3(-2.6, y + 2.6, 0.2), 0.7)
 		"china":
-			var red := Color(0.50, 0.035, 0.02); var gold := Color(0.75, 0.52, 0.05); var at: Vector3 = {"hq": Vector3(-2.5, y + 5.4, -4.2), "barracks": Vector3(0, y + 3.0, -hz + 0.35), "factory": Vector3(-1.8, y + 6.9, -5.0), "depot": Vector3(-2.6, y + 5.1, -3.5), "airfield": Vector3(11.7, y + 6.0, 4.0), "yard": Vector3(-3.4, y + 7.3, -3.6)}.get(n, Vector3(-hx + 1.6, y + 2.4, -hz + 0.4)); var w: float = 1.4 if n in ["airfield", "generator", "dronepost"] else 4.4
+			var red := Color(0.50, 0.035, 0.02); var gold := Color(0.75, 0.52, 0.05); var at: Vector3 = {"hq": Vector3(-2.5, y + 5.4, -4.2), "barracks": Vector3(0, y + 3.0, -hz + 0.35), "factory": Vector3(-1.8, y + 6.9, -5.0), "depot": Vector3(-2.6, y + 5.1, -3.5), "airfield": Vector3(17.9, y + 6.0, 4.0), "yard": Vector3(-3.4, y + 7.3, -3.6)}.get(n, Vector3(-hx + 1.6, y + 2.4, -hz + 0.4)); var w: float = 1.4 if n in ["airfield", "generator", "dronepost"] else 4.4
 			m.paint(red, 0.6).box(at, Vector3(w, 0.8, 0.12), 0.02); Armory.star(m, at + Vector3(0, 0, -0.08), 0.32, gold, Basis(Vector3.RIGHT, -PI * 0.5)); steel(m); for q in [-0.42, 0.42]: m.cyl(Vector3(at.x + q * w, y, at.z + 0.1), at + Vector3(q * w, 0.35, 0.1), 0.05, 0.05, 6)
 			var p := Vector3(-hx + 0.5, y, -hz + 0.6); steel(m).cyl(p, p + Vector3(0, 5.6, 0), 0.07, 0.05, 8); for i in 3: var a := TAU * i / 3; m.paint(Color(0.40, 0.41, 0.40), 0.6, 0.2).lathe(p + Vector3(0, 5.2, 0), Vector3(cos(a), 0.0, sin(a)), [[0.05, 0.05], [0.22, 0.09], [0.45, 0.24], [0.45, 0.20], [0.2, 0.04]], 12)      # loudspeakers
 			for i in 2: m.paint(red, 0.95).box(Vector3(hx - 0.4, y + 2.2, -hz + 1.0 + i * 1.4), Vector3(0.05, 2.6, 0.7)); steel(m).cyl(Vector3(hx - 0.4, y, -hz + 0.6 + i * 1.4), Vector3(hx - 0.4, y + 3.7, -hz + 0.6 + i * 1.4), 0.035, 0.035, 6)
@@ -346,7 +346,7 @@ static func flavour(m: MeshKit, n: String, ct: String, s: Vector2) -> void:
 				"depot": for i in 2: stall(m, Vector3(-6.0 + i * 2.6, y, -hz + 1.0), Color(0.05, 0.22, 0.26), Color(0.42, 0.40, 0.34), i)
 				"barracks": m.paint(BRICK, 0.92).box(Vector3(0, y + 1.7, -hz + 0.7), Vector3(2.4, 3.4, 0.6), 0.04); arch(m, Vector3(0, y, -hz + 0.38), 1.3, 2.7); girih(m, Vector3(-1.1, y + 3.1, -hz + 0.38), Vector3(1.1, y + 3.1, -hz + 0.38), 0.32)
 				"factory": girih(m, Vector3(-5.8, y + 4.3, -4.85), Vector3(2.2, y + 4.3, -4.85), 0.5); ribbed(m, Vector3(6.2, y + 5.35, 5.3), 0.9, 1.1, TILE, 12)
-				"airfield": girih(m, Vector3(10.4, y + 7.45, 4.0), Vector3(13.0, y + 7.45, 4.0), 0.3)
+				"airfield": girih(m, Vector3(16.6, y + 7.45, 4.0), Vector3(19.2, y + 7.45, 4.0), 0.3)
 				"dronepost": girih(m, Vector3(-4.6, y + 2.45, -1.16), Vector3(1.0, y + 2.45, -1.16), 0.26)
 ## Wind turbine, the blades turn with time.
 static func turbine(m: MeshKit, p: Vector3, h: float) -> void:

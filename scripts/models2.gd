@@ -74,17 +74,17 @@ static func base(m: MeshKit, n: String, out: Dictionary, l: int) -> void:
 			for i in 4: m.xf = Transform3D(Basis(Vector3.UP, i * PI * 0.5), Vector3.ZERO); Bases.bags(m, Vector3(-3.0, 0.25, -3.05), Vector3(3.0 if i > 0 else -0.8, 0.25, -3.05), 3)
 			m.xf = Transform3D.IDENTITY; m.paint(conc, 0.9).cyl(Vector3(0, 0.2, 0), Vector3(0, 0.75, 0), 1.7, 1.5, 24); Models.crate(m, Vector3(2.2, 0.7, 2.0), 0.9); m.team().box(Vector3(1.9, 0.9, -3.3), Vector3(1.6, 0.4, 0.06)); var a := Machines.aa(l); out["turret"] = a.turret; out["barrel"] = a.barrel; out["tp"] = Vector3(0, 0.75, 0); out["bp"] = a.bp; out["muzzle"] = a.muzzle
 		"airfield":
-			m.still(5); m.paint(Color(0.30, 0.30, 0.30), 0.95).box(Vector3(-0.8, 0.27, 0), Vector3(23.4, 0.05, 15.2)); m.still(); m.paint(Color(0.78, 0.76, 0.68), 0.9)
+			m.still(5); m.paint(Color(0.30, 0.30, 0.30), 0.95).box(Vector3(-2.2, 0.27, 0), Vector3(33.8, 0.05, 31.0)); m.still(); m.paint(Color(0.78, 0.76, 0.68), 0.9)
 			for i in 6:
-				var p := Vector3(-8.5 + (i % 3) * 8.0, 0.31, 3.0 - (i / 3) * 8.0)
-				for s in [-1.0, 1.0]: m.box(p + Vector3(s * 3.4, 0, 0), Vector3(0.18, 0.01, 6.6)); m.box(p + Vector3(0, 0, s * 3.3), Vector3(6.8, 0.01, 0.18))
-				m.box(p, Vector3(0.25, 0.01, 2.4))
-			for k in 2: m.xf = Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(11.7, 0.25 + k * 2.62, 4.6)); Bases.container(m, Vector3.ZERO, [c.darkened(0.1), c][k])
-			m.xf = Transform3D(Basis(), Vector3(11.7, 5.5, 5.6)); m.paint(Color(0.42, 0.42, 0.39), 0.7, 0.1).box(Vector3(0, 0.35, 0), Vector3(2.5, 0.7, 2.5), 0.03); m.still(2); m.paint(Color(0.03, 0.045, 0.05), 0.06, 0.2).box(Vector3(0, 1.15, 0), Vector3(2.4, 1.0, 2.4), 0.0, Vector2(1.16, 1.16)); m.still(); m.paint(Color(0.42, 0.42, 0.39), 0.7, 0.1).box(Vector3(0, 1.75, 0), Vector3(3.1, 0.18, 3.1), 0.03)
+				var p := Vector3(-13.4 + (i % 3) * 11.2, 0.31, -7.7 + (i / 3) * 15.4)
+				for s in [-1.0, 1.0]: m.box(p + Vector3(s * 5.2, 0, 0), Vector3(0.18, 0.01, 14.0)); m.box(p + Vector3(0, 0, s * 7.0), Vector3(10.4, 0.01, 0.18))
+				for k in 4: m.box(p + Vector3(0, 0, -5.4 + k * 3.6), Vector3(0.22, 0.01, 2.0))
+			for k in 2: m.xf = Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(17.9, 0.25 + k * 2.62, 4.6)); Bases.container(m, Vector3.ZERO, [c.darkened(0.1), c][k])
+			m.xf = Transform3D(Basis(), Vector3(17.9, 5.5, 5.6)); m.paint(Color(0.42, 0.42, 0.39), 0.7, 0.1).box(Vector3(0, 0.35, 0), Vector3(2.5, 0.7, 2.5), 0.03); m.still(2); m.paint(Color(0.03, 0.045, 0.05), 0.06, 0.2).box(Vector3(0, 1.15, 0), Vector3(2.4, 1.0, 2.4), 0.0, Vector2(1.16, 1.16)); m.still(); m.paint(Color(0.42, 0.42, 0.39), 0.7, 0.1).box(Vector3(0, 1.75, 0), Vector3(3.1, 0.18, 3.1), 0.03)
 			for q in 4: for t in 3: var e := Transform3D(Basis(Vector3.UP, q * PI * 0.5), Vector3.ZERO); m.cyl(e * Vector3(-1.2 + t * 1.2, 0.7, -1.22), e * Vector3(-1.39 + t * 1.39, 1.68, -1.41), 0.035, 0.035, 5)
-			m.xf = Transform3D.IDENTITY; m.paint(steel, 0.6, 0.5); Bases.mast(m, Vector3(11.7, 7.3, 5.6), 3.5); Bases.windsock(m, Vector3(12.4, 0.25, 0.4)); Bases.hesco(m, Vector3(-12.6, 0.25, -7.4), Vector3(-12.6, 0.25, -3.0), 1)
-			for i in 2: m.paint(Color(0.50, 0.49, 0.44), 0.5, 0.2).lathe(Vector3(11.3 + i * 1.25, 0.95, -7.0), Vector3.BACK, [[0, 0], [0.03, 0.35], [0.14, 0.55], [0.25, 0.6], [3.6, 0.6], [3.72, 0.55], [3.82, 0.35], [3.85, 0]], 18)
-			m.team().box(Vector3(11.7, 4.4, 1.56), Vector3(1.2, 0.5, 0.05)); m.still(6); m.paint(Color(0.4, 0.6, 0.9), 0.3); for i in 9: m.box(Vector3(-12.3 + i * 2.8, 0.42, 7.75), Vector3(0.16, 0.2, 0.16)); m.box(Vector3(-12.3 + i * 2.8, 0.42, -7.75), Vector3(0.16, 0.2, 0.16))
+			m.xf = Transform3D.IDENTITY; m.paint(steel, 0.6, 0.5); Bases.mast(m, Vector3(17.9, 7.3, 5.6), 3.5); Bases.windsock(m, Vector3(18.4, 0.25, 0.2)); Bases.hesco(m, Vector3(17.9, 0.25, 15.0), Vector3(17.9, 0.25, 9.6), 1)
+			for i in 2: m.paint(Color(0.50, 0.49, 0.44), 0.5, 0.2).lathe(Vector3(17.2 + i * 1.3, 0.95, -14.6), Vector3.BACK, [[0, 0], [0.03, 0.35], [0.14, 0.55], [0.25, 0.6], [3.6, 0.6], [3.72, 0.55], [3.82, 0.35], [3.85, 0]], 18)
+			m.team().box(Vector3(17.9, 4.4, 1.56), Vector3(1.2, 0.5, 0.05)); m.still(6); m.paint(Color(0.4, 0.6, 0.9), 0.3); for i in 13: m.box(Vector3(-19.0 + i * 2.8, 0.42, 15.75), Vector3(0.16, 0.2, 0.16)); m.box(Vector3(-19.0 + i * 2.8, 0.42, -15.75), Vector3(0.16, 0.2, 0.16))
 			m.still()
 		"yard":
 			Bases.hall(m, Vector3(-3.4, 0.25, 1.5), 8.4, 9.5, 6.4, c.lerp(Color(0.42, 0.45, 0.48), 0.5), 5.5); m.paint(conc.darkened(0.1), 0.95).box(Vector3(4.6, 0.5, 0), Vector3(5.6, 0.7, 12.6), 0.06)
